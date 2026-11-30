@@ -742,7 +742,7 @@ export class ChillScene {
     this.spawnWalker(140)
   }
 
-  // Người ngồi của theme hiện tại: sheet video (bản ×2 cho màn rộng) hoặc atlas tư thế.
+  // Người ngồi của theme hiện tại: sheet video (bản ×2 hay ×1 theo pickSpec) hoặc atlas tư thế.
   // `loaded` = sheet đã tải sẵn (setSeat), dùng lại nếu đúng bản cần
   private loadCharacter(loaded?: HTMLImageElement) {
     const c = this.art.character
@@ -766,8 +766,14 @@ export class ChillScene {
     }
   }
 
+  // Bản hi (×2) khi mỗi px đệm phủ ≥ 1 px màn: cảnh phủ kín khung kiểu cover như ChillRoom fit(),
+  // điện thoại dọc cũng cấp canvas theo mức phóng to. Xét cả devicePixelRatio: iPhone ngang @3x
+  // có 2532 px thật, trước đây nhận bản lo nên hạt người to gấp đôi phòng. Máy Chrome báo RAM < 4 GB
+  // vẫn lấy lo: sheet hi giải nén 67–92 MB (Safari không báo RAM nên không chặn được)
   private pickSpec(c: CharacterVideo) {
-    return window.matchMedia('(min-width: 1024px)').matches ? c.hi : c.lo
+    const px = Math.max(window.innerWidth / this.buffer.width, window.innerHeight / this.buffer.height) * (window.devicePixelRatio || 1)
+    const ram = (navigator as Navigator & {deviceMemory?: number}).deviceMemory
+    return px >= 1 && !(ram && ram < 4) ? c.hi : c.lo
   }
 
   // Sheet người ngồi đúng theo mùa: bản quàng khăn cùng cấu trúc với bản thường

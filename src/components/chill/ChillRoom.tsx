@@ -1043,7 +1043,9 @@ export function ChillRoom({
   const seasonOn = !!season && seasonPref !== 'off'
   useEffect(() => {
     const scene = sceneRef.current
-    if (!scene) return
+    // Chưa tính mùa (lần vẽ đầu, season còn null mặc định): đừng tắt Noel. Cảnh đã tạo đúng bản
+    // quàng khăn; tắt rồi bật lại là tải thừa cả sheet người ngồi bản thường (~1,2 MB)
+    if (!scene || !seasonNow) return
     if (!season || seasonPref === 'off') {
       scene.setNoel(null)
       return

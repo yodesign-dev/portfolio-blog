@@ -34,7 +34,8 @@ export type SheetSpec = {src: string; scale: number; cols: number; frames: numbe
 
 // Người ngồi là sprite sheet cắt từ 1 video loop (Kling): vùng `at` (px gốc) được
 // khoét khỏi ảnh nội thất theo ô mặt nạ (ô cuối sheet), khung video vẽ vào đó.
-// Bản `hi` (×2) cho màn rộng, `lo` cho điện thoại.
+// Bản `hi` (×2) khi màn đủ điểm ảnh thật (kể cả điện thoại @2x/@3x), `lo` cho cửa sổ nhỏ / máy ít RAM
+// (ChillScene.pickSpec). Sheet đã làm sạch, lossless (scripts/chill-seat-clean.py).
 export type CharacterVideo = {
   kind: 'video'
   at: Rect
@@ -139,15 +140,15 @@ export const THEMES: Theme[] = [
     character: {
       kind: 'video',
       at: {x: 429, y: 116, w: 211, h: 220},
-      hi: {src: '/chill/scenes/interior-loop@2x.webp', scale: 2, cols: 10, frames: 81, fps: 8},
-      lo: {src: '/chill/scenes/interior-loop.webp', scale: 1, cols: 12, frames: 121, fps: 12},
+      hi: {src: '/chill/scenes/interior-loop@2x.webp?v=2', scale: 2, cols: 10, frames: 81, fps: 8},
+      lo: {src: '/chill/scenes/interior-loop.webp?v=2', scale: 1, cols: 12, frames: 121, fps: 12},
       duration: 121 / 12,
       // Bỏ đoạn uống thì nhảy từ khung ngay trước sip[0] sang khung ở sip[1]: cặp này gần giống
       // nhau nhất (đo trên cả hi / lo, thường / Noel) nên vòng gõ không giật
       sip: [2 / 3, 7.375],
       noel: {
-        hi: '/chill/scenes/interior-loop-noel@2x.webp',
-        lo: '/chill/scenes/interior-loop-noel.webp',
+        hi: '/chill/scenes/interior-loop-noel@2x.webp?v=2',
+        lo: '/chill/scenes/interior-loop-noel.webp?v=2',
         glow: {src: '/chill/scenes/interior-loop-glow.webp?v=2', scale: 1, cols: 10, frames: 81, fps: 8},
       },
     },
@@ -159,13 +160,13 @@ export const THEMES: Theme[] = [
       character: {
         kind: 'video',
         at: {x: 429, y: 116, w: 211, h: 220},
-        hi: {src: '/chill/scenes/interior-girl-loop@2x.webp?v=2', scale: 2, cols: 10, frames: 81, fps: 8},
-        lo: {src: '/chill/scenes/interior-girl-loop.webp?v=2', scale: 1, cols: 12, frames: 121, fps: 12},
+        hi: {src: '/chill/scenes/interior-girl-loop@2x.webp?v=3', scale: 2, cols: 10, frames: 81, fps: 8},
+        lo: {src: '/chill/scenes/interior-girl-loop.webp?v=3', scale: 1, cols: 12, frames: 121, fps: 12},
         duration: 121 / 12,
         sip: [2.375, 8],
         noel: {
-          hi: '/chill/scenes/interior-girl-loop-noel@2x.webp?v=2',
-          lo: '/chill/scenes/interior-girl-loop-noel.webp?v=2',
+          hi: '/chill/scenes/interior-girl-loop-noel@2x.webp?v=3',
+          lo: '/chill/scenes/interior-girl-loop-noel.webp?v=3',
           glow: {src: '/chill/scenes/interior-girl-loop-glow.webp?v=2', scale: 1, cols: 10, frames: 81, fps: 8},
         },
       },
@@ -178,8 +179,8 @@ export const THEMES: Theme[] = [
       character: {
         kind: 'video',
         at: {x: 429, y: 116, w: 211, h: 220},
-        hi: {src: '/chill/scenes/interior-girl-sketch-loop@2x.webp', scale: 2, cols: 10, frames: 81, fps: 8},
-        lo: {src: '/chill/scenes/interior-girl-sketch-loop.webp', scale: 1, cols: 12, frames: 121, fps: 12},
+        hi: {src: '/chill/scenes/interior-girl-sketch-loop@2x.webp?v=2', scale: 2, cols: 10, frames: 81, fps: 8},
+        lo: {src: '/chill/scenes/interior-girl-sketch-loop.webp?v=2', scale: 1, cols: 12, frames: 121, fps: 12},
         duration: 121 / 12,
         // Video: vẽ (mặt nghiêng, không kính) → cầm ly cà phê đá trên quầy uống → vẽ tiếp → đặt ly lại.
         // 3,5 s nối êm với 9,67 s: vòng vẽ ~3,9 s, đoạn uống phát thỉnh thoảng
@@ -220,13 +221,13 @@ export const THEMES: Theme[] = [
     character: {
       kind: 'video',
       at: {x: 371, y: 118, w: 269, h: 239},
-      hi: {src: '/chill/scenes/room-balcony-loop@2x.webp', scale: 2, cols: 10, frames: 81, fps: 8},
-      lo: {src: '/chill/scenes/room-balcony-loop.webp', scale: 1, cols: 12, frames: 121, fps: 12},
+      hi: {src: '/chill/scenes/room-balcony-loop@2x.webp?v=2', scale: 2, cols: 10, frames: 81, fps: 8},
+      lo: {src: '/chill/scenes/room-balcony-loop.webp?v=2', scale: 1, cols: 12, frames: 121, fps: 12},
       duration: 121 / 12,
       sip: [1.1, 9.1],
       noel: {
-        hi: '/chill/scenes/room-balcony-loop-noel@2x.webp',
-        lo: '/chill/scenes/room-balcony-loop-noel.webp',
+        hi: '/chill/scenes/room-balcony-loop-noel@2x.webp?v=2',
+        lo: '/chill/scenes/room-balcony-loop-noel.webp?v=2',
         glow: {src: '/chill/scenes/room-balcony-loop-glow.webp?v=2', scale: 1, cols: 10, frames: 81, fps: 8},
       },
     },
@@ -239,13 +240,13 @@ export const THEMES: Theme[] = [
       character: {
         kind: 'video',
         at: {x: 371, y: 118, w: 269, h: 239},
-        hi: {src: '/chill/scenes/room-balcony-girl-loop@2x.webp', scale: 2, cols: 10, frames: 81, fps: 8},
-        lo: {src: '/chill/scenes/room-balcony-girl-loop.webp', scale: 1, cols: 12, frames: 121, fps: 12},
+        hi: {src: '/chill/scenes/room-balcony-girl-loop@2x.webp?v=2', scale: 2, cols: 10, frames: 81, fps: 8},
+        lo: {src: '/chill/scenes/room-balcony-girl-loop.webp?v=2', scale: 1, cols: 12, frames: 121, fps: 12},
         duration: 121 / 12,
         sip: [2.0, 9.0],
         noel: {
-          hi: '/chill/scenes/room-balcony-girl-loop-noel@2x.webp',
-          lo: '/chill/scenes/room-balcony-girl-loop-noel.webp',
+          hi: '/chill/scenes/room-balcony-girl-loop-noel@2x.webp?v=2',
+          lo: '/chill/scenes/room-balcony-girl-loop-noel.webp?v=2',
           glow: {src: '/chill/scenes/room-balcony-girl-loop-glow.webp?v=2', scale: 1, cols: 10, frames: 81, fps: 8},
         },
       },
@@ -287,13 +288,13 @@ export const THEMES: Theme[] = [
     character: {
       kind: 'video',
       at: {x: 437, y: 136, w: 203, h: 202},
-      hi: {src: '/chill/scenes/room-desk-loop@2x.webp', scale: 2, cols: 10, frames: 81, fps: 8},
-      lo: {src: '/chill/scenes/room-desk-loop.webp', scale: 1, cols: 12, frames: 121, fps: 12},
+      hi: {src: '/chill/scenes/room-desk-loop@2x.webp?v=2', scale: 2, cols: 10, frames: 81, fps: 8},
+      lo: {src: '/chill/scenes/room-desk-loop.webp?v=2', scale: 1, cols: 12, frames: 121, fps: 12},
       duration: 121 / 12,
       sip: [1.62, 8.3],
       noel: {
-        hi: '/chill/scenes/room-desk-loop-noel@2x.webp',
-        lo: '/chill/scenes/room-desk-loop-noel.webp',
+        hi: '/chill/scenes/room-desk-loop-noel@2x.webp?v=2',
+        lo: '/chill/scenes/room-desk-loop-noel.webp?v=2',
         glow: {src: '/chill/scenes/room-desk-loop-glow.webp?v=2', scale: 1, cols: 10, frames: 81, fps: 8},
       },
     },
@@ -306,13 +307,13 @@ export const THEMES: Theme[] = [
       character: {
         kind: 'video',
         at: {x: 429, y: 131, w: 211, h: 207},
-        hi: {src: '/chill/scenes/room-desk-girl-loop@2x.webp?v=2', scale: 2, cols: 10, frames: 81, fps: 8},
-        lo: {src: '/chill/scenes/room-desk-girl-loop.webp?v=2', scale: 1, cols: 12, frames: 121, fps: 12},
+        hi: {src: '/chill/scenes/room-desk-girl-loop@2x.webp?v=3', scale: 2, cols: 10, frames: 81, fps: 8},
+        lo: {src: '/chill/scenes/room-desk-girl-loop.webp?v=3', scale: 1, cols: 12, frames: 121, fps: 12},
         duration: 121 / 12,
         sip: [1.67, 8.5],
         noel: {
-          hi: '/chill/scenes/room-desk-girl-loop-noel@2x.webp?v=2',
-          lo: '/chill/scenes/room-desk-girl-loop-noel.webp?v=2',
+          hi: '/chill/scenes/room-desk-girl-loop-noel@2x.webp?v=3',
+          lo: '/chill/scenes/room-desk-girl-loop-noel.webp?v=3',
           glow: {src: '/chill/scenes/room-desk-girl-loop-glow.webp?v=2', scale: 1, cols: 10, frames: 81, fps: 8},
         },
       },
