@@ -120,6 +120,7 @@ export function DiscSleeve({out, className = ''}: {out: boolean; className?: str
 const HEART_ON = ['.rr.rr.', 'rhrrrrr', 'rrrrrrr', '.rrrrr.', '..rrr..', '...r...']
 const HEART_OFF = ['.oo.oo.', 'o..o..o', 'o.....o', '.o...o.', '..o.o..', '...o...']
 const HEART_PALETTE = {r: '#fda4af', h: '#ffe4e6', o: 'currentColor'}
+const HEART_MONO = {r: 'currentColor', h: 'currentColor', o: 'currentColor'}
 const BURST: [number, number][] = [
   [-2, -1],
   [8, -1],
@@ -129,10 +130,11 @@ const BURST: [number, number][] = [
 ]
 
 // scale: số px màn hình cho 1 ô (3 trong nút 44px, 2 trong chip "Của tôi"). burst: vừa thả tim
-export function PixelHeart({filled, scale = 3, burst = false}: {filled: boolean; scale?: number; burst?: boolean}) {
+// mono: tô cả tim bằng màu chữ (vd chip Của tôi đang chọn, nền hồng đặc thì tim hồng sẽ chìm)
+export function PixelHeart({filled, scale = 3, burst = false, mono = false}: {filled: boolean; scale?: number; burst?: boolean; mono?: boolean}) {
   return (
     <svg aria-hidden viewBox="-2 -2 11 10" width={11 * scale} height={10 * scale} shapeRendering="crispEdges" className="block shrink-0">
-      <Cells rows={filled ? HEART_ON : HEART_OFF} palette={HEART_PALETTE} />
+      <Cells rows={filled ? HEART_ON : HEART_OFF} palette={mono ? HEART_MONO : HEART_PALETTE} />
       {burst && filled && (
         <g className="chill-heart-burst" fill="#ffe4e6">
           {BURST.map(([x, y]) => (

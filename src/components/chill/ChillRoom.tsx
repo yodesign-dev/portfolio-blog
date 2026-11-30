@@ -3731,70 +3731,105 @@ export function ChillRoom({
       })}
     </ScrollRow>
   )
-  // Lưới trạm (stationGridOpen): 4 cột đều nhau, thấy hết mọi trạm, không cuộn. Trạm đang chọn tô đặc
-  // hổ phách (chữ tối 8,85:1). Trạm có bài mới / trạm mới mở: chấm vuông xanh (chữ cho trình đọc màn
-  // hình). "Của tôi" là bộ của khách chứ không phải trạm nên lên dòng tiêu đề, cạnh `extra` (nút Lặp /
-  // Trộn của bảng Cài đặt). Noel trong mùa: một hàng riêng trên cùng. Vẫn là một radiogroup, phím mũi
-  // tên đi theo thứ tự Của tôi → Noel → các trạm
-  const stationGrid = (extra: React.ReactNode) => (
-    <div role="radiogroup" aria-label={t.room.stationAria} className="min-w-0 flex-1">
-      <div className="mb-2 flex min-h-9 items-center justify-between gap-2">
-        <span aria-hidden className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#a79e94]">
-          {t.room.stationAria}
-        </span>
-        <span className="flex items-center gap-1.5">
-          {mineTabButton}
-          {extra}
-        </span>
-      </div>
-      <div className="grid grid-cols-4 gap-1.5">
-        {STATIONS.map((st) => {
-          if (!tracks.some((tr) => stationOf(tr) === st.id)) return null
-          const on = !showMine && st.id === station
-          const noel = st.id === 'noel'
-          const fresh = freshStations.has(st.id)
-          return (
+  // Dãy trạm tự xuống dòng (stationGridOpen): thấy hết mọi trạm, không cuộn ngang. Của tôi, Noel và
+  // các trạm là cùng một loại chip (cùng radiogroup, phím mũi tên theo radio-keys.ts đi Của tôi →
+  // Noel → các trạm). Chip rộng theo chữ rồi giãn cho đầy hàng, nên số trạm lẻ / chẵn, VI / EN đều
+  // không để ô thủng. Đang chọn luôn tô đặc: trạm hổ phách (chữ tối 8,85:1), Của tôi hồng, Noel đang
+  // chọn cũng hổ phách (giữ dây đèn), để chỉ có một kiểu "đang chọn". Trạm mới mở / có bài mới: nhãn
+  // chữ "Mới" ở góc chip, không chiếm chỗ chữ. `extra` (nút Lặp / Trộn của bảng Cài đặt) đứng một mình
+  // trên dòng tiêu đề; không có `extra` (danh sách Ngắm cảnh) thì bỏ dòng tiêu đề cho gọn
+  const stationGrid = (extra: React.ReactNode) => {
+    const chip = 'relative flex h-9 min-w-0 flex-auto items-center justify-center gap-1.5 rounded-full px-3 text-[13px] transition touch:h-11'
+    return (
+      <div className="min-w-0 flex-1">
+        {extra && (
+          <div className="mb-2 flex min-h-9 items-center justify-between gap-2">
+            <span aria-hidden className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#a79e94]">
+              {t.room.stationAria}
+            </span>
+            <span className="flex items-center gap-1">{extra}</span>
+          </div>
+        )}
+        <div role="radiogroup" aria-label={t.room.stationAria} className={`flex flex-wrap gap-1.5 ${extra ? '' : 'pt-1.5'}`}>
+          {favIds.length > 0 && (
             <button
-              key={st.id}
               type="button"
               role="radio"
-              aria-checked={on}
-              tabIndex={on ? 0 : -1}
-              onClick={() => pickStation(st.id)}
-              className={`flex h-9 min-w-0 items-center justify-center gap-1 rounded-lg px-1 text-xs transition sm:gap-1.5 sm:text-[13px] touch:h-11 ${
-                noel
-                  ? `col-span-4 border ${noelTabClass(on)}`
-                  : on
-                    ? 'bg-[#e8b27d] font-semibold text-[#2a1a10]'
-                    : 'bg-white/[0.07] text-[#c9c0b6] hover:bg-white/[0.12] hover:text-[#ede6dd]'
+              aria-checked={showMine}
+              tabIndex={showMine ? 0 : -1}
+              onClick={() => setMineTab(true)}
+              className={`${chip} ${
+                showMine ? 'bg-[#fda4af] font-semibold text-[#3a1018]' : 'border border-rose-300/30 bg-rose-300/[0.08] text-[#f6d6dc] hover:border-rose-300/50 hover:bg-rose-300/[0.14]'
               }`}
             >
-              {noel && (
-                <>
-                  <NoelTabLights />
-                  <EventStar />
-                </>
+              {pixelFlag ? (
+                <PixelHeart filled mono={showMine} scale={2} />
+              ) : (
+                <span className={showMine ? '' : 'text-rose-300'}>
+                  <HeartIcon filled size={12} />
+                </span>
               )}
-              <span className="truncate">{stationName(st, lang, 'short')}</span>
-              {(fresh || hasUnseenNew(st.id)) && (
-                <>
-                  <span aria-hidden className={`size-1.5 shrink-0 ${on && !noel ? 'bg-[#1f5a3c]' : 'bg-[#9fdcbc]'}`} />
-                  <span className="sr-only">, {fresh ? t.room.newStation : t.room.newInStation}</span>
-                </>
-              )}
-              {/* Sóng nhỏ tự có lề trái 6px (dùng trong chip); ô lưới đã có gap nên bù lại, kẻo ô 79px
-                  trên điện thoại cắt mất chữ */}
-              {playingFrom === st.id && (
+              {t.room.favTab}
+              <span className="font-mono text-[11px] tabular-nums opacity-70">{favIds.length}</span>
+              {playingFrom === 'mine' && (
                 <span className="-ml-1.5 flex shrink-0">
-                  <EqualizerIcon small dark={on && !noel} />
+                  <EqualizerIcon small dark={showMine} />
                 </span>
               )}
             </button>
-          )
-        })}
+          )}
+          {STATIONS.map((st) => {
+            if (!tracks.some((tr) => stationOf(tr) === st.id)) return null
+            const on = !showMine && st.id === station
+            const noel = st.id === 'noel'
+            const fresh = freshStations.has(st.id)
+            return (
+              <button
+                key={st.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                tabIndex={on ? 0 : -1}
+                onClick={() => pickStation(st.id)}
+                className={`${chip} ${
+                  on
+                    ? 'bg-[#e8b27d] font-semibold text-[#2a1a10]'
+                    : noel
+                      ? `border ${noelTabClass(false)}`
+                      : 'bg-white/[0.07] text-[#c9c0b6] hover:bg-white/[0.12] hover:text-[#ede6dd]'
+                }`}
+              >
+                {noel && (
+                  <>
+                    <NoelTabLights />
+                    <EventStar mono={on} />
+                  </>
+                )}
+                <span className="truncate">{stationName(st, lang, 'short')}</span>
+                {(fresh || hasUnseenNew(st.id)) && (
+                  <>
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute -right-1 -top-1.5 rounded-full bg-[#9fdcbc] px-1.5 text-[9.5px] font-bold uppercase leading-[14px] tracking-[0.04em] text-[#123524]"
+                    >
+                      {t.room.newTrack}
+                    </span>
+                    <span className="sr-only">, {fresh ? t.room.newStation : t.room.newInStation}</span>
+                  </>
+                )}
+                {/* Sóng nhỏ tự có lề trái 6px (dùng trong hàng chip cuộn); chip này đã có gap nên bù lại */}
+                {playingFrom === st.id && (
+                  <span className="-ml-1.5 flex shrink-0">
+                    <EqualizerIcon small dark={on} />
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
       </div>
-    </div>
-  )
+    )
+  }
   // Một hàng trong danh sách bài. Bài đang phát (đã bấm phát, kể cả đang tạm dừng): nền cam nhạt,
   // vạch cam mép trái, tên cam; đang kêu thì sóng nhạc thay số thứ tự, tạm dừng thì số màu cam.
   // Rê chuột / focus bàn phím: số thành ▶ (bài đang kêu thì ⏸). Màn chạm không có hover — cả hàng
@@ -6479,8 +6514,9 @@ function NoelTabLights() {
   )
 }
 
-// Sao nhiều màu của sự kiện theo mùa
-function EventStar() {
+// Sao nhiều màu của sự kiện theo mùa. mono: tô bằng màu chữ (chip Noel đang chọn nền hổ phách đặc,
+// sao vàng / xanh sẽ chìm)
+function EventStar({mono = false}: {mono?: boolean}) {
   const id = useId()
   return (
     <svg aria-hidden viewBox="0 0 10 10" className="mr-1.5 inline-block h-3 w-3 -translate-y-px">
@@ -6492,7 +6528,7 @@ function EventStar() {
           <stop offset="1" stopColor="#7ab8ff" />
         </linearGradient>
       </defs>
-      <path fill={`url(#${id})`} d="M5 0l1.4 3.3L10 3.6 7.3 6l.8 3.6L5 7.7 1.9 9.6 2.7 6 0 3.6l3.6-.3z" />
+      <path fill={mono ? 'currentColor' : `url(#${id})`} d="M5 0l1.4 3.3L10 3.6 7.3 6l.8 3.6L5 7.7 1.9 9.6 2.7 6 0 3.6l3.6-.3z" />
     </svg>
   )
 }
