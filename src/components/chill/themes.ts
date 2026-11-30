@@ -165,8 +165,8 @@ export const THEMES: Theme[] = [
         duration: 121 / 12,
         sip: [2.375, 8],
         noel: {
-          hi: '/chill/scenes/interior-girl-loop-noel@2x.webp?v=3',
-          lo: '/chill/scenes/interior-girl-loop-noel.webp?v=3',
+          hi: '/chill/scenes/interior-girl-loop-noel@2x.webp?v=4',
+          lo: '/chill/scenes/interior-girl-loop-noel.webp?v=4',
           glow: {src: '/chill/scenes/interior-girl-loop-glow.webp?v=2', scale: 1, cols: 10, frames: 81, fps: 8},
         },
       },
@@ -312,8 +312,8 @@ export const THEMES: Theme[] = [
         duration: 121 / 12,
         sip: [1.67, 8.5],
         noel: {
-          hi: '/chill/scenes/room-desk-girl-loop-noel@2x.webp?v=3',
-          lo: '/chill/scenes/room-desk-girl-loop-noel.webp?v=3',
+          hi: '/chill/scenes/room-desk-girl-loop-noel@2x.webp?v=4',
+          lo: '/chill/scenes/room-desk-girl-loop-noel.webp?v=4',
           glow: {src: '/chill/scenes/room-desk-girl-loop-glow.webp?v=2', scale: 1, cols: 10, frames: 81, fps: 8},
         },
       },

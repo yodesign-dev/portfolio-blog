@@ -23,6 +23,9 @@
 #   python3 scripts/chill-hands-art.py [--rev 5dcf719] [--only boy|girl] [--room cafe|desk]
 #                                      [--sheet <tên sheet>] [--boy-scale 1.15] [--out <thư mục>]
 #
+# Lưu ý: đoạn dọn tay cũ xoá luôn đuôi khăn Noel của chị (khăn thõng trước màn laptop). Chạy lại
+# script này thì chạy tiếp scripts/chill-scarf-restore.py rồi scripts/chill-seat-clean.py.
+#
 # Luôn đọc sheet gốc từ git (quán: --rev, mặc định 5dcf719; Bàn đêm: DESK_REV — đều là trước khi
 # vẽ lại tay) nên chạy lại không vẽ chồng. Ghi đè public/chill/scenes/*.webp (hoặc --out).
 # Cần numpy, Pillow.

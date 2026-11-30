@@ -64,7 +64,8 @@ def clean(sheet, cw, ch, cols, frames, colors, t):
     samp = np.concatenate([rgb[i][alpha[i]] for i in range(0, frames, 4)])
     pal_img = Image.fromarray(samp.reshape(1, -1, 3)).quantize(
         colors=colors, method=Image.Quantize.MEDIANCUT, kmeans=4, dither=Image.Dither.NONE)
-    pal = np.array(pal_img.getpalette()[:colors * 3], float).reshape(colors, 3)
+    # Sheet đã sạch có thể ít màu hơn `colors`: bảng màu trả về ngắn hơn
+    pal = np.array(pal_img.getpalette()[:colors * 3], float).reshape(-1, 3)
     dist = np.sqrt(((pal[:, None] - pal[None]) ** 2).sum(-1))
     idx = [np.asarray(Image.fromarray(f).quantize(palette=pal_img, dither=Image.Dither.NONE)).astype(np.int32) for f in rgb]
 
