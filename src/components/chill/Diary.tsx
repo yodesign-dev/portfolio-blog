@@ -607,10 +607,17 @@ export function Diary({
             tabIndex={brewing ? 0 : -1}
             aria-hidden={!brewing}
             aria-label={brewing ? `${t.diary.title}: ${t.diary.slipTape(weekCount)}` : undefined}
-            className={`absolute left-1/2 top-[-7px] z-20 flex h-3 min-w-9 -translate-x-1/2 -rotate-3 items-center justify-center whitespace-nowrap border border-[#2a1a10]/35 before:absolute before:-inset-x-2 before:-inset-y-3.5 before:content-[''] bg-[repeating-linear-gradient(90deg,rgba(232,178,125,0.88)_0_6px,rgba(240,194,148,0.88)_6px_12px)] px-1.5 text-[12px] font-bold text-[#2a1a10] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8b27d] sm:top-[-9px] sm:h-[17px] sm:min-w-[54px] ${
-              brewing ? 'h-[22px] cursor-pointer px-2 sm:h-6' : noel ? 'pointer-events-none opacity-0' : 'pointer-events-none'
+            className={`absolute left-1/2 top-[-7px] z-20 flex min-w-9 -translate-x-1/2 -rotate-3 items-center justify-center whitespace-nowrap before:absolute before:-inset-x-2 before:-inset-y-3.5 before:content-[''] px-1.5 text-[12px] font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8b27d] sm:top-[-9px] sm:min-w-[54px] ${
+              // Mùa Noel: đang pha phin thì băng keo thành thẻ đỏ có nhành tầm gửi, ngoài lúc đó ẩn
+              // (nhành tầm gửi trên thiệp thay chỗ nó)
+              noel && brewing
+                ? 'border-2 border-[#2a1a10] bg-[#c8352e] pl-6 text-[#fff4e0] shadow-[2px_3px_0_rgba(42,26,16,0.45)] hover:bg-[#b02a23]'
+                : 'border border-[#2a1a10]/35 bg-[repeating-linear-gradient(90deg,rgba(232,178,125,0.88)_0_6px,rgba(240,194,148,0.88)_6px_12px)] text-[#2a1a10]'
+            } ${
+              brewing ? 'h-[26px] cursor-pointer px-2.5 sm:h-7 lg:text-[13.5px]' : `pointer-events-none h-3 sm:h-[17px] ${noel ? 'opacity-0' : ''}`
             }`}
           >
+            {brewing && noel && <NoelHolly className="absolute -left-3 -top-[11px] h-[29px] w-[36px]" />}
             {brewing && `✎ ${t.diary.slipTape(weekCount)}`}
           </button>
           <button
@@ -1793,31 +1800,38 @@ function NoelCardTrim() {
         aria-hidden
         className="pointer-events-none absolute -inset-x-[2px] -top-[10px] h-[10px] border-2 border-b-0 border-[#2a1a10] bg-[repeating-linear-gradient(135deg,#c8352e_0_7px,#fff4e0_7px_14px)]"
       />
-      <svg
-        aria-hidden
-        viewBox="0 0 11 9"
-        shapeRendering="crispEdges"
-        className="pointer-events-none absolute -left-3 -top-[21px] h-[29px] w-[36px] drop-shadow-[1px_2px_0_rgba(42,26,16,0.45)] lg:-left-4 lg:-top-[26px] lg:h-[37px] lg:w-[46px]"
-      >
-        <g fill="#2f8a58">
-          <rect x="0" y="3" width="4" height="2" />
-          <rect x="1" y="2" width="2" height="1" />
-          <rect x="1" y="5" width="2" height="1" />
-          <rect x="6" y="3" width="4" height="2" />
-          <rect x="7" y="2" width="2" height="1" />
-          <rect x="7" y="5" width="2" height="1" />
-        </g>
-        <g fill="#1d5c3a">
-          <rect x="0" y="4" width="4" height="1" />
-          <rect x="6" y="4" width="4" height="1" />
-        </g>
-        <g fill="#d8382f">
-          <rect x="4" y="2" width="2" height="2" />
-          <rect x="3" y="4" width="2" height="2" />
-          <rect x="5" y="4" width="2" height="2" />
-        </g>
-        <rect x="4" y="2" width="1" height="1" fill="#ff8a7a" />
-      </svg>
+      <NoelHolly className="absolute -left-3 -top-[21px] h-[29px] w-[36px] lg:-left-4 lg:-top-[26px] lg:h-[37px] lg:w-[46px]" />
     </>
+  )
+}
+
+// Nhành tầm gửi pixel: 2 lá thông xanh + 3 quả đỏ
+function NoelHolly({className}: {className: string}) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 11 9"
+      shapeRendering="crispEdges"
+      className={`pointer-events-none drop-shadow-[1px_2px_0_rgba(42,26,16,0.45)] ${className}`}
+    >
+      <g fill="#2f8a58">
+        <rect x="0" y="3" width="4" height="2" />
+        <rect x="1" y="2" width="2" height="1" />
+        <rect x="1" y="5" width="2" height="1" />
+        <rect x="6" y="3" width="4" height="2" />
+        <rect x="7" y="2" width="2" height="1" />
+        <rect x="7" y="5" width="2" height="1" />
+      </g>
+      <g fill="#1d5c3a">
+        <rect x="0" y="4" width="4" height="1" />
+        <rect x="6" y="4" width="4" height="1" />
+      </g>
+      <g fill="#d8382f">
+        <rect x="4" y="2" width="2" height="2" />
+        <rect x="3" y="4" width="2" height="2" />
+        <rect x="5" y="4" width="2" height="2" />
+      </g>
+      <rect x="4" y="2" width="1" height="1" fill="#ff8a7a" />
+    </svg>
   )
 }
