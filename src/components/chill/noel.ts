@@ -94,6 +94,9 @@ type RoomSpec = {
   panes: Pt[]
   paneY: Pt | null
   cotton: number
+  // Bông gòn chỉ trải tới đây (px đệm): mép trái nắp laptop. Bông vẽ sau lớp người ngồi nên
+  // phần trải qua sẽ đè lên màn hình laptop thành một vệt trắng
+  cottonTo: number
   tree: Pt
   garland: Pt[][]
   baked: Pt[]
@@ -113,6 +116,7 @@ const ROOMS: Record<ThemeId, RoomSpec> = {
     panes: [[97, 404], [484, 798], [875, 1183]],
     paneY: [60, 496],
     cotton: 500,
+    cottonTo: 860,
     // Trên bàn, giữa mèo và phin: màn hẹp, điện thoại vẫn thấy, cần câu dựng tựa vào cây
     tree: [420, 588],
     garland: [sag(58, 440, 24, 26), sag(440, 838, 24, 26), sag(838, 1222, 24, 26)],
@@ -122,6 +126,7 @@ const ROOMS: Record<ThemeId, RoomSpec> = {
     panes: [[487, 798], [875, 1182]],
     paneY: [60, 498],
     cotton: 503,
+    cottonTo: 860,
     // Trên bậu cửa, giữa mèo và laptop
     tree: [790, 534],
     garland: [],
@@ -132,6 +137,7 @@ const ROOMS: Record<ThemeId, RoomSpec> = {
     panes: [],
     paneY: null,
     cotton: 0,
+    cottonTo: 0,
     // Trên ghế nhựa đỏ
     tree: [745, 634],
     garland: [sag(226, 900, 4, 18), ...[100, 240, 380, 520, 660, 800].map((x) => sag(x, x + 140, 392, 14))],
@@ -833,8 +839,8 @@ export class Noel {
         g.clearRect(0, 0, W, H)
         const r = rng(77)
         for (const [a, b] of R.panes) {
-          // Ô cuối của quán có người ngồi che, chỉ trải tới đó
-          for (let x = a + 4; x < b - (b > 1000 ? 230 : 4); x += 6) {
+          // Ô cuối nằm sau laptop và người ngồi: dừng ở mép laptop
+          for (let x = a + 4; x < Math.min(b - 4, R.cottonTo - 6); x += 6) {
             const h = 4 + Math.floor(r() * 3) * 2
             g.fillStyle = '#f6f2e8'
             g.fillRect(x, R.cotton - h, 6, h + 4)
