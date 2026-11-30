@@ -2879,6 +2879,8 @@ export function ChillRoom({
   // Quán gọn: nút Có gì mới nằm trong Thực đơn (chấm trên nút Thực đơn), không có toast
   const updatesToast = updatesSeen.toast && !compact
   const otherOverlay = wishOpen || todayOpen || chatOpen || boardOpen || updatesOpen || updatesToast || diaryOpen || shelfOpen
+  // Banner "MỚI" phía trên thanh nhạc đang hiện → trên điện thoại mẩu giấy góc trái nhích lên cho khỏi bị che
+  const bannerShown = bannerOn && bannerLive && !!bannerUpdate && !zen && !panelOpen && !otherOverlay && !(resumeOffer && !started) && !(bannerUpdate.action === `station:${station}` && !showMine)
 
   // Bảng nhật ký phủ gần hết màn hình → mở bảng / khung khác thì nhật ký tự đóng
   useEffect(() => {
@@ -4976,7 +4978,7 @@ export function ChillRoom({
           // ngang), không theo bề ngang màn hình — để tên bài không bao giờ bị ép còn 1–2 chữ
           className="@container relative w-full max-w-2xl rounded-2xl border border-white/10 bg-[#16131a]/80 p-3 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.8)] backdrop-blur-md sm:px-4 lowland:px-2 lowland:py-1.5"
         >
-          {bannerOn && bannerLive && bannerUpdate && !zen && !panelOpen && !otherOverlay && !(resumeOffer && !started) && !(bannerUpdate.action === `station:${station}` && !showMine) && (
+          {bannerShown && bannerUpdate && (
             <UpdateBanner
               update={bannerUpdate}
               // Mèo đang nói ngay cạnh mèo (không phải dòng trên cảnh ở màn dọc) → banner nhường chỗ
@@ -5327,6 +5329,9 @@ export function ChillRoom({
         dimmed={hideUi}
         hidden={!entered || panelOpen || volumeOpen || showHintTip}
         slipHidden={groupView || !lay.diary}
+        slipLift={bannerShown && !brewing}
+        // Mùa Noel đang chạy (khách không tắt theme mùa) → mẩu góc thành thiệp Noel
+        noel={seasonOn && season?.pack === 'noel'}
         // Đang pha phin (giờ nghỉ có nhãn ☕ thì vẫn hiện mẩu cho khách đọc)
         brewing={focusLabel !== null && !focusLabel.startsWith('☕')}
         hint={guideOn('diary') ? t.room.guideDiary : null}

@@ -72,6 +72,8 @@ const PAPER: Record<Mood, {bg: string; ink: string; soft: string}> = {
   sleepy: {bg: '#e9e4f6', ink: '#2b2350', soft: '#685e9c'},
   grateful: {bg: '#fbe3e6', ink: '#4b1f2a', soft: '#945362'},
 }
+// Đỏ thiệp Noel cho tên mẩu của quán (trên giấy kem ~5:1)
+const NOEL_RED = '#b8322a'
 // Giấy kem của mẩu mèo quán trên khung cửa
 const PIN_PAPER = {bg: '#fbf1d2', ink: '#2a1a10', soft: '#8e623f'}
 // Giấy trắng ngà của câu hỏi của quán (mẩu ghi chú kiểu mới)
@@ -117,6 +119,8 @@ export function Diary({
   hidden,
   dimmed,
   slipHidden,
+  slipLift = false,
+  noel = false,
   brewing = false,
   hint,
   onAvailable,
@@ -131,6 +135,10 @@ export function Diary({
   dimmed: boolean
   // Chỗ góc trái trên đang có thứ khác (nút "Về chỗ cửa sổ" của bàn nhóm)
   slipHidden: boolean
+  // Điện thoại: banner "MỚI" đang hiện trên thanh nhạc → mẩu góc nhích lên cho khỏi bị che
+  slipLift?: boolean
+  // Mùa Noel đang chạy → mẩu ghi chú kiểu mới thành thiệp Noel (viền kẹo gậy, nhành tầm gửi)
+  noel?: boolean
   // Đang chạy phin → mẩu ghi chú kiểu mới thu lại chỉ còn miếng băng keo
   brewing?: boolean
   // Lời mời viết nhật ký cho người chưa mở sổ lần nào (xem guide.ts) — bong bóng cạnh nút
@@ -553,7 +561,9 @@ export function Diary({
           onMouseLeave={() => setHold(false)}
           onFocus={() => setHold(true)}
           onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setHold(false)}
-          className={`group/slip absolute bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+204px)] left-3 z-10 w-[212px] transition-opacity duration-300 sm:bottom-auto sm:left-[26px] sm:top-[4.75rem] sm:w-[188px] ${
+          className={`group/slip absolute left-3 z-10 w-[240px] transition-[opacity,bottom] duration-300 sm:bottom-auto sm:left-[26px] sm:top-[4.75rem] sm:w-[200px] lg:w-[236px] ${
+            slipLift ? 'bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+268px)]' : 'bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+204px)]'
+          } ${
             slipUp ? (dimmed ? 'opacity-60 hover:opacity-100' : 'opacity-100') : 'pointer-events-none opacity-0'
           }`}
         >
@@ -564,7 +574,7 @@ export function Diary({
             onClick={openToWrite}
             tabIndex={brewing ? -1 : 0}
             aria-label={`${slipNote ? t.diary.slipAria : slipQuestion ? t.diary.slipQuestion : t.diary.slipFromCat}: ${slipText}`}
-            className={`relative block w-full origin-top border-2 border-[#2a1a10] px-2.5 pb-2 pt-2 text-left shadow-[3px_4px_0_rgba(42,26,16,0.45)] transition duration-[350ms] ease-[cubic-bezier(0.3,1.4,0.5,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e8b27d] motion-safe:animate-[chill-slip-in_0.5s_cubic-bezier(0.3,1.4,0.5,1)] sm:px-[11px] sm:pb-[9px] sm:pt-[13px] ${
+            className={`relative block w-full origin-top border-2 border-[#2a1a10] px-2.5 pb-2 pt-2 text-left shadow-[3px_4px_0_rgba(42,26,16,0.45)] transition duration-[350ms] ease-[cubic-bezier(0.3,1.4,0.5,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e8b27d] motion-safe:animate-[chill-slip-in_0.5s_cubic-bezier(0.3,1.4,0.5,1)] max-sm:px-3 max-sm:py-2.5 sm:px-[11px] sm:pb-[9px] sm:pt-[13px] lg:px-[14px] lg:pb-3 lg:pt-4 ${
               brewing
                 ? 'pointer-events-none -translate-y-2 scale-y-[0.2] opacity-0'
                 : leaving
@@ -573,13 +583,14 @@ export function Diary({
             }`}
             style={{background: slipPaper.bg, color: slipPaper.ink}}
           >
-            <span className="hidden items-center justify-between gap-1.5 text-[12px] font-semibold leading-[16px] sm:flex" style={{color: slipPaper.soft}}>
-              <span className="truncate">{slipNote ? t.diary.slipFrom : slipQuestion ? t.diary.slipQuestion : t.diary.slipFromCat}</span>
+            {noel && <NoelCardTrim />}
+            <span className="hidden items-center justify-between gap-1.5 text-[12px] font-semibold leading-[16px] sm:flex lg:text-[13.5px] lg:leading-[18px]" style={{color: slipPaper.soft}}>
+              <span className="truncate" style={noel && !slipNote ? {color: NOEL_RED} : undefined}>{slipNote ? t.diary.slipFrom : slipQuestion ? t.diary.slipQuestion : t.diary.slipFromCat}</span>
               <span className="shrink-0 tabular-nums">{slipNote && slipNote.day === today ? clock(slipNote.ts) : `${slipDay.slice(8, 10)}.${slipDay.slice(5, 7)}`}</span>
             </span>
-            <span className={`${hand.className} line-clamp-2 break-words text-[13.5px] font-semibold leading-[18px] sm:mt-1 sm:line-clamp-3 sm:min-h-[57px] sm:text-[14px] sm:leading-[19px]`}>{slipText}</span>
+            <span className={`${hand.className} line-clamp-2 break-words text-[15px] font-semibold leading-[20px] sm:mt-1 sm:line-clamp-3 sm:min-h-[57px] sm:text-[14px] sm:leading-[19px] lg:mt-1.5 lg:min-h-[69px] lg:text-[17px] lg:leading-[23px]`}>{slipText}</span>
             <span className="mt-1.5 hidden items-center justify-between gap-2 sm:flex" style={{color: slipPaper.soft}}>
-              <span className="min-w-0 truncate text-[12px] font-semibold">{slipNote ? `— ${slipNote.name || t.diary.guest} ${MOOD_ICON[slipNote.mood]}` : ''}</span>
+              <span className="min-w-0 truncate text-[12px] font-semibold lg:text-[13px]">{slipNote ? `— ${slipNote.name || t.diary.guest} ${MOOD_ICON[slipNote.mood]}` : ''}</span>
               {slipKeys.length > 1 && (
                 <span role="img" aria-label={t.diary.slipOf((at % slipKeys.length) + 1, slipKeys.length)} className="flex shrink-0 gap-[3px]">
                   {slipKeys.map((k) => (
@@ -597,7 +608,7 @@ export function Diary({
             aria-hidden={!brewing}
             aria-label={brewing ? `${t.diary.title}: ${t.diary.slipTape(weekCount)}` : undefined}
             className={`absolute left-1/2 top-[-7px] z-20 flex h-3 min-w-9 -translate-x-1/2 -rotate-3 items-center justify-center whitespace-nowrap border border-[#2a1a10]/35 before:absolute before:-inset-x-2 before:-inset-y-3.5 before:content-[''] bg-[repeating-linear-gradient(90deg,rgba(232,178,125,0.88)_0_6px,rgba(240,194,148,0.88)_6px_12px)] px-1.5 text-[12px] font-bold text-[#2a1a10] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8b27d] sm:top-[-9px] sm:h-[17px] sm:min-w-[54px] ${
-              brewing ? 'h-[22px] cursor-pointer px-2 sm:h-6' : 'pointer-events-none'
+              brewing ? 'h-[22px] cursor-pointer px-2 sm:h-6' : noel ? 'pointer-events-none opacity-0' : 'pointer-events-none'
             }`}
           >
             {brewing && `✎ ${t.diary.slipTape(weekCount)}`}
@@ -606,7 +617,9 @@ export function Diary({
             type="button"
             onClick={openToWrite}
             tabIndex={brewing ? -1 : 0}
-            className={`absolute left-2 top-full mt-1.5 hidden whitespace-nowrap border-[1.5px] border-[#2a1a10] bg-[#e8b27d] px-2 py-1 text-[12px] font-bold text-[#2a1a10] transition duration-200 hover:bg-[#f0c294] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8b27d] sm:block touch:min-h-11 touch:px-3 ${
+            className={`absolute left-2 top-full mt-1.5 hidden whitespace-nowrap border-[1.5px] border-[#2a1a10] px-2 py-1 text-[12px] font-bold transition duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8b27d] sm:block lg:px-[11px] lg:py-1.5 lg:text-[14px] touch:min-h-11 touch:px-3 ${
+              noel ? 'bg-[#c8352e] text-[#fff4e0] hover:bg-[#b02a23]' : 'bg-[#e8b27d] text-[#2a1a10] hover:bg-[#f0c294]'
+            } ${
               brewing ? 'pointer-events-none opacity-0' : 'opacity-95 hover:opacity-100'
             }`}
           >
@@ -1767,5 +1780,44 @@ function Compose({open, question, presetMood, onDone, onCancel}: {open: boolean;
         </button>
       </div>
     </form>
+  )
+}
+
+// Thiệp Noel cho mẩu góc: dải sọc kẹo gậy đỏ trắng đè lên mép trên (cùng viền nâu 2px với tờ
+// giấy) và nhành tầm gửi pixel ở góc trái thay miếng băng keo. Nằm trong nút mẩu nên bay vào /
+// bung ra cùng tờ giấy
+function NoelCardTrim() {
+  return (
+    <>
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -inset-x-[2px] -top-[10px] h-[10px] border-2 border-b-0 border-[#2a1a10] bg-[repeating-linear-gradient(135deg,#c8352e_0_7px,#fff4e0_7px_14px)]"
+      />
+      <svg
+        aria-hidden
+        viewBox="0 0 11 9"
+        shapeRendering="crispEdges"
+        className="pointer-events-none absolute -left-3 -top-[21px] h-[29px] w-[36px] drop-shadow-[1px_2px_0_rgba(42,26,16,0.45)] lg:-left-4 lg:-top-[26px] lg:h-[37px] lg:w-[46px]"
+      >
+        <g fill="#2f8a58">
+          <rect x="0" y="3" width="4" height="2" />
+          <rect x="1" y="2" width="2" height="1" />
+          <rect x="1" y="5" width="2" height="1" />
+          <rect x="6" y="3" width="4" height="2" />
+          <rect x="7" y="2" width="2" height="1" />
+          <rect x="7" y="5" width="2" height="1" />
+        </g>
+        <g fill="#1d5c3a">
+          <rect x="0" y="4" width="4" height="1" />
+          <rect x="6" y="4" width="4" height="1" />
+        </g>
+        <g fill="#d8382f">
+          <rect x="4" y="2" width="2" height="2" />
+          <rect x="3" y="4" width="2" height="2" />
+          <rect x="5" y="4" width="2" height="2" />
+        </g>
+        <rect x="4" y="2" width="1" height="1" fill="#ff8a7a" />
+      </svg>
+    </>
   )
 }
