@@ -707,8 +707,10 @@ export class ChillScene {
 
   // noelSeat: đang trong mùa thì tải thẳng sheet quàng khăn, khỏi tải bản thường rồi đổi
   // seat: người ngồi khách đã chọn lần trước — tải thẳng ảnh của người đó, không vẽ bản nam trước
-  constructor(canvas: HTMLCanvasElement, {noelSeat = false, seat = 'boy'}: {noelSeat?: boolean; seat?: Seat} = {}) {
+  // sketch: Chị ký hoạ đang bật — tải thẳng bản ký hoạ, khỏi tải bản gõ laptop rồi đổi
+  constructor(canvas: HTMLCanvasElement, {noelSeat = false, seat = 'boy', sketch = false}: {noelSeat?: boolean; seat?: Seat; sketch?: boolean} = {}) {
     this.noelSeatOn = noelSeat
+    this.sketchOn = sketch
     this.seat = seat
     this.shownSeat = seat
     this.display = canvas

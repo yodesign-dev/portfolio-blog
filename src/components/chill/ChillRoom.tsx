@@ -391,6 +391,7 @@ export function ChillRoom({
   const initialSeasons = useRef(seasons)
   // Công tắc chọn người ngồi lúc mở trang (cảnh chỉ tạo một lần)
   const initialSeatPick = useRef(seatPickOn)
+  const initialSketch = useRef(sketchOn)
   const initialWelcomeOb = useRef(welcomeObOn)
   const obAtMount = () => {
     const param = new URLSearchParams(window.location.search).get('ob')
@@ -818,7 +819,11 @@ export function ChillRoom({
     // vẽ anh trong lúc chờ khôi phục lựa chọn
     const prefs = readPrefs()
     const seat: Seat = initialSeatPick.current && prefs.seat === 'girl' && hasGirl(prefs.theme ?? 'cafe') ? 'girl' : 'boy'
-    const scene = new ChillScene(canvasRef.current!, {noelSeat: !!nowSeason?.layers.seat && loadSeasonPref(nowSeason.id) !== 'off', seat})
+    // Chị ký hoạ đang bật (Studio hoặc ?sketch=): tải thẳng ảnh + sheet ký hoạ, không tải bản
+    // gõ laptop (~1,5 MB) rồi mới đổi
+    const sketchParam = new URLSearchParams(window.location.search).get('sketch')
+    const sketch = sketchParam ? sketchParam === '1' : initialSketch.current
+    const scene = new ChillScene(canvasRef.current!, {noelSeat: !!nowSeason?.layers.seat && loadSeasonPref(nowSeason.id) !== 'off', seat, sketch})
     sceneRef.current = scene
     scene.setBrew(brewState.current.level, brewState.current.paused)
     // Tiếng xe chạy qua, còi, chó sủa ngoài phố → phát qua bộ âm thanh (theo thanh Ambience)
