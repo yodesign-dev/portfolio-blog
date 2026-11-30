@@ -68,6 +68,8 @@ const GROUP_BG_SRC = '/chill/scenes/group/group-bg.webp'
 const GROUP_SEATS = [135, 264, 392, 522]
 // Giây người ngồi cũ mờ dần sau khi đổi nam / nữ
 const SEAT_FADE = 0.3
+// Giây khung cũ mờ dần sau cú nhảy bỏ đoạn uống (~1,5 khung hi), che chỗ hai khung lệch nhau
+const SKIP_FADE = 0.2
 // Nhân vật nhìn chính diện (AI, đã cắt nền xanh + mặt bàn): 6 cột (thứ tự như
 // CHARACTERS trong table-view.ts) × 3 hàng khung — 0 bình thường, 1 nhắm mắt (chớp /
 // ngủ gật), 2 nâng ly uống. Ô 187×185 px canvas đệm; neo: tâm người cách mép trái ô
@@ -545,6 +547,9 @@ export class ChillScene {
   // Khung người ngồi hiện tại đã tô màu theo giờ (vẽ lại khi đổi khung)
   private charFrame: HTMLCanvasElement
   private charFrameKey = ''
+  // Khung ngay trước cú nhảy bỏ đoạn uống: mờ dần đè lên khung mới trong SKIP_FADE giây
+  private skipFrom: HTMLCanvasElement | null = null
+  private skipAt = -Infinity
   private charTime = 0
   private sipping = false
   private idleLoops = 0
@@ -664,6 +669,9 @@ export class ChillScene {
   private noelCatOn = false
   private noelSeatOn = false
   private noelGlow: HTMLImageElement | null = null
+  // Ô quầng đèn hiện tại cắt riêng ra (vẽ phóng có làm mịn mà không lem sang ô bên cạnh)
+  private glowCell: HTMLCanvasElement | null = null
+  private glowKey = ''
   private movers: Mover[] = []
   private rain: Rain
   private notes: Note[] = []
@@ -749,6 +757,7 @@ export class ChillScene {
       this.charFrame.height = c.at.h * this.charSpec.scale
       this.charTime = 0
       this.sipping = false
+      this.skipAt = -Infinity
       this.poseSheet = null
     } else {
       this.charCfg = null
@@ -1391,9 +1400,42 @@ export class ChillScene {
     const {cols, frames, fps} = c.noel.glow
     const i = Math.min(frames - 1, Math.floor(this.charTime * fps))
     const {at} = c
+    const cell = (this.glowCell ??= document.createElement('canvas'))
+    const key = `${glow.src}#${i}`
+    if (key !== this.glowKey) {
+      this.glowKey = key
+      if (cell.width !== at.w || cell.height !== at.h) {
+        cell.width = at.w
+        cell.height = at.h
+      }
+      const g = cell.getContext('2d')!
+      g.clearRect(0, 0, at.w, at.h)
+      g.drawImage(glow, (i % cols) * at.w, Math.floor(i / cols) * at.h, at.w, at.h, 0, 0, at.w, at.h)
+    }
     ctx.save()
     ctx.globalAlpha = alpha
-    ctx.drawImage(glow, (i % cols) * at.w, Math.floor(i / cols) * at.h, at.w, at.h, at.x, at.y, at.w, at.h)
+    // Quầng là ánh đèn: sheet ×1 phóng ×2 có làm mịn, không thành bậc 2 px như nét vẽ
+    ctx.imageSmoothingEnabled = true
+    ctx.drawImage(cell, at.x, at.y, at.w, at.h)
+    ctx.restore()
+  }
+
+  // Cú nhảy bỏ đoạn uống: giữ lại khung vừa hiện để mờ dần đè lên khung mới
+  private markSkip() {
+    const f = this.charFrame
+    const c = (this.skipFrom ??= document.createElement('canvas'))
+    c.width = f.width
+    c.height = f.height
+    c.getContext('2d')!.drawImage(f, 0, 0)
+    this.skipAt = this.clock
+  }
+
+  private drawSkipFade(ctx: CanvasRenderingContext2D, at: CharacterVideo['at']) {
+    const a = 1 - (this.clock - this.skipAt) / SKIP_FADE
+    if (!this.skipFrom || a <= 0 || a > 1) return
+    ctx.save()
+    ctx.globalAlpha = a
+    ctx.drawImage(this.skipFrom, at.x, at.y, at.w, at.h)
     ctx.restore()
   }
 
@@ -2166,6 +2208,7 @@ export class ChillScene {
         this.nextSip = 5 + Math.floor(this.rng() * 4) // ~20–35s giữa 2 lần uống
       } else {
         t = SIP_END
+        this.markSkip()
         this.idleLoops++
       }
     }
@@ -3215,6 +3258,7 @@ export class ChillScene {
         if (screen && !screenBehind) drawScreen(ctx, screen, t, this.time === 'night')
         const {at} = character
         ctx.drawImage(this.charFrameCanvas(), at.x, at.y, at.w, at.h)
+        this.drawSkipFade(ctx, at)
         this.drawSeatGlow(ctx, character, t)
       }
     } else if (ready(this.poseSheet) && ready(this.interior)) {

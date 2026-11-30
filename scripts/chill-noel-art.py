@@ -7,6 +7,7 @@
 #
 #   python3 scripts/chill-noel-art.py cat
 #   python3 scripts/chill-noel-art.py seat cafe-boy
+#   python3 scripts/chill-noel-art.py glow cafe-boy                 chỉ dựng lại quầng đèn từ sheet Noel đã có
 #   python3 scripts/chill-noel-art.py santa-bike <ảnh Nano Banana>   ra scenes/group/santa-bike.webp, 4 khung như shipper
 #   python3 scripts/chill-noel-art.py santa-walk <ảnh Nano Banana>   ra scenes/group/santa-walk.webp, 5 khung
 #
@@ -326,7 +327,8 @@ def build_glow(cfg, sheet2x):
         a = np.dstack((np.clip(rgb, 0, 255), al * 255)).astype(np.uint8)
         paste_cell(out, i, cols, gw, gh, Image.fromarray(a).resize((gw, gh), Image.BOX))
     path = os.path.join(SCENES, '%s-glow.webp' % cfg['sheet'])
-    out.save(path, 'WEBP', quality=70, alpha_quality=70, method=6)
+    # Lossless: quầng là dải mờ mịn, nén lossy thành khối; lossless chỉ nặng hơn ~20 KB
+    out.save(path, 'WEBP', lossless=True, method=6)
     print(path, out.size, os.path.getsize(path))
 
 
@@ -335,6 +337,13 @@ def build_seat(name):
     scarf = seat_scarf(cfg)
     hi = build_sheet(cfg, scarf, '@2x', 2, *cfg['hi'])
     build_sheet(cfg, scarf, '', 1, *cfg['lo'])
+    build_glow(cfg, hi)
+
+
+# Chỉ dựng lại quầng đèn từ sheet Noel ×2 đã có, không đụng (nén lại) sheet người ngồi
+def build_seat_glow(name):
+    cfg = SEATS[name]
+    hi = Image.open(os.path.join(SCENES, '%s-noel@2x.webp' % cfg['sheet'])).convert('RGBA')
     build_glow(cfg, hi)
 
 
@@ -463,5 +472,7 @@ if __name__ == '__main__':
         build_santa_walk(sys.argv[2])
     elif sys.argv[1:2] == ['seat']:
         build_seat(sys.argv[2])
+    elif sys.argv[1:2] == ['glow']:
+        build_seat_glow(sys.argv[2])
     else:
         sys.exit(__doc__ or 'cat | seat <tên>')

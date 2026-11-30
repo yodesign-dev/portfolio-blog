@@ -142,11 +142,13 @@ export const THEMES: Theme[] = [
       hi: {src: '/chill/scenes/interior-loop@2x.webp', scale: 2, cols: 10, frames: 81, fps: 8},
       lo: {src: '/chill/scenes/interior-loop.webp', scale: 1, cols: 12, frames: 121, fps: 12},
       duration: 121 / 12,
-      sip: [0.75, 6.8],
+      // Bỏ đoạn uống thì nhảy từ khung ngay trước sip[0] sang khung ở sip[1]: cặp này gần giống
+      // nhau nhất (đo trên cả hi / lo, thường / Noel) nên vòng gõ không giật
+      sip: [2 / 3, 7.375],
       noel: {
         hi: '/chill/scenes/interior-loop-noel@2x.webp',
         lo: '/chill/scenes/interior-loop-noel.webp',
-        glow: {src: '/chill/scenes/interior-loop-glow.webp', scale: 1, cols: 10, frames: 81, fps: 8},
+        glow: {src: '/chill/scenes/interior-loop-glow.webp?v=2', scale: 1, cols: 10, frames: 81, fps: 8},
       },
     },
     // Nữ G2 (tóc dài buộc thấp, kính, cardigan tím): Nano Banana 2 + Kling O1 Pro, cùng động tác
@@ -160,11 +162,11 @@ export const THEMES: Theme[] = [
         hi: {src: '/chill/scenes/interior-girl-loop@2x.webp?v=2', scale: 2, cols: 10, frames: 81, fps: 8},
         lo: {src: '/chill/scenes/interior-girl-loop.webp?v=2', scale: 1, cols: 12, frames: 121, fps: 12},
         duration: 121 / 12,
-        sip: [2.4, 7.7],
+        sip: [2.375, 8],
         noel: {
           hi: '/chill/scenes/interior-girl-loop-noel@2x.webp?v=2',
           lo: '/chill/scenes/interior-girl-loop-noel.webp?v=2',
-          glow: {src: '/chill/scenes/interior-girl-loop-glow.webp', scale: 1, cols: 10, frames: 81, fps: 8},
+          glow: {src: '/chill/scenes/interior-girl-loop-glow.webp?v=2', scale: 1, cols: 10, frames: 81, fps: 8},
         },
       },
     },
@@ -225,7 +227,7 @@ export const THEMES: Theme[] = [
       noel: {
         hi: '/chill/scenes/room-balcony-loop-noel@2x.webp',
         lo: '/chill/scenes/room-balcony-loop-noel.webp',
-        glow: {src: '/chill/scenes/room-balcony-loop-glow.webp', scale: 1, cols: 10, frames: 81, fps: 8},
+        glow: {src: '/chill/scenes/room-balcony-loop-glow.webp?v=2', scale: 1, cols: 10, frames: 81, fps: 8},
       },
     },
     // Bản nữ (scripts/chill-girl-room-art.py), cùng ô với nam. Đoạn uống gồm cả lật trang (2,1 giây)
@@ -244,7 +246,7 @@ export const THEMES: Theme[] = [
         noel: {
           hi: '/chill/scenes/room-balcony-girl-loop-noel@2x.webp',
           lo: '/chill/scenes/room-balcony-girl-loop-noel.webp',
-          glow: {src: '/chill/scenes/room-balcony-girl-loop-glow.webp', scale: 1, cols: 10, frames: 81, fps: 8},
+          glow: {src: '/chill/scenes/room-balcony-girl-loop-glow.webp?v=2', scale: 1, cols: 10, frames: 81, fps: 8},
         },
       },
     },
@@ -292,7 +294,7 @@ export const THEMES: Theme[] = [
       noel: {
         hi: '/chill/scenes/room-desk-loop-noel@2x.webp',
         lo: '/chill/scenes/room-desk-loop-noel.webp',
-        glow: {src: '/chill/scenes/room-desk-loop-glow.webp', scale: 1, cols: 10, frames: 81, fps: 8},
+        glow: {src: '/chill/scenes/room-desk-loop-glow.webp?v=2', scale: 1, cols: 10, frames: 81, fps: 8},
       },
     },
     // Bản nữ (scripts/chill-girl-room-art.py): ô cao hơn ô nam 10 px gốc cho đỉnh tóc, rộng hơn
@@ -311,7 +313,7 @@ export const THEMES: Theme[] = [
         noel: {
           hi: '/chill/scenes/room-desk-girl-loop-noel@2x.webp?v=2',
           lo: '/chill/scenes/room-desk-girl-loop-noel.webp?v=2',
-          glow: {src: '/chill/scenes/room-desk-girl-loop-glow.webp', scale: 1, cols: 10, frames: 81, fps: 8},
+          glow: {src: '/chill/scenes/room-desk-girl-loop-glow.webp?v=2', scale: 1, cols: 10, frames: 81, fps: 8},
         },
       },
     },
