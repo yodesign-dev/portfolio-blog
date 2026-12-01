@@ -61,7 +61,7 @@ export const PROP_SPOTS: Record<string, PropSpot[]> = {
 // Nhuộm đồ vật theo giờ cho khớp ảnh phố (ảnh phố đã vẽ sẵn ánh sáng từng giờ)
 const PROP_TINT: Record<TimeOfDay, string | null> = {morning: null, afternoon: '#ffe0c0', night: '#58628f'}
 
-const NEON_RGB: Record<NeonColor, [number, number, number]> = {
+export const NEON_RGB: Record<NeonColor, [number, number, number]> = {
   pink: [255, 92, 170],
   cyan: [70, 220, 255],
   red: [255, 70, 60],
@@ -98,7 +98,7 @@ const HORN: [number, number][] = [
 ] // móc: Ơ Ư
 
 // Ô pixel của 1 dòng chữ: [x, y, chữ thứ i]; y từ -3 (dấu trên cùng) tới 6 (dấu nặng)
-function layout(text: string) {
+export function layout(text: string) {
   const px: [number, number, number][] = []
   let x = 0
   let i = 0

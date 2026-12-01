@@ -5,7 +5,8 @@
 //  - Đèn chùm giữa hẻm giữ nguyên như ảnh (user chê khi có vệt sáng chạy)
 //  - Hai cây thông: đèn chảy từ đỉnh xuống, hai cây lệch nhịp
 //  - Sao lớn thở quầng, sao nóc nhà thờ thỉnh thoảng lóe chữ thập
-//  - Hang đá: quầng ấm như ánh nến, hắt xuống vỉa hè
+//  - Hang đá: quầng ấm như ánh nến, hắt xuống vỉa hè; kim tuyến vàng bạc vắt trên vòm, lóe sáng
+//  - Bảng neon MERRY CHRISTMAS gác trên cổng hẻm (ngày: chữ sơn trên gỗ)
 //  - Vũng sáng nhiều màu dưới mái đèn, sáng lên khi sóng đi qua
 //  - Tuyết rơi chậm cả ngày lẫn đêm, gió nhẹ thổi ngang, đọng dần trên mép mái, lan can, cột
 //    cổng, hang đá (mặt đất không phủ: user chê); đêm bay qua đèn nào ửng màu đèn đó
@@ -16,6 +17,7 @@
 // trí, không cần biết bóng nào thuộc dây nào. Toạ độ theo px ảnh 1120.
 
 import {XOM_DAO_BULBS} from './xom-dao-bulbs'
+import {layout, NEON_RGB} from './facade'
 
 type Rect = [number, number, number, number] // x, y, w, h
 
@@ -57,6 +59,16 @@ const POOLS: [number, number, number, string][] = [
   [556, 392, 40, '#ffd98a'],
 ]
 const FLASH_COLORS = ['#ffd98a', '#ff5a4c', '#6ee39a', '#7ab8ff']
+
+// Kim tuyến vắt trên vòm đá của hang (không đè lên tượng): elip (tâm, bán trục, px ảnh), móc mỗi
+// 20°, võng giữa hai móc; võng vàng và võng bạc xen kẽ
+const TINSEL = {cx: 193, cy: 416, rx: 62, ry: 82, from: 200, to: 340, step: 20, sag: 6}
+
+// Bảng neon MERRY CHRISTMAS gác trên hai trụ đèn cổng hẻm (user chọn, che mái nhà thờ là chấp nhận):
+// tâm ngang, mép trên hàng chữ, cỡ 1 pixel chữ (px ảnh)
+const SIGN = {cx: 557, y: 268, u: 3}
+const SIGN_TEXT = 'MERRY CHRISTMAS'
+const SIGN_SPLIT = 5 // 5 chữ đầu đỏ, còn lại xanh lá
 
 const BELL_STROKES = 12
 const BELL_GAP = 2.4
@@ -503,6 +515,8 @@ export class XomDaoFx {
   // Sau ảnh phố, trước người đi bộ / xe: đèn, hang đá, vũng sáng. ox, oy = góc ảnh 1120 trên canvas
   drawBack(ctx: CanvasRenderingContext2D, ox: number, oy: number) {
     this.drawSettled(ctx, ox, oy)
+    this.drawTinsel(ctx, ox, oy)
+    this.drawSign(ctx, ox, oy)
     if (this.foam > 0.01) this.drawFar(ctx, ox, oy)
     if (!this.night) return
     const t = this.steady ? 0 : this.t
@@ -623,6 +637,148 @@ export class XomDaoFx {
   }
 
   // Trong khung phố, trước người đi bộ (sau kính): tuyết bọt của xóm
+  // Kim tuyến vàng bạc vắt thành từng võng trên vòm hang, thỉnh thoảng một điểm lóe sáng
+  private drawTinsel(ctx: CanvasRenderingContext2D, ox: number, oy: number) {
+    const {cx, cy, rx, ry, from, to, step, sag} = TINSEL
+    const at = (deg: number): [number, number] => [cx + Math.cos((deg * Math.PI) / 180) * rx, cy + Math.sin((deg * Math.PI) / 180) * ry]
+    const prev = ctx.globalAlpha
+    const t = this.steady ? 0 : this.t
+    let n = 0
+    for (let a = from; a < to; a += step) {
+      const [x0, y0] = at(a)
+      const [x1, y1] = at(Math.min(to, a + step))
+      const len = Math.hypot(x1 - x0, y1 - y0)
+      for (let d = 0; d <= len; d += 2) {
+        const u = d / len
+        const x = Math.round((ox + x0 + (x1 - x0) * u) / 2) * 2
+        const y = Math.round((oy + y0 + (y1 - y0) * u + Math.sin(u * Math.PI) * sag) / 2) * 2
+        const k = n++
+        // Sợi xù: dải dày 6 px, mỗi ô một sắc, mép trên sáng, mép dưới tối
+        const silver = Math.round((a - from) / step) % 2 === 1
+        const pal = silver ? ['#ffffff', '#dfe5f2', '#aeb8cc', '#7c869c'] : ['#fff3b0', '#ffd34d', '#e0a020', '#9c6a12']
+        const h1 = this.bumps[(k * 7) & 2047]
+        const h2 = this.bumps[(k * 13 + 5) & 2047]
+        ctx.globalAlpha = prev
+        ctx.fillStyle = pal[h1 < 0.4 ? 0 : 1]
+        ctx.fillRect(x, y - 2, 2, 2)
+        ctx.fillStyle = pal[h2 < 0.5 ? 1 : 2]
+        ctx.fillRect(x, y, 2, 2)
+        ctx.fillStyle = pal[3]
+        ctx.fillRect(x, y + 2, 2, 2)
+        // Sợi tua lòi ra trên / dưới cho xù
+        if (h1 > 0.8) {
+          ctx.fillStyle = pal[0]
+          ctx.fillRect(x, y - 4, 2, 2)
+        }
+        if (h2 > 0.85) {
+          ctx.fillStyle = pal[2]
+          ctx.fillRect(x, y + 4, 2, 2)
+        }
+        // Lóe: mỗi điểm một nhịp riêng, sáng chớp rồi tắt
+        const g = Math.sin(t * 2.3 + k * 1.91) * Math.sin(t * 0.7 + k * 0.37) - 0.9
+        if (g > 0) {
+          const s = g / 0.1
+          const L = 2 + Math.round(s) * 2
+          ctx.globalAlpha = prev * Math.min(1, s * 1.4)
+          ctx.fillStyle = '#fffbe8'
+          ctx.fillRect(x - L + 1, y, L * 2, 2)
+          ctx.fillRect(x, y - L + 1, 2, L * 2)
+          if (this.night) {
+            ctx.globalCompositeOperation = 'lighter'
+            ctx.globalAlpha = prev * 0.35 * s
+            ctx.drawImage(this.glow('#ffe7a0'), x - 8, y - 8, 18, 18)
+            ctx.globalCompositeOperation = 'source-over'
+          }
+        }
+      }
+    }
+    ctx.globalAlpha = prev
+  }
+
+  // Bảng neon MERRY CHRISTMAS trên tấm bảng tối có viền bóng đèn chạy. Ban ngày: chữ sơn trên gỗ
+  private drawSign(ctx: CanvasRenderingContext2D, ox: number, oy: number) {
+    const {cx, y, u} = SIGN
+    const {px, width} = layout(SIGN_TEXT)
+    const left = Math.round((cx - (width * u) / 2) / 2) * 2
+    const X = ox + left
+    const Y = oy + y
+    const pad = u * 3
+    const bw = width * u + pad * 2
+    const bh = 5 * u + pad * 2
+    const night = this.night
+    const prev = ctx.globalAlpha
+    const t = this.steady ? 0 : this.t
+    // Chân gác xuống đỉnh trụ
+    ctx.fillStyle = night ? '#16121c' : '#3a2c22'
+    ctx.fillRect(X - pad + 6, Y - pad + bh, 4, 6)
+    ctx.fillRect(X - pad + bw - 10, Y - pad + bh, 4, 6)
+    // Bảng: viền tối, lòng bảng
+    ctx.fillStyle = night ? '#100c14' : '#3e2a1d'
+    ctx.fillRect(X - pad - 2, Y - pad - 2, bw + 4, bh + 4)
+    ctx.fillStyle = night ? '#1d1724' : this.time === 'afternoon' ? '#7d5233' : '#6b4a33'
+    ctx.fillRect(X - pad, Y - pad, bw, bh)
+    // Bóng đèn viền bảng chạy vòng (đêm), ngày là đui kem
+    const bulbs: [number, number][] = []
+    for (let bx = 0; bx < bw; bx += 8) bulbs.push([X - pad + bx + 2, Y - pad - 1], [X - pad + bx + 2, Y - pad + bh - 1])
+    bulbs.forEach(([bx, by], i) => {
+      const on = night && this.warm > 0.5 && (this.steady || Math.floor(t * 6 - i / 2) % 3 !== 0)
+      ctx.globalAlpha = prev
+      ctx.fillStyle = on ? '#ffe2a0' : '#8a7a60'
+      ctx.fillRect(bx, by, 2, 2)
+      if (on) {
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.globalAlpha = prev * 0.3
+        ctx.drawImage(this.glow('#ffcf86'), bx - 6, by - 6, 14, 14)
+        ctx.globalCompositeOperation = 'source-over'
+      }
+    })
+    ctx.globalAlpha = prev
+    const colorOf = (i: number) => NEON_RGB[i < SIGN_SPLIT ? 'red' : 'green']
+    if (!night) {
+      // Chữ sơn: đỏ / xanh trầm trên gỗ
+      for (const [x, yy, i] of px) {
+        ctx.fillStyle = i < SIGN_SPLIT ? '#d94a3c' : '#4c9a5e'
+        ctx.fillRect(X + x * u, Y + yy * u, u, u)
+      }
+      return
+    }
+    // Neon: bật từng chữ khi vào đêm / mỗi vòng, sáng đều, thỉnh thoảng một chữ chập chờn
+    const letters = SIGN_TEXT.replace(/ /g, '').length
+    const cyc = t % 12
+    const shown = this.steady ? letters : cyc < 2.4 ? Math.floor((cyc / 2.4) * (letters + 1)) : letters
+    const flick = !this.steady && t % 17 < 0.6 ? Math.floor(t / 17) % letters : -1
+    const lit = (i: number) => this.warm > 0.3 && i < shown && (i !== flick || Math.floor(t * 14) % 2 === 0)
+    for (const [x, yy, i] of px) {
+      const [r, g, b] = colorOf(i)
+      if (lit(i)) continue
+      ctx.fillStyle = `rgb(${Math.round(r * 0.3)},${Math.round(g * 0.25)},${Math.round(b * 0.3)})`
+      ctx.fillRect(X + x * u, Y + yy * u, u, u)
+    }
+    // Quầng chung nằm dưới chữ (không loang từng điểm: nét sát nhau, loang ra là nhoè thành mảng)
+    if (shown > 0) {
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.globalAlpha = prev * 0.32 * this.warm
+      ctx.drawImage(this.glow('#ff6a5a'), X - pad - 16, Y - pad - 18, bw / 2 + 24, bh + 36)
+      ctx.drawImage(this.glow('#5aff9a'), X - pad + bw / 2 - 8, Y - pad - 18, bw / 2 + 24, bh + 36)
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.globalAlpha = prev
+    }
+    // Ống neon: viền màu đậm, lõi sáng gần trắng ở giữa mỗi điểm chữ
+    for (const [x, yy, i] of px) {
+      if (!lit(i)) continue
+      const [r, g, b] = colorOf(i)
+      ctx.fillStyle = `rgb(${r},${g},${b})`
+      ctx.fillRect(X + x * u, Y + yy * u, u, u)
+    }
+    const core = Math.max(1, u - 2)
+    for (const [x, yy, i] of px) {
+      if (!lit(i)) continue
+      ctx.fillStyle = i < SIGN_SPLIT ? '#ffe4e0' : '#e6fff0'
+      ctx.fillRect(X + x * u + (u - core) / 2, Y + yy * u + (u - core) / 2, core, core)
+    }
+    ctx.globalAlpha = prev
+  }
+
   // Màu bông theo giờ; ban đêm ửng nhẹ màu đèn quanh chỗ bông đang bay
   private flakeColor(px: number, py: number): [number, number, number, number] {
     let r = 244
