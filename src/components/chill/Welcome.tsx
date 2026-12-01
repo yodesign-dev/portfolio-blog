@@ -9,9 +9,10 @@
 // Màn ngang: 1 thanh trên dải quầy gỗ dưới cùng, đúng chỗ máy nghe nhạc sẽ hiện sau khi vào quán.
 // Màn dọc: chữ nằm trên cảnh, nút nằm dưới cảnh, không gì đè lên dải cảnh.
 // Không hỏi tên ở đây: tên chỉ cần khi ngồi bàn nhóm hoặc viết sổ quán.
-import {useEffect, useEffectEvent, useState, type ReactNode} from 'react'
+import {useEffect, useEffectEvent, useRef, useState, type ReactNode} from 'react'
 import {trackEvent} from '@/lib/analytics'
 import {CUSTOM_MAX, CUSTOM_MIN} from './BrewDesk'
+import {EARLY_TAP_NOTE_ID} from './EarlyTap'
 import {OPTIONS as FOCUS_OPTIONS} from './Focus'
 import {DiscSleeve} from './MusicPixel'
 import {useT} from './i18n'
@@ -43,6 +44,12 @@ const EyeIcon = ({className = ''}: {className?: string}) => (
   </svg>
 )
 
+// Xoá cú bấm sớm và dòng "Đang pha…" của EarlyTap.tsx
+function dropEarlyTap() {
+  window.__chillTap = null
+  document.getElementById(EARLY_TAP_NOTE_ID)?.remove()
+}
+
 const ring = 'focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e8b27d]'
 // Màn thấp (điện thoại xoay ngang, cửa sổ máy tính thấp): ẩn các dòng phụ
 const short = '[@media(max-height:500px)]:hidden'
@@ -55,9 +62,11 @@ function PrimaryButton({item, busy, onChoose, className = ''}: {item: Goal; busy
     <button
       type="button"
       onClick={() => onChoose(item.goal)}
-      // Trang chưa tải xong script thì bấm chưa có tác dụng → nút mờ + con trỏ chờ
+      // Trang chưa tải xong script: cú bấm vẫn được EarlyTap.tsx giữ lại (data-ob-goal), nên nút không
+      // mờ đi nữa — trước đây nút mờ làm khách tưởng chưa bấm được và bỏ đi. Chỉ còn con trỏ chờ
+      data-ob-goal={item.goal}
       aria-busy={busy}
-      className={`group flex h-16 min-w-0 items-center gap-3.5 rounded-[18px] bg-[#e8b27d] pl-5 pr-7 text-left text-[#1a1410] shadow-[0_16px_40px_-12px_rgba(232,178,125,0.7)] transition hover:bg-[#f0c294] motion-safe:hover:-translate-y-0.5 ${ring} ${busy ? 'cursor-progress opacity-60' : ''} ${className}`}
+      className={`group flex h-16 min-w-0 items-center gap-3.5 rounded-[18px] bg-[#e8b27d] pl-5 pr-7 text-left text-[#1a1410] shadow-[0_16px_40px_-12px_rgba(232,178,125,0.7)] transition hover:bg-[#f0c294] motion-safe:hover:-translate-y-0.5 ${ring} ${busy ? 'cursor-progress' : ''} ${className}`}
     >
       {item.icon('size-[26px] shrink-0')}
       <span className="flex min-w-0 flex-col">
@@ -74,10 +83,11 @@ function SecondaryButton({item, quiet = false, tall = false, busy, onChoose, cla
     <button
       type="button"
       onClick={() => onChoose(item.goal)}
+      data-ob-goal={item.goal}
       aria-busy={busy}
       className={`flex min-w-0 shrink-0 items-center gap-2.5 border-[1.5px] bg-black/60 text-left font-bold backdrop-blur transition ${ring} ${
         tall ? 'h-16 rounded-[18px] px-[18px] [@media(max-height:500px)]:h-[52px]' : 'h-[52px] justify-center rounded-[14px] px-2'
-      } ${quiet ? 'border-white/20 hover:border-white/45' : 'border-[#e8b27d]/55 hover:border-[#e8b27d]'} ${busy ? 'cursor-progress opacity-60' : ''} ${className}`}
+      } ${quiet ? 'border-white/20 hover:border-white/45' : 'border-[#e8b27d]/55 hover:border-[#e8b27d]'} ${busy ? 'cursor-progress' : ''} ${className}`}
     >
       {item.icon(`size-5 shrink-0 ${quiet ? 'text-[#c9bfb4]' : 'text-[#e8b27d]'}`)}
       <span className="flex min-w-0 flex-col">
@@ -151,16 +161,35 @@ export function Welcome({
     }
   }, [customMinutes])
 
-  const choose = (goal: WelcomeGoal) => {
-    if (!loaded) return
+  const chosen = useRef(false)
+  const choose = (goal: WelcomeGoal, early = false) => {
+    if (!loaded || chosen.current) return
+    chosen.current = true
+    dropEarlyTap()
     try {
       localStorage.setItem(GOAL_KEY, goal)
     } catch {
       // bỏ qua
     }
-    trackEvent({name: 'Chill Welcome', props: {goal, visitor: returning ? 'returning' : 'new'}})
+    trackEvent({name: 'Chill Welcome', props: {goal, visitor: returning ? 'returning' : 'new', ...(early ? {early} : {})}})
     onGoal(goal)
   }
+
+  // Cú bấm lúc trang chưa chạy xong (EarlyTap.tsx): từ giờ React lo, rồi chạy đúng nút khách đã bấm
+  // khi quán sẵn sàng (đã biết khách mới / cũ)
+  useEffect(() => {
+    window.__chillLive = true
+  }, [])
+  const runEarlyTap = useEffectEvent(() => {
+    const goal = window.__chillTap
+    if (goal === 'music' || goal === 'focus' || goal === 'look') choose(goal, true)
+    else dropEarlyTap()
+  })
+  useEffect(() => {
+    // Vào thẳng quán bằng đường khác (link bàn nhóm…) thì bỏ cú bấm sớm
+    if (entered) dropEarlyTap()
+    else if (loaded && returning !== null) runEarlyTap()
+  }, [loaded, returning, entered])
 
   // Nút chính: khách quay lại lần trước hẹn giờ thì là Tập trung, còn lại là nghe nhạc
   const focusFirst = returning === true && last === 'focus'

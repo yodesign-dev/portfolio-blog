@@ -7,7 +7,7 @@ import {ChillScene, SCENE_H, SCENE_W, type GroupWall, type TimeOfDay, type Weath
 import {DESTINATIONS, destOpen, type Destination} from './destinations'
 import {withRiverArt} from './river'
 import {STATIONS, TRACKS, VOCAL_STATIONS, newStations, stationName, stationNameOf, stationOf, type StationId, type Track} from './tracks'
-import {trackEvent} from '@/lib/analytics'
+import {secBucket, trackEvent} from '@/lib/analytics'
 import {Wishlist} from './Wishlist'
 import {Diary} from './Diary'
 import {ShareButton, shareChill} from './ShareButton'
@@ -461,6 +461,11 @@ export function ChillRoom({
   // chỉ cho phát tiếng sau 1 cú bấm, nên không tự phát được)
   const [resumeOffer, setResumeOffer] = useState(false)
   const startTracked = useRef(false)
+  // Cho Chill Leave (đọc lúc pagehide nên giữ trong ref): đã vào quán chưa, lần phát đầu có ra tiếng
+  // chưa, và mốc quán chạy được (performance.now) để tính số giây khách ở lại
+  const enteredRef = useRef(false)
+  const soundRef = useRef<'none' | 'ok' | 'failed'>('none')
+  const readyAt = useRef(0)
   const [canPan, setCanPan] = useState(false)
   const [panSeen, setPanSeen] = useState(true)
   const [panHint, setPanHint] = useState(false)
@@ -769,9 +774,34 @@ export function ChillRoom({
       } catch {
         // Chặn storage → chỉ biết khách mới / cũ theo prefs
       }
-      trackEvent({name: 'Chill Visit', props: {visitor, ref: visitRef(), ...(tripVisit.current ? {trip: tripModeNow()} : {})}})
+      readyAt.current = performance.now()
+      // performance.now() tính từ lúc tải trang đầu tiên: khách bấm link từ trang khác của site sang
+      // (router của Next, không tải lại) thì số này là thời gian ở cả site → ghi "nav" thay vì số giây
+      const nav = performance.getEntriesByType('navigation')[0]
+      const hardLoad = !nav || new URL(nav.name).pathname === window.location.pathname
+      const ready = hardLoad ? secBucket(readyAt.current / 1000, [2, 4, 8, 15]) : 'nav'
+      trackEvent({name: 'Chill Visit', props: {visitor, ref: visitRef(), ready, ...(tripVisit.current ? {trip: tripModeNow()} : {})}})
     }
   }, [tracks, allDestinations])
+
+  // Khách rời trang khi chưa nghe đủ 1 phút → Chill Leave, để biết họ rơi ở bước nào (xem analytics.ts).
+  // Chỉ pagehide (đóng tab, tải lại, sang trang khác), không dùng visibilitychange vì quán nhạc hay
+  // được để ở tab nền. Bắn 1 lần mỗi lần mở trang
+  useEffect(() => {
+    enteredRef.current = entered
+  }, [entered])
+  useEffect(() => {
+    let sent = false
+    const onLeave = () => {
+      if (sent || !readyAt.current || listenedMs.current >= 60_000) return
+      sent = true
+      const stage = !startTracked.current ? (enteredRef.current ? 'look' : 'welcome') : soundRef.current === 'ok' ? 'listening' : 'silent'
+      const sec = secBucket((performance.now() - readyAt.current) / 1000, [10, 30, 60, 180])
+      trackEvent({name: 'Chill Leave', props: {stage, sec}})
+    }
+    window.addEventListener('pagehide', onLeave)
+    return () => window.removeEventListener('pagehide', onLeave)
+  }, [])
 
   // Danh sách đổi khi cảnh theo lịch mở / đóng: giữ khách ở đúng cảnh đang ngồi; cảnh vừa đóng thì
   // về cảnh đầu. Lựa chọn đã lưu cũng đi qua đây, vì lúc đầu trang chưa biết giờ
@@ -2261,13 +2291,43 @@ export function ChillRoom({
     audio.wake()
   }
 
+  // Lần phát đầu có ra tiếng thật không (Chill Sound). Trước đây play() lỗi thì bị bỏ qua: nút vẫn
+  // hiện "đang phát" mà quán im lặng. Giờ không ra tiếng thì dừng lại để nút phát hiện cho khách bấm
+  // lại (cú bấm đó mở được tiếng). AbortError = khách đổi bài trước khi bài cũ kịp phát → chờ lần sau
+  const soundTry = useRef(0)
+  const watchFirstSound = (audio: ChillAudio, started: Promise<void> | null) => {
+    const attempt = ++soundTry.current
+    const t0 = performance.now()
+    const report = (result: 'ok' | 'blocked' | 'muted' | 'error') => {
+      if (attempt !== soundTry.current || soundRef.current !== 'none') return
+      soundRef.current = result === 'ok' ? 'ok' : 'failed'
+      trackEvent({name: 'Chill Sound', props: result === 'ok' ? {result, sec: secBucket((performance.now() - t0) / 1000, [1, 3, 6, 10])} : {result}})
+      if (result !== 'ok') {
+        audio.pause()
+        setPlaying(false)
+      }
+    }
+    // Phần tử đã phát nhưng tiếng đi qua AudioContext: context vừa tạo có thể cần một nhịp để chạy
+    const checkContext = () => {
+      if (audio.contextRunning) return report('ok')
+      window.setTimeout(() => report(audio.contextRunning ? 'ok' : 'muted'), 1000)
+    }
+    if (!started) return checkContext()
+    started.then(checkContext, (err: unknown) => {
+      const name = err instanceof DOMException ? err.name : ''
+      if (name === 'AbortError') return
+      report(name === 'NotAllowedError' ? 'blocked' : 'error')
+    })
+  }
+
   // crossfade: bài đang phát nhỏ dần, bài mới to dần (chuyển bài tự động / đổi trạm)
   const playAt = useCallback((i: number, crossfade = false) => {
     const audio = audioRef.current
     if (!audio) return
     wakeIfSlept(audio)
     const next = tracks[i]
-    audio.play(next, crossfade)
+    const started = audio.play(next, crossfade)
+    if (soundRef.current === 'none') watchFirstSound(audio, started)
     setIndex(i)
     setStarted(true)
     setPlaying(true)

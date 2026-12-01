@@ -151,6 +151,12 @@ export class ChillAudio {
     return this.playing
   }
 
+  // AudioContext đang chạy (ra tiếng được). Treo (suspended) thì phần tử audio vẫn "phát" nhưng
+  // không ra loa, vì tiếng đi qua đồ thị của context — gặp khi play() không nằm trong cú bấm (Safari)
+  get contextRunning() {
+    return this.ctx?.state === 'running'
+  }
+
   // AudioContext chỉ được tạo sau thao tác của người dùng (chính sách autoplay)
   private ensure() {
     if (this.ctx) {
@@ -389,8 +395,11 @@ export class ChillAudio {
 
   // ---------- Điều khiển ----------
 
-  // crossfade = true: bài đang phát nhỏ dần trong CROSSFADE giây, bài mới to dần
-  play(track: Track, crossfade = false) {
+  // crossfade = true: bài đang phát nhỏ dần trong CROSSFADE giây, bài mới to dần.
+  // Trả về promise play() của phần tử audio (xong = có tiếng, lỗi = bị chặn / tải lỗi);
+  // bài synth thì null vì tiếng tạo ngay trong AudioContext
+  play(track: Track, crossfade = false): Promise<void> | null {
+    let started: Promise<void> | null = null
     const ctx = this.ensure()
     const prev = crossfade && this.playing && this.track?.src ? this.decks[this.active] : null
     this.stopCurrent(prev !== null)
@@ -405,7 +414,9 @@ export class ChillAudio {
       const now = ctx.currentTime
       const fade = prev ? CROSSFADE : 0.05
       deck.el.src = track.src
-      void deck.el.play()
+      started = deck.el.play()
+      // Người gọi không đợi thì lỗi không được thành unhandled rejection
+      started.catch(() => {})
       deck.gain.gain.cancelScheduledValues(now)
       deck.gain.gain.setValueAtTime(prev ? 0 : 1, now)
       deck.gain.gain.linearRampToValueAtTime(1, now + fade)
@@ -421,6 +432,7 @@ export class ChillAudio {
     } else if (track.synth) {
       this.startSynth(ctx, track.synth)
     }
+    return started
   }
 
   pause() {

@@ -15,15 +15,26 @@ export type AnalyticsEvent =
   // `visitor`: new = lần đầu · same-day / within-week / later = khoảng cách từ lần ghé trước
   // · returning = khách cũ từ trước khi có mốc này
   // `ref` = khách tới từ đâu: ?ref= trên link (vd yt, ext), không có thì utm_source, không có nữa thì "none"
-  | {name: 'Chill Visit'; props: {visitor: 'new' | 'returning' | 'same-day' | 'within-week' | 'later'; ref: string; trip?: 'home' | 'away' | 'back'}}
+  // `ready` = số giây từ lúc mở trang tới lúc quán chạy được (nút bấm có tác dụng), theo khoảng
+  // (xem secBucket). Khách đi trước mốc này thì không có event nào cả, kể cả Chill Visit
+  | {name: 'Chill Visit'; props: {visitor: 'new' | 'returning' | 'same-day' | 'within-week' | 'later'; ref: string; trip?: 'home' | 'away' | 'back'; ready: string}}
   // from: welcome = nút ở màn chào · resume = nút "Bật nhạc" khách cũ thấy khi vào thẳng quán
   // · player = nút phát / phím Space
   | {name: 'Chill Start'; props: {from: 'welcome' | 'player' | 'resume' | 'banner'}}
+  // Lần phát đầu tiên có ra tiếng không: ok + sec = số giây từ lúc bấm tới lúc có tiếng ·
+  // blocked = trình duyệt chặn tự phát · muted = phát nhưng AudioContext bị treo (không ra tiếng)
+  // · error = tải bài lỗi. Không ok thì quán tự dừng để nút phát hiện lại cho khách bấm
+  | {name: 'Chill Sound'; props: {result: 'ok' | 'blocked' | 'muted' | 'error'; sec?: string}}
+  // Chill Listen đếm theo trạng thái nút phát, không theo tiếng thật — xem Chill Sound
   | {name: 'Chill Listen'; props: {minutes: number}}
+  // Khách rời trang khi chưa nghe đủ 1 phút. stage: welcome = chưa vào quán · look = vào ngắm cảnh,
+  // chưa bật nhạc · silent = đã bấm phát, chưa có tiếng · listening = có tiếng, chưa đủ 1 phút.
+  // sec = số giây ở lại tính từ lúc quán chạy được. Gửi lúc pagehide nên có thể rơi mất vài lượt
+  | {name: 'Chill Leave'; props: {stage: 'welcome' | 'look' | 'silent' | 'listening'; sec: string}}
   | {name: 'Chill Look Around'; props?: undefined}
-  // Màn chào kiểu onboarding (welcomeObOpen): khách chọn gì để vào quán
-  // · returning = khách quay lại (1 chạm) · new = khách mới (2 bước)
-  | {name: 'Chill Welcome'; props: {goal: 'music' | 'focus' | 'look'; visitor: 'new' | 'returning'}}
+  // Màn chào kiểu onboarding (welcomeObOpen): khách chọn gì để vào quán (1 chạm cho mọi khách)
+  // early = bấm lúc trang chưa chạy xong, cú bấm được giữ lại và chạy khi trang sẵn sàng (EarlyTap.tsx)
+  | {name: 'Chill Welcome'; props: {goal: 'music' | 'focus' | 'look'; visitor: 'new' | 'returning'; early?: boolean}}
   | {name: 'Chill Lang'; props: {lang: 'en' | 'vi'}}
   // Đồng hồ phin: bắt đầu / làm xong / dừng giữa chừng
   | {name: 'Chill Focus'; props: {action: 'open' | 'start' | 'done' | 'stop' | 'break-start' | 'break-done' | 'break-skip' | 'auto-on' | 'auto-off' | 'pause' | 'resume' | 'compact' | 'music-start' | 'music-reroll' | 'music-save'; break?: 'short' | 'long'; minutes?: number; music?: 'suggest' | 'list' | 'current'; mood?: string; ui?: 'lite' | 'full'; quick?: boolean}}
@@ -78,10 +89,52 @@ export type AnalyticsEvent =
   // Lời mời mở bằng trình duyệt ngoài khi khách vào từ trình duyệt trong app (Facebook, Zalo…)
   | {name: 'Chill InApp'; props: {action: 'view' | 'open' | 'copy' | 'dismiss'; app: string}}
 
-export function trackEvent({name, props}: AnalyticsEvent) {
+// Gom số giây thành vài khoảng để dashboard Vercel đọc được (giá trị thô thì mỗi số 1 dòng).
+// `edges` tăng dần, vd [2, 4, 8] → "<2" · "2-4" · "4-8" · "8+"
+export function secBucket(seconds: number, edges: number[]) {
+  if (seconds < edges[0]) return `<${edges[0]}`
+  for (let i = 1; i < edges.length; i++) if (seconds < edges[i]) return `${edges[i - 1]}-${edges[i]}`
+  return `${edges[edges.length - 1]}+`
+}
+
+// track() của Vercel bỏ event nếu window.va chưa có, mà window.va chỉ được tạo trong effect của
+// <Analytics> (SiteAnalytics, cuối <body>) — chạy SAU effect của trang. Nên event bắn lúc trang vừa gắn
+// (Chill Visit) có lúc rơi mất. Chưa có thì giữ lại, có rồi mới gửi: lúc đó inject() đã đăng ký
+// beforeSend (notrack, /chill/embed…) nên bộ lọc vẫn áp dụng. Không tự tạo window.va vì event sẽ
+// đứng trước beforeSend trong hàng đợi và lọt bộ lọc
+type Pending = {name: string; data: Record<string, string | number | boolean>}
+const pending: Pending[] = []
+let waitTimer = 0
+const WAIT_STEP_MS = 100
+const WAIT_MAX_STEPS = 100
+
+function send({name, data}: Pending) {
   try {
-    track(name, {...props, page: window.location.pathname})
+    track(name, data)
   } catch {
     // Analytics lỗi không được ảnh hưởng tới trải nghiệm người dùng
   }
+}
+
+function flushWhenReady(step = 0) {
+  if ((window as {va?: unknown}).va) {
+    pending.splice(0).forEach(send)
+    waitTimer = 0
+    return
+  }
+  // Không có Analytics (chặn quảng cáo…) thì bỏ sau ~10 giây
+  if (step >= WAIT_MAX_STEPS) {
+    pending.length = 0
+    waitTimer = 0
+    return
+  }
+  waitTimer = window.setTimeout(() => flushWhenReady(step + 1), WAIT_STEP_MS)
+}
+
+export function trackEvent({name, props}: AnalyticsEvent) {
+  if (typeof window === 'undefined') return
+  const event: Pending = {name, data: {...props, page: window.location.pathname}}
+  if ((window as {va?: unknown}).va && pending.length === 0) return send(event)
+  pending.push(event)
+  if (!waitTimer) flushWhenReady()
 }
