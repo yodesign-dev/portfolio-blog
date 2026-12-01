@@ -590,6 +590,7 @@ export class Noel {
       if (f.time === 'night' && f.street) this.xom.prepare(f.street)
       this.xom.update(dt, {
         night: f.time === 'night',
+        time: f.time,
         steady: this.still,
         frozen,
         brewing: this.brewing,

@@ -7,7 +7,8 @@
 //  - Sao lớn thở quầng, sao nóc nhà thờ thỉnh thoảng lóe chữ thập
 //  - Hang đá: quầng ấm như ánh nến, hắt xuống vỉa hè
 //  - Vũng sáng nhiều màu dưới mái đèn, sáng lên khi sóng đi qua
-//  - Tuyết rơi nhẹ cả ngày lẫn đêm (tuyết bọt của xóm), đêm bay qua đèn nào nhuốm màu đèn đó
+//  - Tuyết rơi chậm cả ngày lẫn đêm, gió nhẹ thổi ngang, đọng dần trên mép mái, lan can, cột
+//    cổng, hang đá và dọc vỉa hè; đêm bay qua đèn nào ửng màu đèn đó
 //  - 0:00 ngày 25/12: chuông nhà thờ 12 tiếng, đèn lóe đồng loạt, bọt phun dày một phút
 //
 // Ban ngày chỉ còn tuyết rơi nhẹ, đèn để yên như ảnh. Vừa chuyển sang đêm (hoặc vừa tới xóm lúc đêm): đèn bật dần trong 4 giây.
@@ -64,10 +65,47 @@ const MIDNIGHT_FX = 60
 const WARMUP = 4
 
 type FxCanvas = {lit: HTMLCanvasElement; off: HTMLCanvasElement}
-type Flake = {x: number; y: number; z: 0 | 1 | 2; v: number; f: number; p: number; a: number}
+// Bông tuyết: z xa → gần, v tốc rơi (px ảnh/giây), amp/f biên độ và nhịp đung đưa, a độ đậm
+type Flake = {x: number; y: number; z: 0 | 1 | 2; v: number; amp: number; f: number; p: number; a: number}
+
+// Chỗ tuyết đọng (px ảnh 1120, đo trên ảnh): mép trên mái, lan can, gờ tường, đỉnh cột cổng, rào,
+// mái hang đá. [x0, y0, x1, y1]: y0 ≠ y1 là mái nghiêng
+const LEDGES: [number, number, number, number][] = [
+  [0, 74, 90, 74],
+  [102, 70, 222, 70],
+  [232, 84, 395, 84],
+  [102, 200, 220, 200],
+  [100, 248, 222, 248],
+  [236, 248, 402, 248],
+  [200, 299, 235, 299],
+  [350, 304, 428, 304],
+  [429, 295, 452, 295],
+  // Mái hang đá: hai nửa vòm
+  [168, 344, 192, 334],
+  [192, 334, 220, 344],
+  [365, 252, 470, 278],
+  [740, 13, 870, 13],
+  [760, 75, 885, 75],
+  [895, 68, 1018, 68],
+  [1025, 98, 1120, 98],
+  [895, 202, 1018, 202],
+  [760, 235, 885, 235],
+  [895, 247, 1020, 247],
+  [1020, 247, 1120, 247],
+  [662, 295, 685, 295],
+  [685, 305, 765, 305],
+  [765, 300, 785, 300],
+  [805, 305, 885, 305],
+  [908, 305, 980, 305],
+  [982, 300, 1005, 300],
+  [640, 278, 750, 252],
+]
+// Vỉa hè: tuyết dồn thành từng đống nhỏ sát chân tường và mép bó vỉa (y px ảnh), không thành vạch
+const SIDEWALK_ROWS = [406, 434]
 
 export type XomFrame = {
   night: boolean
+  time: 'morning' | 'afternoon' | 'night'
   // Đèn đứng yên (đang pha phin, Yên tĩnh, tạm dừng): sáng đều, không sóng
   steady: boolean
   // Tuyết bọt đứng hẳn (Yên tĩnh, tạm dừng)
@@ -126,6 +164,10 @@ export class XomDaoFx {
   private steady = false
   private foam = 0
   private flakes: Flake[] = []
+  private bumps: number[] = []
+  // Độ dày tuyết đọng 0…1: dày dần khi tuyết rơi, mưa thì tan
+  private settled = 0
+  private time: 'morning' | 'afternoon' | 'night' = 'night'
   private nextCross = 4
   private cross = -1
   private midnight = 0 // giây còn lại của màn lóe nửa đêm
@@ -136,18 +178,27 @@ export class XomDaoFx {
 
   constructor() {
     const r = rng(2412)
-    // Ba lớp xa gần: xa nhỏ chậm, gần to, sát kính là cụm bọt lớn rơi nhanh hơn
+    // Ba lớp xa gần: xa nhỏ, rơi chậm, đung đưa ít; gần to hơn, rơi nhanh hơn một chút
     const k2 = (u: number): 0 | 1 | 2 => (u < 0.55 ? 0 : u < 0.88 ? 1 : 2)
     // Máy yếu / màn nhỏ: bớt bông
     const lite = typeof navigator !== 'undefined' && (navigator.hardwareConcurrency ?? 8) <= 4
-    const n = lite ? 90 : 150
+    const n = lite ? 100 : 170
     for (let i = 0; i < n; i++) {
-      // Dồn bông về miệng hẻm và quanh hang đá, chỗ có máy phun
-      const k = r()
-      const x = k < 0.4 ? 420 + r() * 290 : k < 0.6 ? 110 + r() * 180 : r() * IMG_W
-      this.flakes.push({x, y: r() * IMG_H, z: k2(r()), v: 9 + r() * 9, f: 0.3 + r() * 0.5, p: r() * 6.28, a: 0.65 + r() * 0.35})
+      const z = k2(r())
+      this.flakes.push({
+        x: r() * IMG_W,
+        y: r() * IMG_H,
+        z,
+        v: [5, 8, 12][z] + r() * [3, 4, 5][z],
+        amp: [3, 5, 8][z] + r() * [3, 5, 6][z],
+        f: 0.9 + r() * 1.5,
+        p: r() * 6.28,
+        a: 0.6 + r() * 0.4,
+      })
     }
     this.flakes.sort((a, b) => a.p - b.p)
+    // Mép tuyết đọng gồ ghề: mỗi ô 2 px một độ dày riêng, cố định để tuyết không "sôi"
+    for (let i = 0; i < 2048; i++) this.bumps.push(r())
   }
 
   // Dò điểm đèn từ ảnh đêm (tải lại có CORS để đọc được pixel, như mặt nạ trời của sao băng)
@@ -275,6 +326,7 @@ export class XomDaoFx {
 
   update(dt: number, f: XomFrame) {
     this.night = f.night
+    this.time = f.time
     this.steady = f.steady
     if (!f.frozen) this.t += dt
     // Giờ chạy liên tục giữa hai lần cập nhật mỗi phút (và khi ?at= đứng yên)
@@ -313,20 +365,24 @@ export class XomDaoFx {
     this.foam += (target - this.foam) * Math.min(1, dt / 2.5)
     if (!f.frozen && this.foam > 0.005) {
       const speed = f.brewing ? 0.5 : 1
-      // Gió giật: thỉnh thoảng bông gần bị cuốn ngược lên
-      const gust = Math.max(0, Math.sin(this.t * 0.17 + 1.3)) ** 8
+      // Gió nhẹ đổi chiều rất chậm, thỉnh thoảng một cơn mạnh hơn làm bông rơi chậm lại, trôi ngang
+      const gust = Math.max(0, Math.sin(this.t * 0.11 + 1.3)) ** 10
+      const wind = 2.5 * Math.sin(this.t * 0.045) + gust * 9
       for (const s of this.flakes) {
-        const lift = gust * [0.9, 1.7, 2.1][s.z]
-        s.y += s.v * [1, 1.15, 1.6][s.z] * (1 - lift) * speed * dt
-        s.x += [3, 6, 9][s.z] * gust * dt * speed
-        if (s.y > IMG_H + 6) {
-          s.y = -6
-          s.x = Math.random() < 0.45 ? 420 + Math.random() * 290 : Math.random() * IMG_W
+        const depth = [0.6, 0.85, 1.2][s.z]
+        s.y += s.v * (1 - gust * 0.45) * speed * dt
+        s.x += wind * depth * speed * dt
+        if (s.y > IMG_H + 8) {
+          s.y = -8 - Math.random() * 20
+          s.x = Math.random() * IMG_W
         }
-        if (s.y < -10) s.y = IMG_H
-        if (s.x > IMG_W + 10) s.x -= IMG_W + 20
+        if (s.x > IMG_W + 16) s.x -= IMG_W + 32
+        else if (s.x < -16) s.x += IMG_W + 32
       }
     }
+    // Tuyết đọng: vào xóm đã thấy một lớp mỏng, rơi càng lâu càng dày (khoảng 3 phút là đầy)
+    if (f.rain) this.settled = Math.max(0, this.settled - dt / 60)
+    else if (this.foam > 0.05) this.settled = Math.min(1, Math.max(this.settled, 0.45) + (dt / 180) * this.foam * 2)
 
     // Sao nóc nhà thờ lóe chữ thập
     if (f.night && !f.steady) {
@@ -409,6 +465,7 @@ export class XomDaoFx {
 
   // Sau ảnh phố, trước người đi bộ / xe: đèn, hang đá, vũng sáng. ox, oy = góc ảnh 1120 trên canvas
   drawBack(ctx: CanvasRenderingContext2D, ox: number, oy: number) {
+    this.drawSettled(ctx, ox, oy)
     if (!this.night) return
     const t = this.steady ? 0 : this.t
     const warm = this.warm
@@ -533,57 +590,130 @@ export class XomDaoFx {
     const n = Math.round(this.flakes.length * this.foam)
     const field = this.field
     const prev = ctx.globalAlpha
+    const t = this.t
     for (let i = 0; i < n; i++) {
       const s = this.flakes[i]
-      const sway = [4, 7, 11][s.z]
-      const px = s.x + Math.sin(this.t * s.f + s.p) * sway + Math.sin(this.t * s.f * 0.41 + s.p * 2) * sway * 0.5
+      // Đung đưa như lá rơi: một nhịp chính và một nhịp chậm chồng lên
+      const px = s.x + Math.sin(t * s.f + s.p) * s.amp + Math.sin(t * s.f * 0.37 + s.p * 2) * s.amp * 0.4
       const x = Math.round((ox + px) / 2) * 2
       const y = Math.round((oy + s.y) / 2) * 2
-      // Nhuốm màu đèn quanh chỗ bông đang bay
-      let r = 236
-      let g = 240
-      let b = 252
+      let r = 244
+      let g = 247
+      let b = 255
+      // Ban đêm bông bay qua đèn nào ửng màu đèn đó (nhẹ, vẫn là tuyết trắng)
       if (field && this.night) {
         const fx = Math.max(0, Math.min(this.fieldW - 1, Math.floor(px / 16)))
         const fy = Math.max(0, Math.min(this.fieldH - 1, Math.floor(s.y / 16)))
         const o = (fy * this.fieldW + fx) * 4
-        const k = (field[o + 3] / 255) * 0.75
+        const k = (field[o + 3] / 255) * 0.35
         r = r * (1 - k) + field[o] * k
         g = g * (1 - k) + field[o + 1] * k
         b = b * (1 - k) + field[o + 2] * k
+      } else if (this.time === 'afternoon') {
+        g -= 6
+        b -= 16
       }
       const col = `rgb(${r | 0},${g | 0},${b | 0})`
-      if (s.z === 2) {
-        // Cụm bọt sát kính: quầng mờ + khối tròn 6 px
-        ctx.globalCompositeOperation = 'lighter'
-        ctx.globalAlpha = prev * 0.22 * s.a
-        ctx.drawImage(this.glow('#ffffff'), x - 11, y - 11, 28, 28)
-        ctx.globalCompositeOperation = 'source-over'
-        ctx.globalAlpha = prev * s.a
-        // Ban ngày nền sáng: bóng xanh xám dưới bông cho khỏi chìm vào trời
-        if (!this.night) {
-          ctx.fillStyle = 'rgba(96,110,140,0.55)'
-          ctx.fillRect(x, y + 6, 4, 2)
-          ctx.fillRect(x + 6, y + 2, 2, 2)
-        }
-        ctx.fillStyle = col
-        ctx.fillRect(x, y - 2, 4, 8)
-        ctx.fillRect(x - 2, y, 8, 4)
-      } else if (s.z === 1) {
-        // Bọt to, méo: không phải bông tuyết sáu cánh
-        ctx.globalAlpha = prev * s.a * 0.95
-        if (!this.night) {
-          ctx.fillStyle = 'rgba(96,110,140,0.55)'
-          ctx.fillRect(x + 2, y + 4, 2, 2)
-        }
-        ctx.fillStyle = col
-        ctx.fillRect(x, y, 4, 4)
-        if (s.p > 3) ctx.fillRect(x + 4, y + 2, 2, 2)
-      } else {
-        ctx.globalAlpha = prev * s.a * 0.85
-        ctx.fillStyle = col
+      const shade = this.night ? null : 'rgba(92,106,138,0.5)'
+      ctx.fillStyle = col
+      if (s.z === 0) {
+        ctx.globalAlpha = prev * s.a * 0.75
         ctx.fillRect(x, y, 2, 2)
+      } else if (s.z === 1) {
+        // Bông tròn 4 px: lõi đậm, viền 2 px nhạt bốn phía
+        if (shade) {
+          ctx.globalAlpha = prev * s.a
+          ctx.fillStyle = shade
+          ctx.fillRect(x, y + 4, 4, 2)
+          ctx.fillStyle = col
+        }
+        ctx.globalAlpha = prev * s.a * 0.9
+        ctx.fillRect(x, y, 4, 4)
+        ctx.globalAlpha = prev * s.a * 0.3
+        ctx.fillRect(x - 2, y + 1, 2, 2)
+        ctx.fillRect(x + 4, y + 1, 2, 2)
+        ctx.fillRect(x + 1, y - 2, 2, 2)
+      } else {
+        // Bông gần: tròn 6 px, quầng mềm
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.globalAlpha = prev * 0.16 * s.a
+        ctx.drawImage(this.glow('#ffffff'), x - 10, y - 10, 26, 26)
+        ctx.globalCompositeOperation = 'source-over'
+        if (shade) {
+          ctx.globalAlpha = prev * s.a
+          ctx.fillStyle = shade
+          ctx.fillRect(x, y + 6, 6, 2)
+          ctx.fillStyle = col
+        }
+        ctx.globalAlpha = prev * s.a
+        ctx.fillRect(x, y, 6, 6)
+        ctx.globalAlpha = prev * s.a * 0.45
+        ctx.fillRect(x - 2, y + 2, 2, 2)
+        ctx.fillRect(x + 6, y + 2, 2, 2)
+        ctx.fillRect(x + 2, y - 2, 2, 2)
+        ctx.fillRect(x + 2, y + 6, 2, 2)
       }
+    }
+    ctx.globalAlpha = prev
+  }
+
+  // Tuyết đọng trên mép mái, lan can, cột cổng, hang đá và dọc vỉa hè. Sau ảnh, trước người đi bộ
+  drawSettled(ctx: CanvasRenderingContext2D, ox: number, oy: number) {
+    if (this.settled < 0.02) return
+    const k = this.settled
+    const night = this.night
+    // Màu tuyết theo giờ: đêm xanh lam nhạt, chiều ửng vàng
+    const [top, body, under] = night ? ['#c9d3ee', '#a9b5d6', '#6c7699'] : this.time === 'afternoon' ? ['#fff6ea', '#f1e3d2', '#b9a99a'] : ['#ffffff', '#eef3fb', '#aab6cc']
+    const prev = ctx.globalAlpha
+    let seed = 0
+    for (const [x0, y0, x1, y1] of LEDGES) {
+      for (let x = x0; x < x1; x += 2) {
+        const bump = this.bumps[(seed++ * 7) & 2047]
+        const yy = y0 + ((y1 - y0) * (x - x0)) / Math.max(1, x1 - x0)
+        // Dày 2–6 px theo độ đọng, mép hai đầu mỏng dần
+        const edge = Math.min(1, (x - x0) / 8, (x1 - x) / 8)
+        const h = Math.round(((2 + bump * 4) * k * edge) / 2) * 2
+        if (h <= 0) continue
+        const X = ox + x
+        const Y = Math.round((oy + yy) / 2) * 2
+        ctx.globalAlpha = prev
+        ctx.fillStyle = under
+        ctx.fillRect(X, Y, 2, 2)
+        ctx.fillStyle = body
+        ctx.fillRect(X, Y - h, 2, h)
+        ctx.fillStyle = top
+        ctx.fillRect(X, Y - h, 2, 2)
+      }
+    }
+    // Vỉa hè: đống tuyết dài 6–22 px, cao giữa thấp hai đầu, cách nhau từng quãng; giữa vỉa hè lốm đốm
+    SIDEWALK_ROWS.forEach((y, row) => {
+      let x = Math.round(this.bumps[row * 97] * 20)
+      let i = row * 211
+      while (x < IMG_W) {
+        const len = 8 + Math.round(this.bumps[i++ & 2047] * 11) * 2
+        const peak = (row ? 2 : 4) + Math.round(this.bumps[i++ & 2047] * (row ? 1 : 2)) * 2
+        for (let dx = 0; dx < len; dx += 2) {
+          const u = (dx + 1) / len
+          const h = Math.round((peak * k * Math.sin(u * Math.PI)) / 2) * 2
+          if (h <= 0) continue
+          const Y = Math.round((oy + y) / 2) * 2
+          ctx.globalAlpha = prev
+          ctx.fillStyle = body
+          ctx.fillRect(ox + x + dx, Y - h, 2, h)
+          ctx.fillStyle = top
+          ctx.fillRect(ox + x + dx, Y - h, 2, 2)
+        }
+        x += len + 10 + Math.round(this.bumps[i++ & 2047] * 40)
+      }
+    })
+    for (let i = 0; i < 70 * k; i++) {
+      const x = Math.round((this.bumps[(i * 11) & 2047] * IMG_W) / 2) * 2
+      const y = 412 + Math.round((this.bumps[(i * 13 + 5) & 2047] * 18) / 2) * 2
+      const w = 4 + Math.round(this.bumps[(i * 17 + 3) & 2047] * 3) * 2
+      ctx.globalAlpha = prev * 0.5
+      ctx.fillStyle = body
+      ctx.fillRect(ox + x, oy + y, w, 2)
+      ctx.fillRect(ox + x + 2, oy + y - 2, Math.max(2, w - 4), 2)
     }
     ctx.globalAlpha = prev
   }

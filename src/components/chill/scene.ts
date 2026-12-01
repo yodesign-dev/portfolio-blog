@@ -30,6 +30,7 @@ import {Facade, PROP_SPOTS, SIGN_DEFAULTS} from './facade'
 import {HIGHLAND, Highland, highlandStreets} from './highland'
 import {River} from './river'
 import {Noel, type NoelConfig} from './noel'
+import {SEAT_MASKS} from './seat-masks'
 import {Rain} from './rain'
 import {drawScreen} from './screen'
 import {seatArt, themeById, type CharacterVideo, type Seat, type SheetSpec, type Theme, type ThemeId} from './themes'
@@ -1199,6 +1200,16 @@ export class ChillScene {
     if (!ready(this.interior)) return
     ctx.imageSmoothingEnabled = false
     ctx.drawImage(this.interior, 0, 0, this.interiorLayer.width, this.interiorLayer.height)
+    // Người vẽ sẵn trong ảnh nội thất nằm trên nền kính: sheet đã tải thì khoét đi, để lúc người quay
+    // đầu sang phía kia thì sau gáy là phố chứ không lộ tóc / tai nghe của tư thế vẽ sẵn
+    const baked = SEAT_MASKS[this.art.interior.split('?')[0]]
+    if (baked && this.art.character.kind === 'video' && ready(this.charSheet)) {
+      const k = this.interiorLayer.width / 1280
+      ctx.globalCompositeOperation = 'destination-out'
+      ctx.fillStyle = '#000'
+      for (let i = 0; i < baked.length; i += 3) ctx.fillRect(baked[i + 1] * k, baked[i] * k, baked[i + 2] * k, k)
+      ctx.globalCompositeOperation = 'source-over'
+    }
     this.paintDrink(ctx)
     this.paintBrew(ctx)
     // Theme ảnh tĩnh: khoét vùng người ngồi theo ô mặt nạ, tư thế vẽ vào lúc draw
