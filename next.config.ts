@@ -80,6 +80,14 @@ const nextConfig: NextConfig = {
         destination: "/tools/timeline",
         permanent: true,
       },
+      // Link ngắn của quán cho kênh YouTube (link "Chillforwork" trên đầu kênh): header hiện
+      // "applebin.me/cafe" thay vì "?ref=…", vẫn đếm được khách tới từ đâu (Chill Visit ref=yt-channel).
+      // Không permanent: trình duyệt không nhớ đích, sau này đổi ref / trang đích được
+      {
+        source: "/cafe",
+        destination: "/chill?ref=yt-channel",
+        permanent: false,
+      },
     ];
   },
   // MỚI: security headers cơ bản, áp dụng cho mọi route
