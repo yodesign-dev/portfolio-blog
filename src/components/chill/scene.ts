@@ -370,6 +370,7 @@ type Mover = {
   pauseFor: number // tổng thời gian lần dừng này
   look: boolean // đang ngoái lại lúc dừng
   creche?: boolean // đã đi qua hang đá Xóm đạo (dừng ngắm tối đa một lần)
+  printAt?: number // quãng đường lúc in dấu chân gần nhất (vỉa hè phủ tuyết)
 }
 
 type Note = {x: number; y: number; age: number; drift: number}
@@ -1997,6 +1998,12 @@ export class ChillScene {
       const from = m.x
       m.x += m.dir * m.speed * dt
       m.step += m.speed * dt
+      // Vỉa hè phủ tuyết (Xóm đạo): mỗi 3 ô lưới một dấu chân
+      if (!m.road && this.noel?.snowPrints && m.step - (m.printAt ?? 0) > 3) {
+        m.printAt = m.step
+        const feet = this.groundY(m.lane, m.x) + (this.smooth ? m.dy : 0) - this.theme.streetDy
+        this.noel.footprint((m.x - STREET_IMG.x) * 4, (feet - STREET_IMG.y) * 4)
+      }
       if (this.smooth && m.road) this.rollOverSeams(m, from)
       // Xe qua giữa khung → tiếng "vù" chạy từ loa này sang loa kia
       if (m.road && !m.crossed && (m.x - SCENE_W / 2) * m.dir > 0) {

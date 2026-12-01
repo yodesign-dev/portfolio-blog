@@ -601,6 +601,15 @@ export class Noel {
     } else if (this.xom) this.xom = null
   }
 
+  // Dấu chân trên vỉa hè phủ tuyết Xóm đạo (px ảnh 1120)
+  get snowPrints() {
+    return !!this.xom?.wantsPrints
+  }
+
+  footprint(x: number, y: number) {
+    this.xom?.footprint(x, y)
+  }
+
   // Lưới phố (320) của hang đá Xóm đạo khi người đi bộ nên dừng ngắm, null = không dừng
   get crecheX() {
     return this.xom?.crecheOpen ? CRECHE_GRID_X : null
