@@ -199,9 +199,14 @@ export function Diary({
     }
   }, [open, refresh])
 
+  // Đếm lượt mở riêng, chỉ theo `open`: onOpenChange là arrow inline từ ChillRoom nên đổi mỗi lần
+  // render, để chung effect bên dưới thì mỗi lần quán render lại là bắn thêm 1 event "open"
+  useEffect(() => {
+    if (open) trackEvent({name: 'Chill Diary', props: {action: 'open'}})
+  }, [open])
+
   useEffect(() => {
     if (!open) return
-    trackEvent({name: 'Chill Diary', props: {action: 'open'}})
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onOpenChange(false)
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
