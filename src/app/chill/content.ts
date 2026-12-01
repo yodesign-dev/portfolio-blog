@@ -75,6 +75,7 @@ const CHILL_QUERY = `{
   "miniPlayerOpen": *[_id == "chillSettings"][0].miniPlayerOpen,
   "facadeOpen": *[_id == "chillSettings"][0].facadeOpen,
   "highlandOpen": *[_id == "chillSettings"][0].highlandOpen,
+  "xomFxOpen": *[_id == "chillSettings"][0].xomFxOpen,
   "marketOpen": *[_id == "chillSettings"][0].marketOpen,
   "sleepTimerOpen": *[_id == "chillSettings"][0].sleepTimerOpen,
   "favOpen": *[_id == "chillSettings"][0].favOpen,
@@ -136,6 +137,7 @@ type ChillContent = {
   miniPlayerOpen?: boolean | null
   facadeOpen?: boolean | null
   highlandOpen?: boolean | null
+  xomFxOpen?: boolean | null
   marketOpen?: boolean | null
   sleepTimerOpen?: boolean | null
   favOpen?: boolean | null
@@ -163,7 +165,8 @@ const sceneUrl = (url: string) => `${url}?w=560&h=238&fit=crop&fm=webp&q=90`
 const sceneHdUrl = (url: string) => `${url}?w=1120&h=476&fit=crop&fm=webp&q=90`
 // Cảnh có ảnh gốc chỉ 560 px: bản vẽ lại 1120 px (Nano Banana 2.1, cùng bố cục, vạch vỉa hè /
 // làn xe giữ nguyên) nằm trong /public, ưu tiên hơn ảnh Studio khi bật "Mặt phố sống động"
-const LOCAL_HD = new Set(['saigon', 'hue', 'dalat', 'nhatrang', 'cantho', 'tiengiang'])
+// Xóm đạo: ảnh Studio có đèn chùm cầu vồng giữa hẻm, bản trong /public đã xoá (sửa ảnh, ghép đúng vùng)
+const LOCAL_HD = new Set(['saigon', 'hue', 'dalat', 'nhatrang', 'cantho', 'tiengiang', 'xom-dao'])
 const localHd = (id: string) => ({
   morning: `/chill/scenes/hd/${id}-morning.webp`,
   afternoon: `/chill/scenes/hd/${id}-afternoon.webp`,
@@ -294,6 +297,8 @@ export async function getChillContent(revalidate: number) {
   const facadeOn = content.facadeOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_FACADE === '1')
   // Đà Lạt sương mù (ảnh mới, sương trôi, khói, kính mờ). Máy dev: CHILL_DEV_HIGHLAND=1
   const highlandOn = content.highlandOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_HIGHLAND === '1')
+  // Xóm đạo đêm Noel (đèn hiệu ứng, tuyết bọt trong hẻm, chuông 0h 25/12). Máy dev: CHILL_DEV_XOMFX=1
+  const xomFxOn = content.xomFxOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_XOMFX === '1')
   // Cần Thơ chợ nổi (bến sông, ghe, đèn cầu, bảng CHỢ NỔI). Máy dev: CHILL_DEV_MARKET=1
   const marketOn = content.marketOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_MARKET === '1')
   // Hẹn giờ tắt nhạc 15/30/60/90 phút. Máy dev: CHILL_DEV_SLEEP=1
@@ -321,5 +326,5 @@ export async function getChillContent(revalidate: number) {
   const phinMoodOn = content.phinMoodOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_PHINMOOD === '1')
   // Huy hiệu LIVE: công tắc tổng + lịch trong "Chill · Live". Xem trước bằng ?live=1 hoặc ?live=soon
   const lives: ChillLive[] = content.liveOpen === true ? (content.lives ?? []).filter((l) => isLiveUrl(l.url)) : []
-  return {lives, seasons, tracks, destinations, updates, shelfOn, playCountsOn, questOn, catToyOn, seatPickOn, streetMotionOn, stringLightsOn, sketchOn, miniPlayerOn, facadeOn, highlandOn, marketOn, sleepTimerOn, favOn, musicPixelOn, stationGridOn, brewDeskOn, welcomeObOn, compactOn, focusLiteOn, tripOn, tripPhins, catTalkOn, phinMoodOn}
+  return {lives, seasons, tracks, destinations, updates, shelfOn, playCountsOn, questOn, catToyOn, seatPickOn, streetMotionOn, stringLightsOn, sketchOn, miniPlayerOn, facadeOn, highlandOn, xomFxOn, marketOn, sleepTimerOn, favOn, musicPixelOn, stationGridOn, brewDeskOn, welcomeObOn, compactOn, focusLiteOn, tripOn, tripPhins, catTalkOn, phinMoodOn}
 }

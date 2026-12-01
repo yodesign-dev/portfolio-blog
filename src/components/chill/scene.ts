@@ -368,6 +368,7 @@ type Mover = {
   bumps: number[] // lúc bánh xe lăn qua mối nối (giây, theo clock)
   pauseFor: number // tổng thời gian lần dừng này
   look: boolean // đang ngoái lại lúc dừng
+  creche?: boolean // đã đi qua hang đá Xóm đạo (dừng ngắm tối đa một lần)
 }
 
 type Note = {x: number; y: number; age: number; drift: number}
@@ -1035,7 +1036,10 @@ export class ChillScene {
   setNoel(cfg: NoelConfig | null) {
     if (!cfg) this.noel = null
     else if (this.noel) this.noel.configure(cfg)
-    else this.noel = new Noel(cfg)
+    else {
+      this.noel = new Noel(cfg)
+      this.noel.onBell = () => this.onSound?.('church-bell', 0, 1)
+    }
     const catOn = !!cfg?.layers.catHat
     if (catOn !== this.noelCatOn) {
       this.noelCatOn = catOn
@@ -2134,6 +2138,18 @@ export class ChillScene {
       if (m.pause <= 0) m.pose = null
       return
     }
+    // Xóm đạo đêm Noel: khoảng một nửa người đi ngang dừng lại ngắm hang đá
+    const creche = m.sprite === 'dog' || m.creche ? null : (this.noel?.crecheX ?? null)
+    if (creche !== null && Math.abs(m.x - creche) < 4) {
+      m.creche = true
+      if (this.rng() < 0.5) {
+        m.pause = 4 + this.rng() * 3
+        m.pauseFor = m.pause
+        m.pose = null
+        m.speed = 0
+        return
+      }
+    }
     m.nextPause -= dt
     if (m.nextPause <= 0 && m.x > 20 && m.x < SCENE_W - 20) {
       m.nextPause = m.sprite === 'dog' ? 4 + this.rng() * 5 : isSightseer(m.sprite) ? 4 + this.rng() * 5 : 7 + this.rng() * 10
@@ -3170,6 +3186,8 @@ export class ChillScene {
       if (this.facadeOn) this.facade.draw(ctx, street, this.windDir)
       this.highland.draw(ctx, street)
       this.river.draw(ctx, street)
+      // Xóm đạo đêm Noel: đèn, hang đá, vũng sáng — sau ảnh, trước người đi bộ
+      this.noel?.drawStreetBack(ctx)
       ctx.globalAlpha = 1
     }
     if (this.birds) this.drawBirds(this.birds)

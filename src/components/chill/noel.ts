@@ -12,6 +12,7 @@ import type {TimeOfDay, Weather} from './scene'
 import type {ThemeId} from './themes'
 import type {SeasonLayers} from './season'
 import {XOM_DAO_BULBS} from './xom-dao-bulbs'
+import {CRECHE_GRID_X, XomDaoFx} from './xom-dao-fx'
 
 export type NoelConfig = {
   layers: SeasonLayers
@@ -19,6 +20,8 @@ export type NoelConfig = {
   foam: boolean // đang trong giờ tuyết bọt
   shower: boolean // đang trong đêm mưa sao băng
   fast: boolean // xem trước: sao băng dày để soi
+  xomFx?: boolean // Xóm đạo đêm Noel: đèn hiệu ứng, tuyết bọt trong hẻm, chuông 0h 25/12
+  now?: number // giờ thật (ms, đã tính ?at=): mốc nửa đêm 25/12
 }
 
 type Pt = [number, number]
@@ -425,6 +428,9 @@ export class Noel {
   private trail: HTMLCanvasElement | null = null
   private sky: {src: string; mask: HTMLCanvasElement | null} | null = null
   private rand = rng(4711)
+  private xom: XomDaoFx | null = null
+  // Chuông nhà thờ Xóm đạo (scene nối vào âm thanh phố)
+  onBell: (() => void) | null = null
 
   constructor(cfg: NoelConfig) {
     this.cfg = cfg
@@ -575,6 +581,38 @@ export class Noel {
       if (this.nextMeteor <= 0) this.launch(f)
     }
     if (f.time === 'night' && f.street && this.cfg.layers.meteors) this.prepareSky(f.street)
+
+    if (this.cfg.xomFx && f.place === 'xom-dao') {
+      if (!this.xom) {
+        this.xom = new XomDaoFx()
+        this.xom.onBell = () => this.onBell?.()
+      }
+      if (f.time === 'night' && f.street) this.xom.prepare(f.street)
+      this.xom.update(dt, {
+        night: f.time === 'night',
+        steady: this.still,
+        frozen,
+        brewing: this.brewing,
+        rain: f.weather === 'rain',
+        foam: this.cfg.foam,
+        now: this.cfg.now ?? Date.now(),
+      })
+    } else if (this.xom) this.xom = null
+  }
+
+  // Lưới phố (320) của hang đá Xóm đạo khi người đi bộ nên dừng ngắm, null = không dừng
+  get crecheX() {
+    return this.xom?.crecheOpen ? CRECHE_GRID_X : null
+  }
+
+  // Sau ảnh phố, trước người đi bộ và xe
+  drawStreetBack(ctx: CanvasRenderingContext2D) {
+    const f = this.f
+    if (!f || !this.xom) return
+    ctx.save()
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    this.xom.drawBack(ctx, IMG_DX, IMG_DY + f.streetDy)
+    ctx.restore()
   }
 
   private launch(f: NoelFrame) {
@@ -704,6 +742,7 @@ export class Noel {
       for (const b of list) this.drawBulb(ctx, b, lv)
       ctx.translate(0, -f.streetDy)
     }
+    this.xom?.drawFront(ctx, IMG_DX, IMG_DY + f.streetDy)
     this.drawSnow(ctx, f, [0, 1])
     if (f.theme !== 'balcony') this.drawSnow(ctx, f, [2])
     ctx.restore()

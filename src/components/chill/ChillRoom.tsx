@@ -268,6 +268,7 @@ export function ChillRoom({
   facadeOn = false,
   highlandOn = false,
   marketOn = false,
+  xomFxOn = false,
   sleepTimerOn = false,
   favOn = false,
   musicPixelOn = false,
@@ -316,6 +317,9 @@ export function ChillRoom({
   // Cần Thơ chợ nổi: bến sông, ghe đi ngang, đèn cầu đổi màu, bảng CHỢ NỔI (Studio "Chill · Cài
   // đặt"), mặc định tắt. ?market=1 / ?market=0 trên URL ghi đè để so trước / sau
   marketOn?: boolean
+  // Xóm đạo đêm Noel: đèn hiệu ứng, tuyết bọt trong hẻm, hang đá, chuông 0h 25/12 (Studio "Chill ·
+  // Cài đặt"), mặc định tắt. ?xomfx=1 / ?xomfx=0 trên URL ghi đè
+  xomFxOn?: boolean
   // Hẹn giờ tắt nhạc 15/30/60/90 phút (Studio "Chill · Cài đặt"), mặc định tắt.
   // ?sleep=1 / ?sleep=0 trên URL ghi đè để thử
   sleepTimerOn?: boolean
@@ -1046,6 +1050,13 @@ export function ChillRoom({
   }, [seasonId])
 
   const seasonOn = !!season && seasonPref !== 'off'
+  // ?xomfx=1 / ?xomfx=0 ghi đè công tắc Studio (đọc sau khi gắn, tránh lệch lúc hydrate)
+  const [xomFx, setXomFx] = useState<boolean | undefined>(undefined)
+  useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get('xomfx')
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- tham số URL chỉ đọc được trên trình duyệt
+    if (v) setXomFx(v === '1')
+  }, [])
   useEffect(() => {
     const scene = sceneRef.current
     // Chưa tính mùa (lần vẽ đầu, season còn null mặc định): đừng tắt Noel. Cảnh đã tạo đúng bản
@@ -1061,9 +1072,11 @@ export function ChillRoom({
       foam: momentOn(season, 'foam', seasonNow),
       shower: momentOn(season, 'meteors', seasonNow),
       fast: seasonFast.current,
+      xomFx: xomFx ?? xomFxOn,
+      now: seasonNow,
     })
     scene.setNoelTree(treeCount)
-  }, [season, seasonPref, seasonNow, treeCount])
+  }, [season, seasonPref, seasonNow, treeCount, xomFx, xomFxOn])
 
   // Đang pha phin: đèn đứng yên, không sao băng, tuyết thưa (giờ nghỉ hiện "☕")
   useEffect(() => {

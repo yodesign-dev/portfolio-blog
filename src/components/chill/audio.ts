@@ -12,7 +12,7 @@ import type {SynthSpec, Track} from './tracks'
 import type {Mix} from './mix'
 
 export type Ambience = 'street' | 'rain' | 'quiet'
-export type StreetSound = 'whoosh' | 'whoosh-big' | 'horn' | 'bark' | 'thunder' | 'train-horn' | 'train' | 'boat'
+export type StreetSound = 'whoosh' | 'whoosh-big' | 'horn' | 'bark' | 'thunder' | 'train-horn' | 'train' | 'boat' | 'church-bell'
 
 // Tiếng tàu thu sẵn (CassetteAI qua Figma Weave, đã cắt + cân âm lượng, mono):
 // còi vọng xa và cả đoàn chạy qua (~30 giây: nhỏ lúc tới, to nhất khi đầu máy ngang
@@ -668,6 +668,36 @@ export class ChillAudio {
           o.stop(now + start + dur + 0.02)
         }
       }
+      return
+    }
+    if (kind === 'church-bell') {
+      // Chuông nhà thờ cuối hẻm Xóm đạo: các hoạ âm của chuông đồng (hum, prime, tierce thứ,
+      // quint, nominal…) tắt dần mỗi tầng một khác, hai dao động lệch nhẹ cho tiếng "ngân"
+      const base = 196
+      for (const [ratio, level, decay] of [
+        [0.5, 0.05, 6.5],
+        [1, 0.06, 4.5],
+        [1.19, 0.035, 3.5],
+        [1.5, 0.025, 3],
+        [2, 0.04, 2.6],
+        [2.52, 0.018, 1.8],
+        [3, 0.012, 1.3],
+      ]) {
+        const env = ctx.createGain()
+        env.gain.setValueAtTime(0, now)
+        env.gain.linearRampToValueAtTime(level, now + 0.008)
+        env.gain.exponentialRampToValueAtTime(0.0005, now + decay)
+        env.connect(panner)
+        for (const detune of [0, 0.7]) {
+          const o = ctx.createOscillator()
+          o.type = 'sine'
+          o.frequency.value = base * ratio + detune
+          o.connect(env)
+          o.start(now)
+          o.stop(now + decay + 0.05)
+        }
+      }
+      panner.pan.value = pan
       return
     }
     if (kind === 'horn') {

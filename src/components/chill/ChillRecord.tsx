@@ -17,6 +17,8 @@
 //   season=noel                  trang trí Noel. Trang quay không theo lịch: video thường quay
 //                                tháng 12 không bị dính Noel, muốn có phải ghi rõ trên link
 //   tree=0–8                     số món trên cây thông · foam=1 tuyết bọt · fx=fast sao băng dày
+//   xomfx=1                      Xóm đạo đêm Noel (đèn hiệu ứng, tuyết bọt hẻm) · at=2026-12-24T23:59:40
+//                                giờ giả cho mốc chuông 0h 25/12
 // Khi cảnh đã vẽ xong, thẻ ngoài cùng có data-ready="1" (để biết lúc bắt đầu quay).
 
 import {useEffect, useRef, useState} from 'react'
@@ -76,6 +78,7 @@ function readSetup(list: Destination[], marketOn: boolean): Setup {
 // facadeOn: công tắc Studio "Mặt phố sống động"; ?facade=1 / ?facade=0 ghi đè
 // highlandOn: công tắc Studio "Đà Lạt sương mù"; ?highland=1 / ?highland=0 ghi đè
 // marketOn: công tắc Studio "Cần Thơ chợ nổi"; ?market=1 / ?market=0 ghi đè
+// xomFxOn: công tắc Studio "Xóm đạo đêm Noel"; ?xomfx=1 / ?xomfx=0 ghi đè (cần ?season=noel)
 export function ChillRecord({
   destinations,
   streetMotionOn = false,
@@ -84,6 +87,7 @@ export function ChillRecord({
   facadeOn = false,
   highlandOn = false,
   marketOn = false,
+  xomFxOn = false,
 }: {
   destinations: Destination[]
   streetMotionOn?: boolean
@@ -92,6 +96,7 @@ export function ChillRecord({
   facadeOn?: boolean
   highlandOn?: boolean
   marketOn?: boolean
+  xomFxOn?: boolean
 }) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -174,7 +179,16 @@ export function ChillRecord({
       const search = new URLSearchParams(window.location.search)
       const preview = readSeasonPreview(window.location.search)
       if (preview.season) {
-        scene.setNoel({layers: preview.season.layers, quiet: false, foam: search.get('foam') === '1', shower: search.get('shower') === '1', fast: preview.fast})
+        const xomfx = search.get('xomfx')
+        scene.setNoel({
+          layers: preview.season.layers,
+          quiet: false,
+          foam: search.get('foam') === '1',
+          shower: search.get('shower') === '1',
+          fast: preview.fast,
+          xomFx: xomfx ? xomfx === '1' : xomFxOn,
+          now: preview.at ?? Date.now(),
+        })
         scene.setNoelTree(Math.min(TREE_MAX, Math.max(0, Number(search.get('tree')) || 0)))
       }
       scene.setAtmosphere(setup.time ?? timeOfDay(setup.dest.timeZone), setup.weather, setup.dest)
@@ -190,7 +204,7 @@ export function ChillRecord({
       ro.disconnect()
       sceneRef.current = null
     }
-  }, [setup, streetMotionOn, stringLightsOn, sketchOn, facadeOn, highlandOn])
+  }, [setup, streetMotionOn, stringLightsOn, sketchOn, facadeOn, highlandOn, xomFxOn])
 
   useEffect(() => {
     if (setup) sceneRef.current?.setAtmosphere(time, setup.weather, setup.dest)
