@@ -88,6 +88,13 @@ const nextConfig: NextConfig = {
         destination: "/chill?ref=yt-channel",
         permanent: false,
       },
+      // Link ngắn đặt trên hình Shorts "Mướp đi làm" (link trong mô tả Shorts không bấm được, nên
+      // người xem phải tự gõ). /chill/record?mark=meo vẽ sẵn dòng này ở góc khung quay
+      {
+        source: "/meo",
+        destination: "/chill?ref=yt-shorts",
+        permanent: false,
+      },
     ];
   },
   // MỚI: security headers cơ bản, áp dụng cho mọi route

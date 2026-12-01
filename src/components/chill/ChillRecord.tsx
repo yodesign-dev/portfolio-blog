@@ -12,7 +12,8 @@
 //   weather=clear|rain|mist
 //   x=0–100                      khung dọc 9:16: lấy phần nào của cảnh theo chiều ngang (mặc định 50)
 //   label=0                      ẩn tên điểm đến góc trên
-//   mark=0                       ẩn dòng applebin.me/chill góc dưới
+//   mark=0                       ẩn dòng applebin.me/chill góc dưới · mark=meo / mark=cafe: hiện link
+//                                ngắn applebin.me/meo (Shorts) / applebin.me/cafe (xem next.config.ts)
 //   busy=0                       cảnh nhỏ ngoài phố đến thưa như trang thường
 //   season=noel                  trang trí Noel. Trang quay không theo lịch: video thường quay
 //                                tháng 12 không bị dính Noel, muốn có phải ghi rõ trên link
@@ -51,9 +52,13 @@ type Setup = {
   weather: Weather
   x: number
   label: boolean
-  mark: boolean
+  // Dòng link góc dưới, null = ẩn
+  mark: string | null
   busy: boolean
 }
+
+// Link ngắn có redirect trong next.config.ts (mỗi link 1 ref riêng)
+const MARK_LINKS: Record<string, string> = {meo: 'applebin.me/meo', cafe: 'applebin.me/cafe'}
 
 function readSetup(list: Destination[], marketOn: boolean): Setup {
   const p = new URLSearchParams(window.location.search)
@@ -67,7 +72,7 @@ function readSetup(list: Destination[], marketOn: boolean): Setup {
     weather: oneOf(WEATHERS, p.get('weather')) ?? 'clear',
     x: p.has('x') && Number.isFinite(x) ? Math.min(100, Math.max(0, x)) : 50,
     label: p.get('label') !== '0',
-    mark: p.get('mark') !== '0',
+    mark: p.get('mark') === '0' ? null : (MARK_LINKS[p.get('mark') ?? ''] ?? 'applebin.me/chill'),
     busy: p.get('busy') !== '0',
   }
 }
@@ -229,7 +234,7 @@ export function ChillRecord({
       )}
       {setup?.mark && (
         <div className="pointer-events-none absolute bottom-[2.5vmin] right-[2.5vmin] text-[1.7vmin] tracking-[0.12em] text-white/70 [text-shadow:0_1px_2px_rgba(0,0,0,0.8)]">
-          applebin.me/chill
+          {setup.mark}
         </div>
       )}
     </div>
