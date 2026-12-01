@@ -13,8 +13,8 @@ import {useEffect, useRef, useState} from 'react'
 import type {ChillScene, TimeOfDay} from './scene'
 
 const POSTER = '/chill/scenes/room-cafe-thumb.webp'
-// Cùng ngưỡng với nhãn trên /chill: quán vắng thì không nêu số
-const MIN_ONLINE_SHOWN = 2
+// Cùng ngưỡng với nhãn trên /chill (ChillRoom.tsx): quán vắng thì không nêu số
+const MIN_ONLINE_SHOWN = 5
 
 const TIME_LABEL: Record<TimeOfDay, string> = {morning: 'Morning', afternoon: 'Afternoon', night: 'Night'}
 

@@ -67,8 +67,9 @@ const BANNER_KEY = 'chill:update-banner'
 const BANNER_DELAY = 5000
 // Đã bật Zen lần nào chưa (chưa → công tắc có chấm cam + vòng sáng), đã hiện gợi ý chưa
 const ZEN_SEEN_KEY = 'chill:zen-seen'
-// Từ ngần này người (tính cả mình) mới nêu số người đang ở quán
-const MIN_ONLINE_SHOWN = 2
+// Từ ngần này người (tính cả mình) mới nêu số người đang ở quán. Từng là 2, nhưng "2 người ở quán"
+// làm quán trông vắng hơn là không nói gì (12/2026). Cùng ngưỡng ở TeaserWindow.tsx và ChillChat.tsx
+const MIN_ONLINE_SHOWN = 5
 const ZEN_HINT_KEY = 'chill:zen-hint'
 const ZEN_HINT_DELAY_MS = 4000
 const ZEN_HINT_MS = 9000

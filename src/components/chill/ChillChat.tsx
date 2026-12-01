@@ -33,8 +33,9 @@ const REACTIONS = ['☕', '❤️', '😂', '🐱']
 const QUICK = NOTO.map((e) => e.char)
 const COLORS = ['#f08a5d', '#e8b27d', '#7bb98a', '#7fa6d6', '#c98bd6', '#e39bb0', '#6fc2c0', '#d6c26f']
 const MAX = 200
-// Dưới ngần này người thì không nêu số online (quán vắng nhìn buồn, chẳng ai muốn vào)
-const BUSY_ONLINE = 3
+// Dưới ngần này người thì không nêu số online (quán vắng nhìn buồn, chẳng ai muốn vào).
+// Cùng ngưỡng với nhãn số người trên /chill (MIN_ONLINE_SHOWN trong ChillRoom.tsx)
+const BUSY_ONLINE = 5
 
 const timeOf = (ts: number) => new Date(ts).toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'})
 
