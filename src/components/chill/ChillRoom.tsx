@@ -121,6 +121,9 @@ function visitRef() {
 }
 // Mốc phút đã nghe nhạc trong 1 lần mở trang (event Chill Listen)
 const LISTEN_MINUTES = [1, 5, 15, 30, 60]
+// Phút đầu yên tĩnh (quietStart): nghe đủ bấy lâu thì quán mới bắt đầu mời làm quen. Nhớ trên máy
+const QUIET_LISTEN_MS = 5 * 60_000
+const WARM_KEY = 'chill:warm'
 // Lượt nghe: phát đủ 30 giây mới tính (như Spotify); cách hiện trên danh sách xem PlayMeter.tsx
 const PLAY_COUNT_MS = 30_000
 // Thử thách chung: mã máy, phin đã góp / phiếu đã bỏ trong mùa (theo mã mùa)
@@ -471,6 +474,21 @@ export function ChillRoom({
   const [panHint, setPanHint] = useState(false)
   // Thẻ khách quen + đồng hồ phin
   const [regular, setRegular] = useState<Regular>({days: [], total: 0, phins: 0})
+  // Phút đầu yên tĩnh: ngày ghé đầu tiên, quán chưa mời làm quen (guide), chưa hiện banner "Mới" (và
+  // vì vậy mèo cũng chưa hỏi thăm — câu hỏi thăm chờ lời mời xong) cho tới khi khách đã nghe đủ
+  // QUIET_LISTEN_MS hoặc tự mở đồng hồ phin. Lời chào của mèo vẫn có. Từ ngày ghé thứ 2 như cũ.
+  // Lý do: số liệu 11/2026 — nửa số khách bấm phát rời đi trước 1 phút, mà phút đầu có tới 4 lần chen
+  // ngang (mèo chào, banner Mới, lời mời phin, nhãn trên nút); banner Mới 13 người thấy, 0 người bấm
+  const [warm, setWarm] = useState(false)
+  const quietStart = visitDayOf(regular) <= 1 && !warm
+  const markWarm = useCallback(() => {
+    setWarm(true)
+    try {
+      localStorage.setItem(WARM_KEY, '1')
+    } catch {
+      // Chặn storage → chỉ trong lần mở trang này
+    }
+  }, [])
   // Quán gọn: nhật ký tự hiện từ ngày ghé thứ hai (lần đầu khách chưa có gì để viết), trừ khi
   // khách đã tự tắt
   useEffect(() => {
@@ -746,6 +764,7 @@ export function ChillRoom({
     setRegular(savedRegular)
     try {
       setPanSeen(localStorage.getItem(PAN_SEEN_KEY) === '1')
+      setWarm(localStorage.getItem(WARM_KEY) === '1')
     } catch {
       // Chặn storage → không gợi ý
     }
@@ -1434,11 +1453,12 @@ export function ChillRoom({
   const updatesSeen = useUpdatesSeen(updates, entered ? returning : null)
 
   // Banner 1 lần trên thanh nhạc: mục "Có gì mới" mới nhất bật "Hiện banner trong quán" (UpdateBanner.tsx).
-  // Hiện cho mọi khách (cả khách mới) 5 giây sau khi vào quán; ghi nhớ ngay lúc hiện để không lặp lại
+  // Hiện 5 giây sau khi vào quán, trừ phút đầu yên tĩnh (quietStart: với khách ngày đầu chẳng có gì là
+  // "mới"); ghi nhớ ngay lúc hiện để không lặp lại
   const bannerUpdate = useMemo(() => updates.find((u) => u.banner && u.action) ?? null, [updates])
   const [bannerOn, setBannerOn] = useState(false)
   useEffect(() => {
-    if (!entered || !bannerUpdate) return
+    if (!entered || !bannerUpdate || quietStart) return
     try {
       if (localStorage.getItem(BANNER_KEY) === bannerUpdate.id) return
     } catch {
@@ -1452,7 +1472,7 @@ export function ChillRoom({
       trackEvent({name: 'Chill Update Banner', props: {act: 'show', action: bannerUpdate.action ?? ''}})
     }, BANNER_DELAY)
     return () => window.clearTimeout(timer)
-  }, [entered, bannerUpdate])
+  }, [entered, bannerUpdate, quietStart])
   // Mèo trò chuyện: tới giờ hiện banner mà mèo đang chào khách → banner đợi mèo nói xong. Đã hiện
   // rồi thì thôi, không ẩn đi hiện lại
   const [bannerLive, setBannerLive] = useState(false)
@@ -2641,6 +2661,7 @@ export function ChillRoom({
   // bóp khi tab chạy nền; máy ngủ thì mỗi nhịp tính tối đa ~1 phút)
   const listenedMs = useRef(0)
   const listenMark = useRef(0)
+  const warmMarked = useRef(false)
   useEffect(() => {
     if (!playing) return
     let last = Date.now()
@@ -2653,13 +2674,17 @@ export function ChillRoom({
         listenMark.current += 1
         trackEvent({name: 'Chill Listen', props: {minutes}})
       }
+      if (!warmMarked.current && listenedMs.current >= QUIET_LISTEN_MS) {
+        warmMarked.current = true
+        markWarm()
+      }
     }
     const id = setInterval(tick, 5000)
     return () => {
       clearInterval(id)
       tick()
     }
-  }, [playing])
+  }, [playing, markWarm])
 
   // ---------- Cửa sổ nổi (MiniPlayer.tsx) ----------
 
@@ -2996,10 +3021,13 @@ export function ChillRoom({
   const onFocusOpen = useCallback(
     (open: boolean) => {
       setFocusOpen(open)
-      if (open) markTried('phin')
-      else setGift(null)
+      if (open) {
+        markTried('phin')
+        // Khách tự tìm tới đồng hồ phin → hết phút đầu yên tĩnh
+        markWarm()
+      } else setGift(null)
     },
-    [markTried],
+    [markTried, markWarm],
   )
   const guideDone: Record<GuideStep, boolean> = {
     phin: regular.phins > 0 || guideTried.includes('phin'),
@@ -3027,8 +3055,8 @@ export function ChillRoom({
   // Mèo trò chuyện: mèo đang nói / câu chào còn chờ → lời mời đợi, rồi cách câu trước ≥ 20 s
   const guideWaitCat = catTalkFlag && (catSay !== null || catGreet !== null)
   useEffect(() => {
-    // Đang chạy 1 phin → khách đang tập trung, không mời thêm gì
-    if (!entered || zen || activeGuide || !guideNext || focusLabel || miniOpen || guideWaitCat) return
+    // Đang chạy 1 phin → khách đang tập trung, không mời thêm gì. Phút đầu yên tĩnh → chưa mời
+    if (!entered || quietStart || zen || activeGuide || !guideNext || focusLabel || miniOpen || guideWaitCat) return
     const base = guideShown.length ? GUIDE_GAP_MS : GUIDE_FIRST_MS
     const id = window.setTimeout(
       () => {
@@ -3042,7 +3070,7 @@ export function ChillRoom({
       catTalkRef.current ? Math.max(base, guideWait(catVoice.current, Date.now())) : base,
     )
     return () => window.clearTimeout(id)
-  }, [entered, zen, activeGuide, guideNext, guideShown.length, focusLabel, miniOpen, guideWaitCat])
+  }, [entered, quietStart, zen, activeGuide, guideNext, guideShown.length, focusLabel, miniOpen, guideWaitCat])
   useEffect(() => {
     if (!guideHold) return
     const id = window.setTimeout(() => setGuideHold(false), GUIDE_HOLD_MS)

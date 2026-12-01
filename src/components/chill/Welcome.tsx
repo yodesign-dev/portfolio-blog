@@ -163,7 +163,13 @@ export function Welcome({
 
   const chosen = useRef(false)
   const choose = (goal: WelcomeGoal, early = false) => {
-    if (!loaded || chosen.current) return
+    if (chosen.current) return
+    // React đã chạy (EarlyTap thôi bắt) nhưng quán chưa sẵn sàng: giữ cú bấm như EarlyTap, chạy khi
+    // `loaded` đổi (effect bên dưới). Không có bước này thì cú bấm trong khoảng hở đó bị nuốt
+    if (!loaded) {
+      window.__chillTap ??= goal
+      return
+    }
     chosen.current = true
     dropEarlyTap()
     try {
