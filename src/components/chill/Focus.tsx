@@ -20,6 +20,7 @@
 
 import {useEffect, useEffectEvent, useRef, useState, type ReactNode} from 'react'
 import {createPortal} from 'react-dom'
+import {msPerMinute} from './FocusTidy'
 import {trackEvent} from '@/lib/analytics'
 import {useT} from './i18n'
 import {CARD_SLOTS, cardOf, levelOf, streakOf, todayOf, type Regular} from './regular'
@@ -102,6 +103,7 @@ export function Focus({
   onBrewInfo,
   onControls,
   lite = false,
+  brewNotice = null,
   musicSettings = null,
   regularsSignal = 0,
 }: {
@@ -161,6 +163,8 @@ export function Focus({
   onControls?: (controls: BrewControls) => void
   // Tập trung một chạm (công tắc focusLiteOpen, cần Bàn pha phin): bảng gọn, tấm đồng hồ 2 hàng
   lite?: boolean
+  // Tự gọn khi pha: một dòng báo ngay trên tấm đồng hồ (FocusTidy.tsx, banner MỚI lúc nghỉ)
+  brewNotice?: ReactNode
   // Phần cài đặt nhạc (tiếng nền, giờ nghỉ…) trong mục Tuỳ chỉnh của bảng gọn
   musicSettings?: ReactNode
   // Tăng 1 = mở thẳng Thẻ khách quen (dòng trong Thực đơn khi bảng gọn đã bỏ tab)
@@ -284,7 +288,7 @@ export function Focus({
     let next: Session
     if (kind === 'break') {
       const long = round > 0 && round % LONG_EVERY === 0
-      next = {endsAt: at + (long ? LONG_BREAK_MIN : BREAK_MIN) * 60_000, minutes: long ? LONG_BREAK_MIN : BREAK_MIN, kind: 'break', ...(long ? {long} : {})}
+      next = {endsAt: at + (long ? LONG_BREAK_MIN : BREAK_MIN) * msPerMinute(), minutes: long ? LONG_BREAK_MIN : BREAK_MIN, kind: 'break', ...(long ? {long} : {})}
       // Nghỉ dài là hết 1 vòng — phin sau đếm lại từ 1
       if (long) {
         const reset = {count: 0, lastAt: at}
@@ -294,7 +298,7 @@ export function Focus({
       trackEvent({name: 'Chill Focus', props: {action: 'break-start', break: long ? 'long' : 'short'}})
     } else {
       const todo = picked && todos.some((t) => t.id === picked && !t.doneDay) ? picked : undefined
-      next = {endsAt: at + minutes * 60_000, minutes, ...(todo ? {todo} : {})}
+      next = {endsAt: at + minutes * msPerMinute(), minutes, ...(todo ? {todo} : {})}
       setFinished(null)
       setPicked(null)
       // Phin ngắn không góp vào thử thách chung
@@ -342,7 +346,7 @@ export function Focus({
       return
     }
     // Phin ngắn không tính vào vòng 4 phin
-    const nextChain = s.minutes >= MIN_FULL_PHIN ? {count: chainCount(chain, s.endsAt - s.minutes * 60_000) + 1, lastAt: at} : (chain ?? {count: 0, lastAt: at})
+    const nextChain = s.minutes >= MIN_FULL_PHIN ? {count: chainCount(chain, s.endsAt - s.minutes * msPerMinute()) + 1, lastAt: at} : (chain ?? {count: 0, lastAt: at})
     setChain(nextChain)
     store(CHAIN_KEY, nextChain)
     setFinished({minutes: s.minutes, todo: s.todo, at: Date.now(), ...(late ? {late} : {})})
@@ -468,7 +472,7 @@ export function Focus({
     trackEvent({name: 'Chill Focus', props: {action: value ? 'auto-on' : 'auto-off'}})
   }
 
-  const progress = session ? Math.min(1, Math.max(0, 1 - left / (session.minutes * 60_000))) : 0
+  const progress = session ? Math.min(1, Math.max(0, 1 - left / (session.minutes * msPerMinute()))) : 0
   const brewLevel = brew && session && !onBreak ? progress : null
   useEffect(() => {
     onBrew?.(brewLevel, paused)
@@ -1147,6 +1151,7 @@ export function Focus({
             onSkipBreak={skipBreak}
             onCompact={chooseCompact}
             lite={lite}
+            notice={brewNotice}
           />,
           brewSlot
         )}

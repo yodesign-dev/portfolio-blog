@@ -120,6 +120,7 @@ export function Diary({
   dimmed,
   slipHidden,
   slipLift = false,
+  slipYield = false,
   noel = false,
   brewing = false,
   hint,
@@ -137,6 +138,8 @@ export function Diary({
   slipHidden: boolean
   // Điện thoại: banner "MỚI" đang hiện trên thanh nhạc → mẩu góc nhích lên cho khỏi bị che
   slipLift?: boolean
+  // Điện thoại: có dòng báo ngay trên tấm đồng hồ (Tự gọn khi pha) → mẩu tạm nhường chỗ
+  slipYield?: boolean
   // Mùa Noel đang chạy → mẩu ghi chú kiểu mới thành thiệp Noel (viền kẹo gậy, nhành tầm gửi)
   noel?: boolean
   // Đang chạy phin → mẩu ghi chú kiểu mới thu lại chỉ còn miếng băng keo
@@ -570,7 +573,7 @@ export function Diary({
             slipLift ? 'bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+268px)]' : 'bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+204px)]'
           } ${
             slipUp ? (dimmed ? 'opacity-60 hover:opacity-100' : 'opacity-100') : 'pointer-events-none opacity-0'
-          }`}
+          } ${slipYield ? 'max-sm:pointer-events-none max-sm:opacity-0' : ''}`}
         >
           {slipLive && slipKey && fresh.includes(slipKey) && <Sparkles />}
           <button

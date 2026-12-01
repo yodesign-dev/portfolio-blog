@@ -85,6 +85,7 @@ const CHILL_QUERY = `{
   "welcomeObOpen": *[_id == "chillSettings"][0].welcomeObOpen,
   "compactOpen": *[_id == "chillSettings"][0].compactOpen,
   "focusLiteOpen": *[_id == "chillSettings"][0].focusLiteOpen,
+  "focusTidyOpen": *[_id == "chillSettings"][0].focusTidyOpen,
   "tripOpen": *[_id == "chillSettings"][0].tripOpen,
   "tripPhins": *[_id == "chillSettings"][0].tripPhins,
   "catTalkOpen": *[_id == "chillSettings"][0].catTalkOpen,
@@ -147,6 +148,7 @@ type ChillContent = {
   welcomeObOpen?: boolean | null
   compactOpen?: boolean | null
   focusLiteOpen?: boolean | null
+  focusTidyOpen?: boolean | null
   tripOpen?: boolean | null
   tripPhins?: number | null
   catTalkOpen?: boolean | null
@@ -317,6 +319,8 @@ export async function getChillContent(revalidate: number) {
   const compactOn = content.compactOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_COMPACT === '1')
   // Tập trung một chạm (bảng chuẩn bị gọn, tấm đồng hồ hai hàng; cần Bàn pha phin). Máy dev: CHILL_DEV_FOCUS_LITE=1
   const focusLiteOn = content.focusLiteOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_FOCUS_LITE === '1')
+  // Tự gọn khi pha (cần Quán gọn). Máy dev: CHILL_DEV_FOCUS_TIDY=1
+  const focusTidyOn = content.focusTidyOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_FOCUS_TIDY === '1')
   // Mèo đi chơi xa (cần Kệ sưu tầm). Máy dev: CHILL_DEV_TRIP=1
   const tripOn = content.tripOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_TRIP === '1')
   const tripPhins = Math.min(8, Math.max(1, Math.round(content.tripPhins ?? 3)))
@@ -326,5 +330,5 @@ export async function getChillContent(revalidate: number) {
   const phinMoodOn = content.phinMoodOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_PHINMOOD === '1')
   // Huy hiệu LIVE: công tắc tổng + lịch trong "Chill · Live". Xem trước bằng ?live=1 hoặc ?live=soon
   const lives: ChillLive[] = content.liveOpen === true ? (content.lives ?? []).filter((l) => isLiveUrl(l.url)) : []
-  return {lives, seasons, tracks, destinations, updates, shelfOn, playCountsOn, questOn, catToyOn, seatPickOn, streetMotionOn, stringLightsOn, sketchOn, miniPlayerOn, facadeOn, highlandOn, xomFxOn, marketOn, sleepTimerOn, favOn, musicPixelOn, stationGridOn, brewDeskOn, welcomeObOn, compactOn, focusLiteOn, tripOn, tripPhins, catTalkOn, phinMoodOn}
+  return {lives, seasons, tracks, destinations, updates, shelfOn, playCountsOn, questOn, catToyOn, seatPickOn, streetMotionOn, stringLightsOn, sketchOn, miniPlayerOn, facadeOn, highlandOn, xomFxOn, marketOn, sleepTimerOn, favOn, musicPixelOn, stationGridOn, brewDeskOn, welcomeObOn, compactOn, focusLiteOn, focusTidyOn, tripOn, tripPhins, catTalkOn, phinMoodOn}
 }

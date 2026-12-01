@@ -149,6 +149,7 @@ export function BrewPlate({
   onSkipBreak,
   onCompact,
   lite = false,
+  notice = null,
 }: {
   clock: string
   ariaLabel: string
@@ -173,6 +174,8 @@ export function BrewPlate({
   onCompact: (compact: boolean) => void
   // Tập trung một chạm: hàng phin (giờ, việc, Tạm dừng, ⋯) và hàng nhạc riêng bên dưới
   lite?: boolean
+  // Dòng báo nằm ngay trên tấm (absolute bottom-full), vd Tự gọn khi pha (FocusTidy.tsx)
+  notice?: ReactNode
 }) {
   const t = useT()
   const askId = useId()
@@ -332,7 +335,8 @@ export function BrewPlate({
       </>
     )
     return (
-      <div role="timer" aria-label={ariaLabel} className={`${frame} flex items-center gap-1 p-1`}>
+      <div role="timer" aria-label={ariaLabel} className={`${frame} relative flex items-center gap-1 p-1`}>
+        {notice}
         {zen ? (
           <span className="flex items-center gap-3 px-2">{face}</span>
         ) : (
@@ -414,6 +418,7 @@ export function BrewPlate({
     return (
       <div className={`${frame} relative w-full max-w-[720px] p-3 sm:px-4`}>
         {dropDialog}
+        {notice}
         {/* Điện thoại: dòng việc + vòng phin lên trên, hàng dưới đủ chỗ cho giờ và nút */}
         <div className="mb-2 flex items-center gap-2 sm:hidden">
           <p className="min-w-0 flex-1 truncate text-sm font-semibold text-[#ede6dd]">{headline}</p>
@@ -499,6 +504,7 @@ export function BrewPlate({
     // Hẹp hơn: xếp chồng (điện thoại không thấy phin trên quầy nên không vướng)
     <div className={`${frame} relative w-full max-w-[720px] p-3 sm:px-4 lg:max-w-[1000px]`}>
       {dropDialog}
+      {notice}
       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:gap-4">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <PhinSprite level={rest ? 1 : progress} dripping={!rest && !paused} className="h-[60px] lg:h-[66px]" />

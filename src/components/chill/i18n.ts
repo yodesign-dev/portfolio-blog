@@ -701,6 +701,15 @@ const en = {
     newLabel: 'New · Zen mode',
     tryIt: 'Try it → (H key)',
   },
+  focusTidy: {
+    title: 'Tidy up while brewing',
+    desc: 'While a phin brews, the diary, group table and tips step aside. Messages and news wait for your break.',
+    told: 'Tidied up so you can focus. Everything’s back on your break.',
+    keep: 'Keep it as is',
+    dismiss: 'Got it',
+    chat: (n: number) => `${plural(n, 'message')} at your table`,
+    openChat: 'Read',
+  },
   chat: {
     title: 'Café chat',
     // online = null: quán đang vắng → không nêu số người
@@ -1526,6 +1535,15 @@ const vi: typeof en = {
     tip: 'Chạm màn hình hoặc nhích chuột để hiện lại · phím H',
     newLabel: 'Mới · Ngắm cảnh',
     tryIt: 'Bật thử → (phím H)',
+  },
+  focusTidy: {
+    title: 'Tự gọn khi pha',
+    desc: 'Lúc phin đang chạy, nhật ký, bàn nhóm và lời gợi ý tạm cất. Tin nhắn, tin mới đợi tới giờ nghỉ.',
+    told: 'Quán cất bớt đồ để bạn tập trung, giờ nghỉ bày lại.',
+    keep: 'Lần sau giữ nguyên',
+    dismiss: 'Đã hiểu',
+    chat: (n: number) => `${n} tin nhắn ở bàn`,
+    openChat: 'Đọc',
   },
   chat: {
     title: 'Trò chuyện ở quán',

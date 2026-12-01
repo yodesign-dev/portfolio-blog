@@ -47,6 +47,7 @@ import type {Emote} from './cat'
 import {UpdateBanner} from './UpdateBanner'
 import {LiveBadge} from './LiveBadge'
 import {LAYOUT_ALL, LAYOUT_GROUPS, LAYOUT_MIN, LAYOUT_NEW, autoOpen, loadLayout, saveLayout, setAll, setGroup, type Layout, type LayoutGroup, type LayoutState} from './layout'
+import {TidyChatNotice, TidyToldNotice, loadTidy, saveTidy, type TidyPrefs} from './FocusTidy'
 import type {ChillLive} from './live'
 import {loadMe, onMeChange} from './identity'
 import type {QuestState} from './quest-shared'
@@ -65,6 +66,10 @@ const SETTINGS_SEEN_KEY = 'chill:settings-seen'
 // Mã mục "Có gì mới" đã hiện banner trên thanh nhạc (UpdateBanner.tsx)
 const BANNER_KEY = 'chill:update-banner'
 const BANNER_DELAY = 5000
+// Tự gọn khi pha: giờ nghỉ bắt đầu bao lâu thì mèo mới nói câu để dành (để khách xem tổng kết phin trước)
+const BREAK_TALK_DELAY_MS = 8000
+// …và thông báo trên tấm đồng hồ ra sau câu đó, hoặc sau chừng này nữa nếu mèo không có gì để nói
+const BREAK_NOTICE_LATE_MS = 6000
 // Đã bật Zen lần nào chưa (chưa → công tắc có chấm cam + vòng sáng), đã hiện gợi ý chưa
 const ZEN_SEEN_KEY = 'chill:zen-seen'
 // Từ ngần này người (tính cả mình) mới nêu số người đang ở quán. Từng là 2, nhưng "2 người ở quán"
@@ -282,6 +287,7 @@ export function ChillRoom({
   welcomeObOn = false,
   compactOn = false,
   focusLiteOn = false,
+  focusTidyOn = false,
   tripOn = false,
   tripPhins = TRIP_PHINS_DEFAULT,
   catTalkOn = false,
@@ -349,6 +355,9 @@ export function ChillRoom({
   // Tập trung một chạm: bảng chuẩn bị gọn, tấm đồng hồ 2 hàng, nút "Pha 25′" cho khách quen (Studio
   // "Chill · Cài đặt", cần Bàn pha phin), mặc định tắt. ?focus=lite / ?focus=full trên URL ghi đè
   focusLiteOn?: boolean
+  // Tự gọn khi pha: lúc phin chạy tạm cất bớt đồ, dồn tin tới giờ nghỉ (Studio "Chill · Cài đặt",
+  // cần Quán gọn), mặc định tắt. ?focustidy=1 / ?focustidy=0 trên URL ghi đè. Xem FocusTidy.tsx
+  focusTidyOn?: boolean
   // Mèo đi chơi xa (Studio "Chill · Cài đặt", cần bật Kệ sưu tầm), mặc định tắt. ?trip=1 / ?trip=0
   // ghi đè, ?trip=back cho mèo về ngay để thử. tripPhins = số phin trong ngày để mèo muốn đi
   tripOn?: boolean
@@ -393,9 +402,7 @@ export function ChillRoom({
     layoutBy.current = by
     setLayoutState(fn)
   }, [])
-  const lay: Layout = compact ? layoutState.on : LAYOUT_ALL
-  // Kệ sưu tầm: Studio bật và khách không cất đi
-  const shelfOn = shelfStudio && lay.shelf
+  const layBase: Layout = compact ? layoutState.on : LAYOUT_ALL
   const initialSeasons = useRef(seasons)
   // Công tắc chọn người ngồi lúc mở trang (cảnh chỉ tạo một lần)
   const initialSeatPick = useRef(seatPickOn)
@@ -502,6 +509,111 @@ export function ChillRoom({
   // Tải lại lúc đang pha: Focus báo trước khi có cảnh, nên giữ lại để cảnh nhận khi vừa tạo
   const brewState = useRef<{level: number | null; paused: boolean}>({level: null, paused: false})
   const [focusOpen, setFocusOpen] = useState(false)
+  // Phin đang chạy (kể cả tạm dừng) hay đang nghỉ giữa 2 phin. Nhãn của Focus: "☕ mm:ss" lúc nghỉ
+  const focusPhase: 'phin' | 'break' | null = focusLabel === null ? null : focusLabel.startsWith('☕') ? 'break' : 'phin'
+
+  // ---------- Tự gọn khi pha (FocusTidy.tsx) ----------
+  const [tidyFlag, setTidyFlag] = useState(false)
+  const [tidyPrefs, setTidyPrefs] = useState<TidyPrefs>({off: false, told: false})
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get('focustidy')
+    /* eslint-disable react-hooks/set-state-in-effect -- đọc URL + bộ nhớ máy sau khi hydrate */
+    setTidyFlag(param ? param === '1' : focusTidyOn)
+    setTidyPrefs(loadTidy())
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [focusTidyOn])
+  const changeTidy = useCallback((fn: (p: TidyPrefs) => TidyPrefs) => {
+    setTidyPrefs((p) => {
+      const next = fn(p)
+      saveTidy(next)
+      return next
+    })
+  }, [])
+  // Cần Quán gọn: công tắc của khách nằm trong Thực đơn › Màn hình, chỉ có khi quán gọn
+  const tidyActive = tidyFlag && compact && !tidyPrefs.off
+  const tidyNow = tidyActive && focusPhase === 'phin'
+  // Nhóm khách tự bật lại trong Thực đơn ngay lúc đang pha → tôn trọng cho tới hết chuỗi phin
+  const [tidyKeep, setTidyKeep] = useState<LayoutGroup[]>([])
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- hết chuỗi phin thì quên
+    if (focusPhase === null) setTidyKeep([])
+  }, [focusPhase])
+  const lay: Layout = tidyNow
+    ? {
+        shelf: layBase.shelf,
+        diary: layBase.diary && tidyKeep.includes('diary'),
+        table: layBase.table && tidyKeep.includes('table'),
+        hints: layBase.hints && tidyKeep.includes('hints'),
+      }
+    : layBase
+  // Kệ sưu tầm: Studio bật và khách không cất đi
+  const shelfOn = shelfStudio && lay.shelf
+  // Phin này quán có cất thứ gì không (để báo lần đầu + ghi sự kiện)
+  const tidyHid = tidyNow && (['diary', 'table', 'hints'] as const).some((g) => layBase[g] && !lay[g])
+  const tidyLogged = useRef(false)
+  useEffect(() => {
+    if (focusPhase !== 'phin') {
+      tidyLogged.current = false
+      return
+    }
+    if (!tidyHid || tidyLogged.current) return
+    tidyLogged.current = true
+    trackEvent({name: 'Chill Focus Tidy', props: {action: 'hide'}})
+  }, [focusPhase, tidyHid])
+  // Dòng báo lần đầu: hiện ~9 giây trên tấm đồng hồ, chỉ khi quán thật sự cất gì đó
+  const [tidyTold, setTidyTold] = useState(false)
+  useEffect(() => {
+    if (!tidyHid || tidyPrefs.told) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 1 lần mỗi máy
+    setTidyTold(true)
+    changeTidy((p) => ({...p, told: true}))
+  }, [tidyHid, tidyPrefs.told, changeTidy])
+  useEffect(() => {
+    if (!tidyTold) return
+    const id = window.setTimeout(() => setTidyTold(false), 9000)
+    return () => window.clearTimeout(id)
+  }, [tidyTold])
+  const setTidyOff = useCallback(
+    (off: boolean, by: 'notice' | 'menu') => {
+      changeTidy((p) => ({...p, off, told: true}))
+      setTidyTold(false)
+      trackEvent({name: 'Chill Focus Tidy', props: {action: off ? 'off' : 'on', by}})
+    },
+    [changeTidy],
+  )
+  // Giờ nghỉ: mèo được nói 1 câu đã để dành từ lúc pha, sau BREAK_TALK_DELAY_MS và khi bảng Tập
+  // trung đã đóng. Nói xong (takeBreakTurn) thì hết lượt cho tới lần nghỉ sau. Thông báo trên tấm
+  // đồng hồ ra sau câu đó (breakSpoke), hoặc sau BREAK_NOTICE_LATE_MS nếu mèo không có gì để nói
+  const [breakTurn, setBreakTurn] = useState(false)
+  const [breakSpoke, setBreakSpoke] = useState(false)
+  const [breakLate, setBreakLate] = useState(false)
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- mỗi lần nghỉ mới tính lại lượt */
+    setBreakTurn(false)
+    setBreakSpoke(false)
+    setBreakLate(false)
+    /* eslint-enable react-hooks/set-state-in-effect */
+    if (!tidyActive || focusPhase !== 'break') return
+    const turn = window.setTimeout(() => setBreakTurn(true), BREAK_TALK_DELAY_MS)
+    const late = window.setTimeout(() => setBreakLate(true), BREAK_TALK_DELAY_MS + BREAK_NOTICE_LATE_MS)
+    return () => {
+      window.clearTimeout(turn)
+      window.clearTimeout(late)
+    }
+  }, [tidyActive, focusPhase])
+  const breakTalk = breakTurn && !focusOpen
+  // Lúc này có đang giữ tin lại không (phin đang chạy, hoặc đang nghỉ mà chưa tới lượt)
+  const tidyHold = tidyActive && focusPhase !== null && !breakTalk
+  const takeBreakTurn = useCallback(() => {
+    setBreakTurn(false)
+    setBreakSpoke(true)
+  }, [])
+  // Thông báo trên tấm đồng hồ lúc nghỉ: mỗi lần nghỉ 1 cái (tin nhắn bàn trước, banner MỚI sau)
+  const [breakNoticeDone, setBreakNoticeDone] = useState(false)
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mỗi lần nghỉ mới có 1 lượt
+    setBreakNoticeDone(false)
+  }, [focusPhase])
   const visitTracked = useRef(false)
   const [playing, setPlaying] = useState(false)
   const [volume, setVolume] = useState(0.7)
@@ -1379,6 +1491,17 @@ export function ChillRoom({
   }, [tableMembers])
   // Bạn cùng bàn đang gõ (mã `who`) → "• • •" trên đầu họ
   const [typingWho, setTypingWho] = useState<string[]>([])
+  // Tự gọn khi pha: tin của bạn cùng bàn lúc đang pha không hiện bong bóng, không nháy đèn, chỉ
+  // đếm lại để báo lúc nghỉ (ChillChat vẫn giữ số chưa đọc của nó)
+  const tidyNowRef = useRef(false)
+  useEffect(() => {
+    tidyNowRef.current = tidyNow
+  })
+  const [chatHeld, setChatHeld] = useState(0)
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- hết chuỗi phin hoặc đã mở chat → thôi báo
+    if (focusPhase === null || chatOpen) setChatHeld(0)
+  }, [focusPhase, chatOpen])
   const onChatMessages = useCallback((messages: ChatMessage[], typing: string[]) => {
     setTypingWho((prev) => (prev.join() === typing.join() ? prev : typing))
     const latest = messages.reduce((t, m) => Math.max(t, m.ts), 0)
@@ -1391,6 +1514,10 @@ export function ChillRoom({
     const friends = (membersRef.current ?? []).filter((m) => !m.you)
     const fresh = messages.filter((m) => m.kind === 'msg' && m.ts > since && m.who && friends.some((f) => f.who === m.who))
     if (!fresh.length) return
+    if (tidyNowRef.current) {
+      setChatHeld((n) => n + fresh.length)
+      return
+    }
     setBubbles((prev) => {
       const next = {...prev}
       for (const m of fresh) next[m.who!] = {name: m.name ?? '', text: m.text, ts: Date.now(), sent: m.ts}
@@ -1458,8 +1585,10 @@ export function ChillRoom({
   // "mới"); ghi nhớ ngay lúc hiện để không lặp lại
   const bannerUpdate = useMemo(() => updates.find((u) => u.banner && u.action) ?? null, [updates])
   const [bannerOn, setBannerOn] = useState(false)
+  // Tự gọn khi pha: đang pha thì chưa đếm giờ (cũng chưa ghi là đã xem), tới giờ nghỉ mới hiện
+  // trên tấm đồng hồ (thanh nhạc ẩn suốt lúc pha + nghỉ)
   useEffect(() => {
-    if (!entered || !bannerUpdate || quietStart) return
+    if (!entered || !bannerUpdate || quietStart || tidyNow) return
     try {
       if (localStorage.getItem(BANNER_KEY) === bannerUpdate.id) return
     } catch {
@@ -1473,7 +1602,7 @@ export function ChillRoom({
       trackEvent({name: 'Chill Update Banner', props: {act: 'show', action: bannerUpdate.action ?? ''}})
     }, BANNER_DELAY)
     return () => window.clearTimeout(timer)
-  }, [entered, bannerUpdate, quietStart])
+  }, [entered, bannerUpdate, quietStart, tidyNow])
   // Mèo trò chuyện: tới giờ hiện banner mà mèo đang chào khách → banner đợi mèo nói xong. Đã hiện
   // rồi thì thôi, không ẩn đi hiện lại
   const [bannerLive, setBannerLive] = useState(false)
@@ -1861,15 +1990,18 @@ export function ChillRoom({
   // Mèo về: chào khách một lần trong lần ghé này
   const tripGreeted = useRef(false)
   const tripBackPlace = catTrip === 'back' ? trip.trip?.place : undefined
+  // Tự gọn khi pha: đang pha thì đợi tới giờ nghỉ mới chào (lượt nói duy nhất của lần nghỉ đó)
   useEffect(() => {
-    if (!tripBackPlace || !entered || tripGreeted.current) return
+    if (!tripBackPlace || !entered || tripGreeted.current || tidyHold) return
     const id = window.setTimeout(() => {
       tripGreeted.current = true
       sceneRef.current?.noticeCat()
       sayCat(t.trip.backHello(placeOf(tripBackPlace)))
-    }, CAT_GREET_DELAY_MS * 2)
+      if (breakTalk) trackEvent({name: 'Chill Focus Tidy', props: {action: 'deliver', kind: 'trip'}})
+      takeBreakTurn()
+    }, breakTalk ? 0 : CAT_GREET_DELAY_MS * 2)
     return () => window.clearTimeout(id)
-  }, [tripBackPlace, entered, sayCat, t, placeOf])
+  }, [tripBackPlace, entered, sayCat, t, placeOf, tidyHold, breakTalk, takeBreakTurn])
 
   const sendCat = useCallback(() => {
     if (!tripOffer) return
@@ -2243,7 +2375,8 @@ export function ChillRoom({
       const now = new Date()
       const h = now.getHours()
       const dark = time === 'night' || h >= 21 || h < 4
-      if (now.getTime() - since < SLEEP_NUDGE_AFTER_MS || !dark) return
+      // Tự gọn khi pha: đang pha thì thanh nhạc ẩn, nhắc lúc này là phí lượt của đêm nay
+      if (now.getTime() - since < SLEEP_NUDGE_AFTER_MS || !dark || tidyNowRef.current) return
       // "Tối nay" kéo tới 4 giờ sáng
       const night = new Date(now.getTime() - 4 * 3_600_000).toDateString()
       try {
@@ -2978,6 +3111,58 @@ export function ChillRoom({
   // Quán gọn: nút Có gì mới nằm trong Thực đơn (chấm trên nút Thực đơn), không có toast
   const updatesToast = updatesSeen.toast && !compact
   const otherOverlay = wishOpen || todayOpen || chatOpen || boardOpen || updatesOpen || updatesToast || diaryOpen || shelfOpen
+  // Mèo còn câu chào để dành mà đang tới lượt → thông báo đợi mèo nói xong, không chồng lên nhau.
+  // (Mèo đi chơi về thì chào ngay khi tới lượt, trước cả mốc BREAK_NOTICE_LATE_MS)
+  const catLinePending = breakTalk && catGreet !== null
+  const breakNoticeReady = catSay === null && (breakSpoke || (breakLate && !catLinePending))
+  // Tự gọn khi pha: dòng báo ngay trên tấm đồng hồ. Lúc pha: chỉ dòng báo lần đầu quán tự gọn.
+  // Lúc nghỉ (bảng Tập trung đã đóng): 1 thông báo mỗi lần nghỉ, tin nhắn bàn trước, banner MỚI sau
+  const breakNotice: 'messages' | 'banner' | null =
+    tidyActive && focusPhase === 'break' && !focusOpen && !zen && !breakNoticeDone && !otherOverlay && breakNoticeReady
+      ? chatHeld > 0
+        ? 'messages'
+        : bannerOn && bannerLive && bannerUpdate
+          ? 'banner'
+          : null
+      : null
+  useEffect(() => {
+    if (breakNotice) trackEvent({name: 'Chill Focus Tidy', props: {action: 'deliver', kind: breakNotice}})
+  }, [breakNotice])
+  const plateNotice =
+    tidyTold && focusPhase === 'phin' && !zen ? (
+      <TidyToldNotice onKeep={() => setTidyOff(true, 'notice')} onClose={() => setTidyTold(false)} />
+    ) : breakNotice === 'messages' ? (
+      <TidyChatNotice
+        count={chatHeld}
+        onOpen={() => {
+          setBreakNoticeDone(true)
+          setPanelOpen(false)
+          setWishOpen(false)
+          setChatOpen(true)
+        }}
+        onClose={() => {
+          setBreakNoticeDone(true)
+          setChatHeld(0)
+        }}
+      />
+    ) : breakNotice === 'banner' && bannerUpdate ? (
+      <UpdateBanner
+        update={bannerUpdate}
+        onTry={() => {
+          setBreakNoticeDone(true)
+          tryBanner()
+        }}
+        onMore={() => {
+          setBreakNoticeDone(true)
+          closeBanner('more')
+          openUpdates('banner')
+        }}
+        onClose={() => {
+          setBreakNoticeDone(true)
+          closeBanner('close')
+        }}
+      />
+    ) : null
   // Banner "MỚI" phía trên thanh nhạc đang hiện → trên điện thoại mẩu giấy góc trái nhích lên cho khỏi bị che
   const bannerShown = bannerOn && bannerLive && !!bannerUpdate && !zen && !panelOpen && !otherOverlay && !(resumeOffer && !started) && !(bannerUpdate.action === `station:${station}` && !showMine)
 
@@ -3140,7 +3325,8 @@ export function ChillRoom({
   // Tắt hẳn: Ngắm cảnh, đang chạy phin / nghỉ giữa phin, cửa sổ nổi, bàn nhóm, mèo đi vắng.
   // Nhường chỗ (chờ): bảng đang mở, lời mời mở trình duyệt, gợi ý cần câu / kéo cảnh, bong bóng
   // của khách khác, nhắc đi ngủ, thông báo cập nhật, đang cầm cần câu
-  const catQuiet = catTalkFlag && entered && !zen && focusLabel === null && !miniOpen && !groupView && catTrip !== 'away'
+  // Tự gọn khi pha: lúc nghỉ mèo được nói 1 câu để dành (breakTalk)
+  const catQuiet = catTalkFlag && entered && !zen && (focusLabel === null || breakTalk) && !miniOpen && !groupView && catTrip !== 'away'
   const catYield = guideBusy || inAppOn || toyHint || panHint || !!latestBubble || sleepNudge || updatesToast || toyOut
 
   // Mèo diễn kèm câu nói. Cảnh tạm dừng (giảm chuyển động / nút dừng cảnh): 1 tư thế tĩnh nhìn
@@ -3165,8 +3351,21 @@ export function ChillRoom({
 
   // Câu chào: chờ quán yên rồi nói (CAT_GREET_DELAY_MS sau khi yên), chờ quá 60 s thì thôi.
   // Mèo đi chơi về thì câu "có bưu thiếp cho bạn" thay cho câu chào
+  // Tự gọn khi pha: đang pha thì giữ câu chào (không tính giờ chờ), tới giờ nghỉ mới nói. Hết giữ
+  // thì tính lại 60 s chờ từ lúc đó (cùng một effect để không bị nhánh "quá hạn" bỏ mất)
+  const greetHold = tidyHold && !catQuiet
+  const greetHeld = useRef(false)
   useEffect(() => {
     if (!catGreet) return
+    if (greetHold) {
+      greetHeld.current = true
+      return
+    }
+    if (greetHeld.current) {
+      greetHeld.current = false
+      setCatGreet({...catGreet, at: Date.now()})
+      return
+    }
     const left = catGreet.at + GREET_WAIT_MS - Date.now()
     if (catTrip === 'back' || left <= 0) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- bỏ câu chào đã quá hạn
@@ -3184,13 +3383,15 @@ export function ChillRoom({
         else {
           sayCat(text, {kind: 'greet'})
           trackEvent({name: 'Chill Cat Talk', props: {kind: 'greet', id: catGreet.id}})
+          if (breakTalk) trackEvent({name: 'Chill Focus Tidy', props: {action: 'deliver', kind: 'greet'}})
         }
+        takeBreakTurn()
         catAct((scene) => scene.greetCat(greetStyle(catGreet.id)), speakMs(text))
       },
       ready ? CAT_GREET_DELAY_MS : left,
     )
     return () => window.clearTimeout(id)
-  }, [catGreet, catQuiet, catYield, catSay, catTrip, t, sayCat, catAct, catMuted])
+  }, [catGreet, greetHold, catQuiet, catYield, catSay, catTrip, t, sayCat, catAct, catMuted, breakTalk, takeBreakTurn])
 
   // Lời mời làm quen do mèo nói: mèo quay đầu về món (ly, sổ, kệ), nhãn ở món hiện sau khi nói xong
   useEffect(() => {
@@ -3239,7 +3440,8 @@ export function ChillRoom({
     if (entered && !catEnteredAt.current) catEnteredAt.current = Date.now()
   }, [entered])
   useEffect(() => {
-    if (!catQuiet || catMuted || catYield || catSay || activeGuide || guideNext || toyOut) return
+    // Lượt nói của giờ nghỉ: câu chào để dành được ưu tiên
+    if (!catQuiet || catMuted || catYield || catSay || activeGuide || guideNext || toyOut || (breakTalk && catGreet)) return
     const chat = pickChat(new Date(), weather === 'rain')
     if (!chat || catVoice.current.chat > 0) return
     const wait = Math.max(CAT_GREET_DELAY_MS, catEnteredAt.current + CHAT_AFTER_MS - Date.now(), catVoice.current.lastEnd + GUIDE_GAP_MS - Date.now())
@@ -3249,9 +3451,11 @@ export function ChillRoom({
       sayCat(text, {kind: 'chat'})
       catAct((scene) => scene.catLookAt(null), speakMs(text))
       trackEvent({name: 'Chill Cat Talk', props: {kind: 'chat', id: chat}})
+      if (breakTalk) trackEvent({name: 'Chill Focus Tidy', props: {action: 'deliver', kind: 'weather'}})
+      takeBreakTurn()
     }, wait)
     return () => window.clearTimeout(id)
-  }, [catQuiet, catMuted, catYield, catSay, activeGuide, guideNext, toyOut, weather, t, sayCat, catAct])
+  }, [catQuiet, catMuted, catYield, catSay, activeGuide, guideNext, toyOut, weather, t, sayCat, catAct, breakTalk, catGreet, takeBreakTurn])
 
   // Khách quay lại tab sau ≥ 20 phút: mèo hé mắt + 1 tim, không chữ. Tối đa 1 lần / 30 phút
   const catAway = useRef<{hiddenAt: number; heartAt: number}>({hiddenAt: 0, heartAt: 0})
@@ -3733,6 +3937,13 @@ export function ChillRoom({
       : []),
   ]
   // Quán gọn: dòng công tắc trong Thực đơn, chỉ những nhóm Studio đang mở
+  // Bật / tắt 1 nhóm trong Thực đơn. Đang tự gọn khi pha: nhóm đang bị cất mà khách bật thì hiện
+  // ngay cho phin này (tidyKeep), và ghi là khách muốn bày nhóm đó
+  const toggleGroup = (g: LayoutGroup) => {
+    const show = !lay[g]
+    if (tidyNow) setTidyKeep((k) => (show ? [...k.filter((x) => x !== g), g] : k.filter((x) => x !== g)))
+    changeLayout((st) => setGroup(st, g, show), 'user')
+  }
   const layoutRows: LayoutGroup[] = [...(shelfStudio ? (['shelf'] as const) : []), ...(diaryAvailable ? (['diary'] as const) : []), ...(tableAvailable ? (['table'] as const) : []), 'hints']
   // Thực đơn của quán: ở đây có gì — bấm 1 dòng thì quán chỉ chỗ (xem guide.ts). Điện thoại: nút
   // nằm cuối hàng trên và mang luôn chấm "có gì mới" (nút Có gì mới đã chui vào thực đơn)
@@ -4483,7 +4694,8 @@ export function ChillRoom({
           onPointerCancel={stopPurrHold}
           // Nhấn giữ trên điện thoại không bật menu ngữ cảnh / khung chọn chữ
           onContextMenu={(e) => e.preventDefault()}
-          className="group absolute cursor-pointer touch-none rounded-2xl outline-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-[#e8b27d]/80"
+          // Đang pha / nghỉ: màn thấp nằm ngang có tấm đồng hồ ngay cạnh mèo → bong bóng nổi lên trên tấm
+          className={`group absolute cursor-pointer touch-none rounded-2xl outline-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-[#e8b27d]/80 ${brewing && catSay ? 'z-30' : ''}`}
           style={catBox}
         >
           {catSay && <CatBubble text={catSay.text} show={catSay.show} anchor={catBox.left + catBox.width * 0.62} />}
@@ -4521,7 +4733,7 @@ export function ChillRoom({
           className="group absolute cursor-pointer rounded-xl outline-none disabled:cursor-default focus-visible:ring-2 focus-visible:ring-[#e8b27d]/80"
           style={toyBox}
         >
-          {entered && !hideUi && !toySeen && !toyOut && !toyRest && lay.hints && <BookSparkles />}
+          {entered && !hideUi && !toySeen && !toyOut && !toyRest && lay.hints && !tidyNow && <BookSparkles />}
           <span
             aria-hidden
             className={`pointer-events-none absolute bottom-full left-1/2 mb-1 whitespace-nowrap rounded-md border border-[#e8b27d]/40 bg-black/60 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.18em] text-[#f3cfa8] backdrop-blur transition-opacity duration-500 sm:text-[11px] ${
@@ -4543,7 +4755,7 @@ export function ChillRoom({
           className="group absolute z-10 cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#e8b27d]/80"
           style={tripBox}
         >
-          {!hideUi && <BookSparkles />}
+          {!hideUi && !tidyNow && <BookSparkles />}
           <span
             aria-hidden
             className="pointer-events-none absolute bottom-full left-1/2 mb-1 whitespace-nowrap rounded-md border border-[#86b7d6]/50 bg-black/60 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.18em] text-[#cfe4f2] opacity-0 backdrop-blur transition-opacity duration-500 group-hover:opacity-100 group-focus-visible:opacity-100 sm:text-[11px]"
@@ -4629,7 +4841,7 @@ export function ChillRoom({
           className="group absolute min-h-11 min-w-11 cursor-pointer rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[#e8b27d]/80"
           style={bookBox}
         >
-          {entered && !hideUi && ((!bookSeen && lay.hints) || bookNudge) && <BookSparkles />}
+          {entered && !hideUi && !tidyNow && ((!bookSeen && lay.hints) || bookNudge) && <BookSparkles />}
           <span
             aria-hidden
             className={`pointer-events-none absolute bottom-full left-1/2 mb-1 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-md border border-[#e8b27d]/40 bg-black/60 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.18em] text-[#f3cfa8] backdrop-blur transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 sm:text-[11px] ${
@@ -4865,7 +5077,11 @@ export function ChillRoom({
                           key={id}
                           type="button"
                           aria-pressed={pressed}
-                          onClick={() => changeLayout((st) => setAll(id === 'all' ? LAYOUT_ALL : {...LAYOUT_MIN, shelf: st.on.shelf}), 'preset')}
+                          onClick={() => {
+                            // Đang tự gọn khi pha: Bày hết = bày lại ngay cho phin này
+                            if (tidyNow) setTidyKeep(id === 'all' ? [...LAYOUT_GROUPS] : [])
+                            changeLayout((st) => setAll(id === 'all' ? LAYOUT_ALL : {...LAYOUT_MIN, shelf: st.on.shelf}), 'preset')
+                          }}
                           className={`rounded-md border-2 px-2 py-0.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-[#9a6a45] touch:min-h-11 touch:px-3 ${
                             pressed ? 'border-[#2a1a10] bg-[#2a1a10] text-[#fbf1d2]' : 'border-[#2a1a10]/40 hover:bg-[#e8b27d]/30'
                           }`}
@@ -4882,7 +5098,7 @@ export function ChillRoom({
                           type="button"
                           role="switch"
                           aria-checked={lay[g]}
-                          onClick={() => changeLayout((st) => setGroup(st, g, !st.on[g]), 'user')}
+                          onClick={() => toggleGroup(g)}
                           className="flex w-full items-center gap-2.5 rounded-lg px-1.5 py-2 text-left transition hover:bg-[#e8b27d]/30 focus-visible:outline-2 focus-visible:outline-[#9a6a45]"
                         >
                           <span className="min-w-0 flex-1">
@@ -4896,6 +5112,23 @@ export function ChillRoom({
                       </li>
                     ))}
                   </ul>
+                  {tidyFlag && (
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={!tidyPrefs.off}
+                      onClick={() => setTidyOff(!tidyPrefs.off, 'menu')}
+                      className="mt-1 flex w-full items-center gap-2.5 rounded-lg border-t border-dashed border-[#2a1a10]/25 px-1.5 pb-2 pt-2.5 text-left transition hover:bg-[#e8b27d]/30 focus-visible:outline-2 focus-visible:outline-[#9a6a45]"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold leading-snug">{t.focusTidy.title}</span>
+                        <span className="block text-xs leading-snug text-[#2a1a10]/70">{t.focusTidy.desc}</span>
+                      </span>
+                      <span aria-hidden className={`relative h-5 w-9 shrink-0 rounded-full border-2 border-[#2a1a10] transition ${!tidyPrefs.off ? 'bg-[#e8b27d]' : 'bg-[#2a1a10]/10'}`}>
+                        <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-[#2a1a10] transition-[left] ${!tidyPrefs.off ? 'left-[18px]' : 'left-0.5'}`} />
+                      </span>
+                    </button>
+                  )}
                 </div>
               )}
               {/* Cài quán thành ứng dụng — ẩn khi đang trong ứng dụng hoặc trình duyệt không cài được */}
@@ -4978,7 +5211,7 @@ export function ChillRoom({
               điểm đến + toàn màn hình là nhóm nền tối ở cuối. Điện thoại: đang đếm thì giờ còn
               lại thế chỗ giờ điểm đến cho thanh trên khỏi tràn.
               Nút dừng cảnh đã chuyển vào Cài đặt › Không khí */}
-          <Focus regular={regular} onPrime={primeAudio} onDone={onFocusDone} onBreakDone={onBreakDone} onTick={setFocusLabel} onOpenChange={onFocusOpen} hint={guideOn('phin') ? t.room.guidePhin : null} openSignal={focusSignal} startSignal={focusStart} gift={gift} phinMood={phinMoodFlag && diaryAvailable ? (minutes, at) => <PhinMood key={at} minutes={minutes} at={at} /> : undefined} tripSlot={tripOffer ? <TripOffer place={placeOf(tripOffer)} sent={catTrip !== 'home'} onSend={sendCat} onLater={declineCat} /> : null} shelfCount={shelfOn ? shelf.owned.length : null} onOpenShelf={() => openShelf(gift ?? undefined)} onStart={onQuestStart} brew={brewFlag} brewSlot={entered ? brewSlot : null} brewMusic={focusLite ? brewMusicLite : brewMusic} lite={focusLite} regularsSignal={regularsSignal} musicSettings={focusLite ? <MusicChooser part="settings" api={brewMusicApi} currentTitle={track.title} currentStation={stationLabel} canMini={miniFlag && canMini} onPrepareMini={prepareMini} /> : null} zen={zen} dimmed={hideUi} onBrew={onBrew} musicSetup={<MusicChooser part={focusLite ? 'music' : 'all'} api={brewMusicApi} currentTitle={track.title} currentStation={stationLabel} canMini={miniFlag && canMini} onPrepareMini={prepareMini} />} onBrewBegin={(manual, minutes) => {
+          <Focus regular={regular} onPrime={primeAudio} onDone={onFocusDone} onBreakDone={onBreakDone} onTick={setFocusLabel} onOpenChange={onFocusOpen} hint={guideOn('phin') ? t.room.guidePhin : null} openSignal={focusSignal} startSignal={focusStart} gift={gift} phinMood={phinMoodFlag && diaryAvailable ? (minutes, at) => <PhinMood key={at} minutes={minutes} at={at} /> : undefined} tripSlot={tripOffer ? <TripOffer place={placeOf(tripOffer)} sent={catTrip !== 'home'} onSend={sendCat} onLater={declineCat} /> : null} shelfCount={shelfOn ? shelf.owned.length : null} onOpenShelf={() => openShelf(gift ?? undefined)} onStart={onQuestStart} brew={brewFlag} brewSlot={entered ? brewSlot : null} brewMusic={focusLite ? brewMusicLite : brewMusic} lite={focusLite} brewNotice={plateNotice} regularsSignal={regularsSignal} musicSettings={focusLite ? <MusicChooser part="settings" api={brewMusicApi} currentTitle={track.title} currentStation={stationLabel} canMini={miniFlag && canMini} onPrepareMini={prepareMini} /> : null} zen={zen} dimmed={hideUi} onBrew={onBrew} musicSetup={<MusicChooser part={focusLite ? 'music' : 'all'} api={brewMusicApi} currentTitle={track.title} currentStation={stationLabel} canMini={miniFlag && canMini} onPrepareMini={prepareMini} />} onBrewBegin={(manual, minutes) => {
             onBrewBegin(manual, minutes)
             // Trình duyệt chỉ cho mở cửa sổ nổi ngay trong cú bấm của khách
             if (manual && brewMusicApi.prefs.miniOnStart && miniFlag && canMini && !miniOpen) openMini('brew')
@@ -5375,8 +5608,8 @@ export function ChillRoom({
         {/* Điện thoại: Góp ý + Mời bạn nằm trong Thực đơn; đang ngồi bàn nhóm thì nút bàn vẫn ở đây.
             Quán gọn: máy tính cũng vậy, Mời bạn + trò chuyện chỉ hiện khi khách bật Bàn nhóm */}
         <div ref={setWishSlot} className={compact ? 'hidden' : 'hidden sm:contents'} />
-        <div ref={setInviteSlot} className={tableMembers ? 'contents' : lay.table ? 'hidden sm:contents' : 'hidden'} />
-        <div ref={setChatSlot} className={lay.table || tableMembers ? 'contents' : 'hidden'} />
+        <div ref={setInviteSlot} className={tidyNow && !lay.table ? 'hidden' : tableMembers ? 'contents' : lay.table ? 'hidden sm:contents' : 'hidden'} />
+        <div ref={setChatSlot} className={tidyNow && !lay.table ? 'hidden' : lay.table || tableMembers ? 'contents' : 'hidden'} />
       </div>
 
       {/* Bàn nhóm (thử nghiệm) — Studio tắt thì không hiện gì */}
@@ -5431,7 +5664,9 @@ export function ChillRoom({
         dimmed={hideUi}
         hidden={!entered || panelOpen || volumeOpen || showHintTip}
         slipHidden={groupView || !lay.diary}
-        slipLift={bannerShown && !brewing}
+        // Điện thoại: tấm đồng hồ (lúc pha + nghỉ) cao ~236px, hơn thanh nhạc → mẩu nâng lên cho khỏi đè
+        slipLift={bannerShown || brewing}
+        slipYield={plateNotice !== null}
         // Mùa Noel đang chạy (khách không tắt theme mùa) → mẩu góc thành thiệp Noel
         noel={seasonOn && season?.pack === 'noel'}
         // Đang pha phin (giờ nghỉ có nhãn ☕ thì vẫn hiện mẩu cho khách đọc)
