@@ -97,8 +97,9 @@ const HORN: [number, number][] = [
   [3, 0],
 ] // móc: Ơ Ư
 
-// Ô pixel của 1 dòng chữ: [x, y, chữ thứ i]; y từ -3 (dấu trên cùng) tới 6 (dấu nặng)
-export function layout(text: string) {
+// Ô pixel của 1 dòng chữ: [x, y, chữ thứ i]; y từ -3 (dấu trên cùng) tới 6 (dấu nặng).
+// glyphs: chữ thay riêng (cao 5 hàng, rộng tuỳ ý, vd M rộng 5 cho khỏi lẫn với H trên bảng to)
+export function layout(text: string, glyphs?: Record<string, string>) {
   const px: [number, number, number][] = []
   let x = 0
   let i = 0
@@ -109,9 +110,11 @@ export function layout(text: string) {
       x += 3
       continue
     }
-    const g = GLYPHS[base]?.replace(/ /g, '')
-    if (!g) continue
-    for (let p = 0; p < 15; p++) if (g[p] === '#') px.push([x + (p % 3), Math.floor(p / 3), i])
+    const rows = glyphs?.[base] ?? GLYPHS[base]
+    if (!rows) continue
+    const w = rows.indexOf(' ')
+    const g = rows.replace(/ /g, '')
+    for (let p = 0; p < w * 5; p++) if (g[p] === '#') px.push([x + (p % w), Math.floor(p / w), i])
     // Đ: thêm gạch ngang chìa sang trái
     if (ch[0] === 'Đ') px.push([x - 1, 2, i])
     let hat = false
@@ -126,7 +129,7 @@ export function layout(text: string) {
       // Có mũ / trăng thì dấu thanh dời sang phải, lên trên (kiểu chữ Việt)
       if (TONE[m]) for (const [dx, dy] of TONE[m]) px.push(m === '̣' ? [x + dx, dy, i] : hat ? [x + dx + 2, dy - 1, i] : [x + dx, dy, i])
     }
-    x += 4
+    x += w + 1
     i++
   }
   return {px, letters: i, width: Math.max(0, x - 1)}

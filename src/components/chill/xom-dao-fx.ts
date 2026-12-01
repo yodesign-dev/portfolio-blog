@@ -9,7 +9,7 @@
 //  - Bảng neon MERRY CHRISTMAS gác trên cổng hẻm (ngày: chữ sơn trên gỗ)
 //  - Vũng sáng nhiều màu dưới mái đèn, sáng lên khi sóng đi qua
 //  - Tuyết rơi chậm cả ngày lẫn đêm, gió nhẹ thổi ngang, đọng dần trên mép mái, lan can, cột
-//    cổng, hang đá (mặt đất không phủ: user chê); đêm bay qua đèn nào ửng màu đèn đó
+//    cổng (hang đá và mặt đất không phủ: user chê, hang đá để kim tuyến); đêm bay qua đèn nào ửng màu đèn đó
 //  - 0:00 ngày 25/12: chuông nhà thờ 12 tiếng, đèn lóe đồng loạt, bọt phun dày một phút
 //
 // Ban ngày chỉ còn tuyết rơi nhẹ, đèn để yên như ảnh. Vừa chuyển sang đêm (hoặc vừa tới xóm lúc đêm): đèn bật dần trong 4 giây.
@@ -61,14 +61,19 @@ const POOLS: [number, number, number, string][] = [
 const FLASH_COLORS = ['#ffd98a', '#ff5a4c', '#6ee39a', '#7ab8ff']
 
 // Kim tuyến vắt trên vòm đá của hang (không đè lên tượng): elip (tâm, bán trục, px ảnh), móc mỗi
-// 20°, võng giữa hai móc; võng vàng và võng bạc xen kẽ
-const TINSEL = {cx: 193, cy: 416, rx: 62, ry: 82, from: 200, to: 340, step: 20, sag: 6}
+// 35°, võng sâu giữa hai móc cho ra hình chữ U (võng nông trên vòm cong trông như răng cưa); vàng và
+// đỏ xen kẽ (bạc lẫn với tuyết)
+const TINSEL = {cx: 193, cy: 416, rx: 62, ry: 82, from: 200, to: 340, step: 35, sag: 12}
 
 // Bảng neon MERRY CHRISTMAS gác trên hai trụ đèn cổng hẻm (user chọn, che mái nhà thờ là chấp nhận):
 // tâm ngang, mép trên hàng chữ, cỡ 1 pixel chữ (px ảnh)
 const SIGN = {cx: 557, y: 268, u: 3}
 const SIGN_TEXT = 'MERRY CHRISTMAS'
 const SIGN_SPLIT = 5 // 5 chữ đầu đỏ, còn lại xanh lá
+// M 3 ô chỉ khác H một hàng, nhìn xa đọc thành HERRY CHRISTHAS: bảng dùng M rộng 5
+const SIGN_GLYPHS = {M: '#...# ##.## #.#.# #...# #...#'}
+// Chân bảng gác xuống đỉnh hai trụ: lệch so với tâm bảng (px ảnh), không theo bề rộng bảng
+const SIGN_LEGS = [-90, 86]
 
 const BELL_STROKES = 12
 const BELL_GAP = 2.4
@@ -99,8 +104,8 @@ const CRYSTALS_BIG: string[][] = [
   ['2...1...2', '.1..1..1.', '..1.1.1..', '...111...', '111111111', '...111...', '..1.1.1..', '.1..1..1.', '2...1...2'],
 ]
 
-// Chỗ tuyết đọng (px ảnh 1120, đo trên ảnh): mép trên mái, lan can, gờ tường, đỉnh cột cổng, rào,
-// mái hang đá. [x0, y0, x1, y1]: y0 ≠ y1 là mái nghiêng
+// Chỗ tuyết đọng (px ảnh 1120, đo trên ảnh): mép trên mái, lan can, gờ tường, đỉnh cột cổng, rào
+// (hang đá để trống cho kim tuyến). [x0, y0, x1, y1]: y0 ≠ y1 là mái nghiêng
 const LEDGES: [number, number, number, number][] = [
   [0, 74, 90, 74],
   [102, 70, 222, 70],
@@ -111,9 +116,6 @@ const LEDGES: [number, number, number, number][] = [
   [200, 299, 235, 299],
   [350, 304, 428, 304],
   [429, 295, 452, 295],
-  // Mái hang đá: hai nửa vòm
-  [168, 344, 192, 334],
-  [192, 334, 220, 344],
   [365, 252, 470, 278],
   [740, 13, 870, 13],
   [760, 75, 885, 75],
@@ -637,7 +639,7 @@ export class XomDaoFx {
   }
 
   // Trong khung phố, trước người đi bộ (sau kính): tuyết bọt của xóm
-  // Kim tuyến vàng bạc vắt thành từng võng trên vòm hang, thỉnh thoảng một điểm lóe sáng
+  // Kim tuyến vàng đỏ vắt thành từng võng trên vòm hang, thỉnh thoảng một điểm lóe sáng
   private drawTinsel(ctx: CanvasRenderingContext2D, ox: number, oy: number) {
     const {cx, cy, rx, ry, from, to, step, sag} = TINSEL
     const at = (deg: number): [number, number] => [cx + Math.cos((deg * Math.PI) / 180) * rx, cy + Math.sin((deg * Math.PI) / 180) * ry]
@@ -654,8 +656,8 @@ export class XomDaoFx {
         const y = Math.round((oy + y0 + (y1 - y0) * u + Math.sin(u * Math.PI) * sag) / 2) * 2
         const k = n++
         // Sợi xù: dải dày 6 px, mỗi ô một sắc, mép trên sáng, mép dưới tối
-        const silver = Math.round((a - from) / step) % 2 === 1
-        const pal = silver ? ['#ffffff', '#dfe5f2', '#aeb8cc', '#7c869c'] : ['#fff3b0', '#ffd34d', '#e0a020', '#9c6a12']
+        const red = Math.round((a - from) / step) % 2 === 1
+        const pal = red ? ['#ffb4a4', '#ec4a3a', '#b52a22', '#6e1814'] : ['#fff3b0', '#ffd34d', '#e0a020', '#9c6a12']
         const h1 = this.bumps[(k * 7) & 2047]
         const h2 = this.bumps[(k * 13 + 5) & 2047]
         ctx.globalAlpha = prev
@@ -698,7 +700,7 @@ export class XomDaoFx {
   // Bảng neon MERRY CHRISTMAS trên tấm bảng tối có viền bóng đèn chạy. Ban ngày: chữ sơn trên gỗ
   private drawSign(ctx: CanvasRenderingContext2D, ox: number, oy: number) {
     const {cx, y, u} = SIGN
-    const {px, width} = layout(SIGN_TEXT)
+    const {px, width} = layout(SIGN_TEXT, SIGN_GLYPHS)
     const left = Math.round((cx - (width * u) / 2) / 2) * 2
     const X = ox + left
     const Y = oy + y
@@ -710,8 +712,7 @@ export class XomDaoFx {
     const t = this.steady ? 0 : this.t
     // Chân gác xuống đỉnh trụ
     ctx.fillStyle = night ? '#16121c' : '#3a2c22'
-    ctx.fillRect(X - pad + 6, Y - pad + bh, 4, 6)
-    ctx.fillRect(X - pad + bw - 10, Y - pad + bh, 4, 6)
+    for (const dx of SIGN_LEGS) ctx.fillRect(ox + cx + dx, Y - pad + bh, 4, 6)
     // Bảng: viền tối, lòng bảng
     ctx.fillStyle = night ? '#100c14' : '#3e2a1d'
     ctx.fillRect(X - pad - 2, Y - pad - 2, bw + 4, bh + 4)
@@ -889,7 +890,7 @@ export class XomDaoFx {
     ctx.globalAlpha = prev
   }
 
-  // Tuyết đọng trên mép mái, lan can, cột cổng, hang đá. Sau ảnh, trước người đi bộ
+  // Tuyết đọng trên mép mái, lan can, cột cổng. Sau ảnh, trước người đi bộ
   drawSettled(ctx: CanvasRenderingContext2D, ox: number, oy: number) {
     if (this.settled < 0.02) return
     const k = this.settled
