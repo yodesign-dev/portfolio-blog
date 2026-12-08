@@ -4,10 +4,9 @@
 //
 // Quán gọn cất lối mời cà phê vào Thực đơn › Khác (3 lần bấm), trong khi đây là nguồn tiền nuôi
 // quán. Nên có 2 lối đi thẳng:
-// 1. Nút ☕ cố định ở hàng nút góc phải dưới (máy tính có chữ, điện thoại chỉ icon). Đang có phin
-//    (chạy, tạm dừng, nghỉ) thì gọn thành icon tròn mờ, không chữ; màn < xl nó đứng ngay trên góc
-//    phải tấm đồng hồ vì cả hàng nút bị ẩn lúc đó. Khách vừa mời: nút thành "Cảm ơn bạn" trong 1 ngày (theo
-//    ly trên bàn, loadCup), rồi ẩn tới hết GAVE_HIDE_DAYS ngày.
+// 1. Nút ☕ cố định ngay cạnh nút quay lại ở góc trái trên (màn chào và trong quán; nút quay lại
+//    bỏ chữ "Bin Nguyen" cho gọn). Chỉ icon, cùng cỡ các nút thanh trên. Khách vừa mời: nút thành
+//    "Cảm ơn bạn" trong 1 ngày (theo ly trên bàn, loadCup), rồi ẩn tới hết GAVE_HIDE_DAYS ngày.
 // 2. Lời mời trên tấm đồng hồ lúc nghỉ sau một phin đủ: lúc khách vừa xong việc, đang dễ chịu nhất.
 //    Hỏi thưa (canBreakNudge): mỗi máy nhiều nhất 1 lần trong NUDGE_EVERY_DAYS ngày, khách bấm ✕
 //    NUDGE_LATER_MAX lần thì thôi hẳn, đã mời thì GAVE_QUIET_DAYS ngày không hỏi. Phần nối vào quán
@@ -15,7 +14,7 @@
 //
 // Nhớ trên máy ở chill:donate-nudge.
 
-import {PixelIcon, TOKEN_CLASS} from './pixel-icons'
+import {PixelIcon} from './pixel-icons'
 import {useT} from './i18n'
 
 const KEY = 'chill:donate-nudge'
@@ -57,8 +56,10 @@ export function gaveRecently(s: NudgeState, now: number) {
   return within(s.gave, GAVE_HIDE_DAYS, now)
 }
 
-// mini = đang có phin: icon tròn, mờ, không chữ (rê chuột / focus thì rõ lại)
-export function DonateButton({thanks, mini, dimmed, hidden, onClick}: {thanks: boolean; mini: boolean; dimmed: boolean; hidden: boolean; onClick: () => void}) {
+// Cạnh nút quay lại ở góc trái trên (màn chào và trong quán), cùng cỡ, cùng nền với các nút thanh
+// trên. Icon pixel ly cà phê có màu nên tự nổi giữa các icon nét trắng, không cần chữ; tên nằm
+// trong aria-label + title. Thanh trên mờ đi lúc có phin / giao diện tự ẩn thì nút mờ theo
+export function DonateButton({thanks, onClick}: {thanks: boolean; onClick: () => void}) {
   const t = useT()
   const label = thanks ? t.donateNudge.thanks : t.donateNudge.button
   return (
@@ -67,21 +68,9 @@ export function DonateButton({thanks, mini, dimmed, hidden, onClick}: {thanks: b
       onClick={onClick}
       aria-label={label}
       title={label}
-      // Điện thoại (cả xoay ngang, lowland): nút tròn như các nút bên cạnh. Từ sm: thành viên thuốc
-      // có chữ, luôn thấy chữ (nhãn trượt ra khi rê chuột như Góp ý thì không ai thấy)
-      className={`${TOKEN_CLASS} ${mini ? 'border-white/[0.13]' : 'border-[#e8b27d]/45 sm:w-auto sm:gap-1.5 sm:pl-1.5 sm:pr-4 lg:w-auto lowland:w-11 lowland:p-0'} ${
-        hidden
-          ? 'pointer-events-none translate-y-2 opacity-0'
-          : mini
-            ? // Mờ như các nút khác lúc giao diện tự ẩn (opacity-60), lúc nào có phin cũng vậy
-              'opacity-60 hover:opacity-100 focus-visible:opacity-100'
-            : dimmed
-              ? 'opacity-60 hover:opacity-100'
-              : 'opacity-100'
-      }`}
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#e8b27d]/35 bg-black/45 backdrop-blur transition hover:border-[#e8b27d]/70 hover:bg-black/65 focus-visible:outline-2 focus-visible:outline-[#e8b27d] touch:h-11 touch:w-11"
     >
-      <PixelIcon name="mug" />
-      {!mini && <span className="hidden whitespace-nowrap text-sm font-semibold text-[#f3cfa8] sm:inline lowland:hidden">{label}</span>}
+      <PixelIcon name="mug" size={32} />
     </button>
   )
 }

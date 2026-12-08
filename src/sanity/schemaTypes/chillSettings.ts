@@ -39,7 +39,7 @@ export default defineType({
     defineField({name: 'focusLiteOpen', title: 'Tập trung một chạm (cần Bàn pha phin)', type: 'boolean', initialValue: false}),
     defineField({name: 'compactOpen', title: 'Quán gọn (khách tự bày thêm trong Thực đơn)', type: 'boolean', initialValue: false}),
     defineField({name: 'focusTidyOpen', title: 'Tự gọn khi pha (cần Quán gọn)', type: 'boolean', initialValue: false}),
-    defineField({name: 'donateNudgeOpen', title: 'Mời Bin cà phê ra ngoài (nút ☕ góc phải dưới + lời mời lúc nghỉ phin)', type: 'boolean', initialValue: false}),
+    defineField({name: 'donateNudgeOpen', title: 'Mời Bin cà phê ra ngoài (nút ☕ cạnh nút quay lại + lời mời lúc nghỉ phin)', type: 'boolean', initialValue: false}),
     defineField({name: 'sleepTimerOpen', title: 'Hẹn giờ tắt nhạc', type: 'boolean', initialValue: false}),
     defineField({name: 'favOpen', title: 'Bài của tôi (thả tim bài, phát lặp 1 bài)', type: 'boolean', initialValue: false}),
     defineField({name: 'stationGridOpen', title: 'Lưới trạm nhạc (thấy hết mọi trạm, không cuộn ngang)', type: 'boolean', initialValue: false}),

@@ -737,7 +737,9 @@ export function ChillRoom({
   const [donateRequest, setDonateRequest] = useState<{n: number; from: string}>({n: 0, from: ''})
   const askDonate = useCallback((from: string) => setDonateRequest((r) => ({n: r.n + 1, from})), [])
   // ---------- Mời Bin cà phê ra ngoài (DonateNudge.tsx) ----------
-  const [donateFlag, setDonateFlag] = useState(false)
+  // Khởi tạo theo Studio ngay từ lúc render trên máy chủ để nút quay lại không nháy chữ "Bin Nguyen"
+  // rồi mới co lại; ?donate= trên URL chỉ đọc được sau khi hydrate
+  const [donateFlag, setDonateFlag] = useState(() => donateNudgeOn && hasDonate())
   // Khách đã mời trong 30 ngày → nút ☕ ẩn (đọc 1 lần lúc vào trang; mời ngay trong lần này thì
   // nút thành "Cảm ơn bạn" theo myCup)
   const [gaveHide, setGaveHide] = useState(false)
@@ -1283,14 +1285,6 @@ export function ChillRoom({
   // Bàn pha phin: tấm đồng hồ thay thanh nhạc, phin trong cảnh đầy dần (?brew=1/0 ghi đè Studio)
   const [brewFlag, setBrewFlag] = useState(false)
   const [brewSlot, setBrewSlot] = useState<HTMLDivElement | null>(null)
-  // Chiều cao ô đồng hồ (kể cả lề dưới): nút ☕ gọn đứng ngay trên mép tấm đồng hồ ở màn < xl
-  const [plateH, setPlateH] = useState(0)
-  useEffect(() => {
-    if (!brewSlot) return
-    const ro = new ResizeObserver(() => setPlateH(brewSlot.offsetHeight))
-    ro.observe(brewSlot)
-    return () => ro.disconnect()
-  }, [brewSlot])
   const brewing = brewFlag && focusLabel !== null
   useEffect(() => {
     const param = new URLSearchParams(window.location.search).get('brew')
@@ -3904,22 +3898,17 @@ export function ChillRoom({
   const progress = duration ? Math.min(1, position / duration) : 0
   const stationLabel = queueLabel ?? stationNameOf(playingStation, lang)
   const hideUi = idle && started && !panelOpen && !volumeOpen && !sleepOpen && !sleepNudge && !showHintTip && !wishOpen && !todayOpen && !chatOpen && !boardOpen && !updatesOpen && !diaryOpen && !shelfOpen && !updatesToast && !focusOpen && !drinkOpen && !menuOpen && !(guideHold && activeGuide) && !hovering
-  // Nút ☕ (DonateNudge.tsx): khách đã mời trong 30 ngày thì ẩn, trừ ngày đầu (nút thành "Cảm ơn bạn")
-  const donateShown = donateFlag && entered && (myCup || !gaveHide)
-  const donateProps = {
-    thanks: myCup,
-    mini: focusPhase !== null,
-    dimmed: hideUi,
-    hidden: panelOpen || volumeOpen || showHintTip || wishOpen || focusOpen,
-    onClick: () => {
-      setPanelOpen(false)
-      setBoardOpen(false)
-      setUpdatesOpen(false)
-      setChatOpen(false)
-      setMenuOpen(false)
-      setWishOpen(true)
-      askDonate(focusPhase !== null ? 'button-brewing' : 'button')
-    },
+  // Nút ☕ (DonateNudge.tsx) cạnh nút quay lại ở góc trái trên: khách đã mời trong 30 ngày thì
+  // ẩn, trừ ngày đầu (nút thành "Cảm ơn bạn"). Màn chào cũng có (bấm là vào quán + mở bước mời)
+  const donateShown = donateFlag && (myCup || !gaveHide)
+  const openDonate = () => {
+    setPanelOpen(false)
+    setBoardOpen(false)
+    setUpdatesOpen(false)
+    setChatOpen(false)
+    setMenuOpen(false)
+    setWishOpen(true)
+    askDonate(!entered ? 'welcome' : focusPhase !== null ? 'button-brewing' : 'button')
   }
   // Lời mời chỉ hiện (và chỉ tính giờ) khi khách thấy được nó: không bảng nào đang mở, giao
   // diện không tự ẩn. Gợi ý Settings tự giữ giao diện lại nên không phụ thuộc hideUi
@@ -5021,13 +5010,14 @@ export function ChillRoom({
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Link
             href="/"
-            title={compact ? 'Bin Nguyen' : undefined}
-            className={`flex h-9 items-center gap-1.5 rounded-md bg-black/45 text-xs text-white/90 backdrop-blur transition hover:bg-black/65 focus-visible:outline-2 focus-visible:outline-[#e8b27d] touch:h-11 ${compact ? 'w-9 justify-center touch:w-11' : 'px-2.5'}`}
+            title={donateFlag ? t.welcome.home : compact ? 'Bin Nguyen' : undefined}
+            className={`flex h-9 items-center gap-1.5 rounded-md bg-black/45 text-xs text-white/90 backdrop-blur transition hover:bg-black/65 focus-visible:outline-2 focus-visible:outline-[#e8b27d] touch:h-11 ${compact || donateFlag ? 'w-9 justify-center touch:w-11' : 'px-2.5'}`}
           >
             <ArrowIcon dir="left" />
-            {/* Quán gọn: chỉ còn mũi tên, tên vẫn đọc được cho trình đọc màn hình */}
-            <span className={compact ? 'sr-only' : 'max-sm:sr-only'}>Bin Nguyen</span>
+            {/* Quán gọn / có nút ☕: chỉ còn mũi tên, tên vẫn đọc được cho trình đọc màn hình */}
+            <span className={compact || donateFlag ? 'sr-only' : 'max-sm:sr-only'}>Bin Nguyen</span>
           </Link>
+          {donateShown && <DonateButton thanks={myCup} onClick={openDonate} />}
           <LiveBadge lives={lives} onJoin={() => { if (playing) togglePlay() }} />
           {/* Điện thoại: tên điểm đến nằm hàng riêng dưới hàng nút (chỗ bên trái hẹp); từ sm
               trở lên nằm cùng hàng. Cụm này chỉ là nhãn thông tin, không có nút bấm */}
@@ -5695,17 +5685,7 @@ export function ChillRoom({
         <div ref={setWishSlot} className={compact ? 'hidden' : 'hidden sm:contents'} />
         <div ref={setInviteSlot} className={tidyNow && !lay.table ? 'hidden' : tableMembers ? 'contents' : lay.table ? 'hidden sm:contents' : 'hidden'} />
         <div ref={setChatSlot} className={tidyNow && !lay.table ? 'hidden' : lay.table || tableMembers ? 'contents' : 'hidden'} />
-        {/* Mời Bin cà phê ra ngoài: đứng cuối hàng (sát góc). Đang có phin (chạy, tạm dừng, nghỉ)
-            thì gọn lại thành icon mờ, không chữ, để khách vẫn biết có chỗ mời mà không kéo mắt */}
-        {donateShown && <DonateButton {...donateProps} />}
       </div>
-      {/* Màn < xl: lúc có phin cả hàng trên bị ẩn vì tấm đồng hồ rộng → nút ☕ gọn đứng riêng ngay
-          trên góc phải tấm đồng hồ. Có thông báo trên tấm (cũng nằm trên mép tấm) thì nhường */}
-      {donateShown && brewing && plateH > 0 && (
-        <div className="absolute right-3 z-30 sm:right-5 xl:hidden lowland:right-3" style={{bottom: plateH + 8}}>
-          <DonateButton {...donateProps} hidden={donateProps.hidden || plateNotice !== null} />
-        </div>
-      )}
 
       {/* Bàn nhóm (thử nghiệm) — Studio tắt thì không hiện gì */}
       <GroupTable
@@ -6269,14 +6249,10 @@ export function ChillRoom({
           }}
           top={
             <>
-              <Link
-                href="/"
-                aria-label={t.welcome.home}
-                className="flex h-9 items-center gap-1.5 rounded-md bg-black/45 px-2.5 text-xs text-white/90 backdrop-blur transition hover:bg-black/65 focus-visible:outline-2 focus-visible:outline-[#e8b27d] touch:h-11"
-              >
-                <ArrowIcon dir="left" />
-                Bin Nguyen
-              </Link>
+              <div className="flex items-center gap-2">
+                <WelcomeBack donate={donateFlag} />
+                {donateShown && <DonateButton thanks={myCup} onClick={openDonate} />}
+              </div>
               <LangSwitch />
             </>
           }
@@ -6303,14 +6279,10 @@ export function ChillRoom({
           }`}
         >
           <div className="absolute inset-x-0 top-0 flex cursor-default items-center justify-between gap-3 p-3 sm:p-5" onClick={(e) => e.stopPropagation()}>
-            <Link
-              href="/"
-              aria-label={t.welcome.home}
-              className="flex h-9 items-center gap-1.5 rounded-md bg-black/45 px-2.5 text-xs text-white/90 backdrop-blur transition hover:bg-black/65 focus-visible:outline-2 focus-visible:outline-[#e8b27d] touch:h-11"
-            >
-              <ArrowIcon dir="left" />
-              Bin Nguyen
-            </Link>
+            <div className="flex items-center gap-2">
+              <WelcomeBack donate={donateFlag} />
+              {donateShown && <DonateButton thanks={myCup} onClick={openDonate} />}
+            </div>
             <LangSwitch />
           </div>
           <div className="max-w-xl">
@@ -6785,6 +6757,23 @@ function NextIcon() {
       <path d="M5 5v14l10-7L5 5Z" />
       <rect x="16.5" y="5" width="2.5" height="14" rx="1" />
     </svg>
+  )
+}
+
+// Nút về trang chủ ở màn chào. Có nút ☕ đứng cạnh thì chỉ còn mũi tên (tên trong aria-label)
+// để góc trái gọn, hai nút cùng cỡ
+function WelcomeBack({donate}: {donate: boolean}) {
+  const t = useT()
+  return (
+    <Link
+      href="/"
+      aria-label={t.welcome.home}
+      title={donate ? t.welcome.home : undefined}
+      className={`flex h-9 items-center gap-1.5 rounded-md bg-black/45 text-xs text-white/90 backdrop-blur transition hover:bg-black/65 focus-visible:outline-2 focus-visible:outline-[#e8b27d] touch:h-11 ${donate ? 'w-9 justify-center touch:w-11' : 'px-2.5'}`}
+    >
+      <ArrowIcon dir="left" />
+      {!donate && 'Bin Nguyen'}
+    </Link>
   )
 }
 
