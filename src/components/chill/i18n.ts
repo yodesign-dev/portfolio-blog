@@ -710,6 +710,14 @@ const en = {
     chat: (n: number) => `${plural(n, 'message')} at your table`,
     openChat: 'Read',
   },
+  // Mời Bin cà phê ra ngoài (DonateNudge.tsx): nút ☕ góc phải dưới + lời mời lúc nghỉ phin
+  donateNudge: {
+    button: 'Buy Bin a coffee',
+    thanks: 'Thanks for the coffee',
+    break: 'Good phin? This café runs on coffees from guests.',
+    open: 'Buy one',
+    later: 'Maybe later',
+  },
   chat: {
     title: 'Café chat',
     // online = null: quán đang vắng → không nêu số người
@@ -1544,6 +1552,13 @@ const vi: typeof en = {
     dismiss: 'Đã hiểu',
     chat: (n: number) => `${n} tin nhắn ở bàn`,
     openChat: 'Đọc',
+  },
+  donateNudge: {
+    button: 'Mời Bin 1 ly',
+    thanks: 'Cảm ơn bạn',
+    break: 'Phin ngon chứ? Quán sống nhờ những ly khách mời.',
+    open: 'Mời 1 ly',
+    later: 'Để sau',
   },
   chat: {
     title: 'Trò chuyện ở quán',

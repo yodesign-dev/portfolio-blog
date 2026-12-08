@@ -104,8 +104,9 @@ export function Wishlist({
   context: string
   // Người xem bấm "đã chuyển" ở màn donate → cảnh ăn mừng (mèo gừ gừ, tim bay)
   onThanks: () => void
-  // Tăng lên mỗi lần nơi khác (bảng cảm ơn) muốn mở thẳng màn "mời Bin 1 ly"
-  donateRequest: number
+  // n tăng lên mỗi lần nơi khác (bảng cảm ơn, Thực đơn, nút ☕, lời mời lúc nghỉ) muốn mở thẳng
+  // màn "mời Bin 1 ly"; from = nơi đó, ghi vào sự kiện
+  donateRequest: {n: number; from: string}
   // Ô trong hàng nút góc phải dưới (Wishlist · Mời bạn · Chat) — nút mở được đặt vào đây
   slot: HTMLElement | null
   // Chưa qua màn chào → chưa hiện lời mời lần đầu (nút còn đang ẩn)
@@ -125,15 +126,18 @@ export function Wishlist({
   const donate = hasDonate()
   const showDonate = () => {
     setView('donate')
-    trackEvent({name: 'Chill Donate Open'})
+    trackEvent({name: 'Chill Donate Open', props: {from: 'wishlist'}})
   }
 
+  // from: lối vào (button · break · menu · board) — trước đây mọi lối ngoài sổ góp ý đều ghi 'board'
+  const {n: donateN, from: donateFrom} = donateRequest
   useEffect(() => {
-    if (!donateRequest || !hasDonate()) return
+    if (!donateN || !hasDonate()) return
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setView('donate')
-    trackEvent({name: 'Chill Donate Open', props: {from: 'board'}})
-  }, [donateRequest])
+    trackEvent({name: 'Chill Donate Open', props: {from: donateFrom}})
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mỗi lần tăng n mới mở, from đi kèm
+  }, [donateN])
 
   // Đang ủng hộ dở (vừa sang app ngân hàng, trang tải lại) → mở lại đúng bước QR,
   // nhưng chỉ 1 lần và chỉ trong 30 phút — không bật panel mỗi lần vào trang.

@@ -47,7 +47,8 @@ import type {Emote} from './cat'
 import {UpdateBanner} from './UpdateBanner'
 import {LiveBadge} from './LiveBadge'
 import {LAYOUT_ALL, LAYOUT_GROUPS, LAYOUT_MIN, LAYOUT_NEW, autoOpen, loadLayout, saveLayout, setAll, setGroup, type Layout, type LayoutGroup, type LayoutState} from './layout'
-import {TidyChatNotice, TidyToldNotice, loadTidy, saveTidy, type TidyPrefs} from './FocusTidy'
+import {DonateBreakNotice, TidyChatNotice, TidyToldNotice, loadTidy, saveTidy, type TidyPrefs} from './FocusTidy'
+import {DonateButton, canBreakNudge, gaveRecently, loadNudge, saveNudge, type NudgeState} from './DonateNudge'
 import type {ChillLive} from './live'
 import {loadMe, onMeChange} from './identity'
 import type {QuestState} from './quest-shared'
@@ -288,6 +289,7 @@ export function ChillRoom({
   compactOn = false,
   focusLiteOn = false,
   focusTidyOn = false,
+  donateNudgeOn = false,
   tripOn = false,
   tripPhins = TRIP_PHINS_DEFAULT,
   catTalkOn = false,
@@ -358,6 +360,9 @@ export function ChillRoom({
   // Tự gọn khi pha: lúc phin chạy tạm cất bớt đồ, dồn tin tới giờ nghỉ (Studio "Chill · Cài đặt",
   // cần Quán gọn), mặc định tắt. ?focustidy=1 / ?focustidy=0 trên URL ghi đè. Xem FocusTidy.tsx
   focusTidyOn?: boolean
+  // Mời Bin cà phê ra ngoài: nút ☕ cố định + lời mời lúc nghỉ phin (Studio "Chill · Cài đặt"),
+  // mặc định tắt. ?donate=1 / ?donate=0 trên URL ghi đè. Xem DonateNudge.tsx
+  donateNudgeOn?: boolean
   // Mèo đi chơi xa (Studio "Chill · Cài đặt", cần bật Kệ sưu tầm), mặc định tắt. ?trip=1 / ?trip=0
   // ghi đè, ?trip=back cho mèo về ngay để thử. tripPhins = số phin trong ngày để mèo muốn đi
   tripOn?: boolean
@@ -728,7 +733,37 @@ export function ChillRoom({
   const [board, setBoard] = useState<Board | null>(null)
   const [boardOpen, setBoardOpen] = useState(false)
   const [myCup, setMyCup] = useState(false)
-  const [donateRequest, setDonateRequest] = useState(0)
+  // Nơi khác muốn mở thẳng bước mời cà phê; from = lối vào (ghi vào sự kiện Chill Donate Open)
+  const [donateRequest, setDonateRequest] = useState<{n: number; from: string}>({n: 0, from: ''})
+  const askDonate = useCallback((from: string) => setDonateRequest((r) => ({n: r.n + 1, from})), [])
+  // ---------- Mời Bin cà phê ra ngoài (DonateNudge.tsx) ----------
+  const [donateFlag, setDonateFlag] = useState(false)
+  // Khách đã mời trong 30 ngày → nút ☕ ẩn (đọc 1 lần lúc vào trang; mời ngay trong lần này thì
+  // nút thành "Cảm ơn bạn" theo myCup)
+  const [gaveHide, setGaveHide] = useState(false)
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get('donate')
+    /* eslint-disable react-hooks/set-state-in-effect -- đọc URL + bộ nhớ máy sau khi hydrate */
+    setDonateFlag((param ? param === '1' : donateNudgeOn) && hasDonate())
+    setGaveHide(gaveRecently(loadNudge(), Date.now()))
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [donateNudgeOn])
+  // Chỉ ghi bộ nhớ máy: lần hỏi kế tiếp đọc lại từ đó (canBreakNudge)
+  const changeNudge = useCallback((fn: (s: NudgeState) => NudgeState) => saveNudge(fn(loadNudge())), [])
+  // Phin vừa xong có đủ dài không (onFocusDone ghi, lúc vào giờ nghỉ đọc)
+  const lastPhinFull = useRef(false)
+  // Lần nghỉ này được mời 1 ly không: chốt 1 lần lúc vào giờ nghỉ, để lúc lời mời vừa hiện (ghi
+  // shown) nó không tự biến mất. Từ phin đủ thứ 2 của khách, không vào ngày ghé đầu
+  const [donateDue, setDonateDue] = useState(false)
+  const phinsNow = useRef(0)
+  useEffect(() => {
+    phinsNow.current = regular.phins
+  }, [regular.phins])
+  useEffect(() => {
+    // Mỗi lần đổi pha mới tính lại
+    setDonateDue(donateFlag && focusPhase === 'break' && lastPhinFull.current && phinsNow.current >= 2 && !quietStart && canBreakNudge(loadNudge(), Date.now()))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chốt lúc đổi pha, không theo quietStart
+  }, [focusPhase, donateFlag])
   // Nhật ký thay đổi. `returning` = máy này đã từng vào /chill (có prefs từ trước)
   const [updatesOpen, setUpdatesOpen] = useState(false)
   // Phòng chat (góc phải, chung chỗ với Wishlist) — Studio có thể tắt
@@ -1887,10 +1922,11 @@ export function ChillRoom({
     // Đồng xu rơi vào lọ, ly cà phê của người mời hiện trên bàn
     sceneRef.current?.dropCoin()
     setMyCup(true)
+    changeNudge((s) => ({...s, gave: Date.now()}))
     petCat()
     if (window.matchMedia('(min-width: 1024px)').matches) sayCat(t.room.catThanks)
     else catSayQueued.current = t.room.catThanks
-  }, [petCat, sayCat, t])
+  }, [petCat, sayCat, t, changeNudge])
 
   useEffect(() => {
     if (wishOpen || !catSayQueued.current) return
@@ -2138,6 +2174,7 @@ export function ChillRoom({
   const destId = dest?.id
   const onFocusDone = useCallback((minutes: number) => {
     audioRef.current?.chime()
+    lastPhinFull.current = minutes >= MIN_FULL_PHIN
     const away = catTrip === 'away'
     setTripOffer(null)
     if (!away) {
@@ -3117,17 +3154,24 @@ export function ChillRoom({
   const breakNoticeReady = catSay === null && (breakSpoke || (breakLate && !catLinePending))
   // Tự gọn khi pha: dòng báo ngay trên tấm đồng hồ. Lúc pha: chỉ dòng báo lần đầu quán tự gọn.
   // Lúc nghỉ (bảng Tập trung đã đóng): 1 thông báo mỗi lần nghỉ, tin nhắn bàn trước, banner MỚI sau
-  const breakNotice: 'messages' | 'banner' | null =
+  // Mời Bin 1 ly (DonateNudge.tsx) đứng cuối: chỉ khi lần nghỉ này không có gì khác để báo
+  const breakNotice: 'messages' | 'banner' | 'donate' | null =
     tidyActive && focusPhase === 'break' && !focusOpen && !zen && !breakNoticeDone && !otherOverlay && breakNoticeReady
       ? chatHeld > 0
         ? 'messages'
         : bannerOn && bannerLive && bannerUpdate
           ? 'banner'
-          : null
+          : donateDue
+            ? 'donate'
+            : null
       : null
   useEffect(() => {
     if (breakNotice) trackEvent({name: 'Chill Focus Tidy', props: {action: 'deliver', kind: breakNotice}})
-  }, [breakNotice])
+    if (breakNotice !== 'donate') return
+    // Tính là đã hỏi ngay khi hiện, kể cả khách không bấm gì (hết giờ nghỉ thì tự đi)
+    changeNudge((s) => ({...s, shown: Date.now()}))
+    trackEvent({name: 'Chill Donate Nudge', props: {action: 'show'}})
+  }, [breakNotice, changeNudge])
   const plateNotice =
     tidyTold && focusPhase === 'phin' && !zen ? (
       <TidyToldNotice onKeep={() => setTidyOff(true, 'notice')} onClose={() => setTidyTold(false)} />
@@ -3143,6 +3187,22 @@ export function ChillRoom({
         onClose={() => {
           setBreakNoticeDone(true)
           setChatHeld(0)
+        }}
+      />
+    ) : breakNotice === 'donate' ? (
+      <DonateBreakNotice
+        onOpen={() => {
+          setBreakNoticeDone(true)
+          trackEvent({name: 'Chill Donate Nudge', props: {action: 'open'}})
+          setPanelOpen(false)
+          setChatOpen(false)
+          setWishOpen(true)
+          askDonate('break')
+        }}
+        onClose={() => {
+          setBreakNoticeDone(true)
+          changeNudge((s) => ({...s, later: (s.later ?? 0) + 1}))
+          trackEvent({name: 'Chill Donate Nudge', props: {action: 'later'}})
         }}
       />
     ) : breakNotice === 'banner' && bannerUpdate ? (
@@ -3903,7 +3963,7 @@ export function ChillRoom({
               setUpdatesOpen(false)
               setChatOpen(false)
               setWishOpen(true)
-              setDonateRequest((n) => n + 1)
+              askDonate('menu')
             },
           },
         ]
@@ -5610,6 +5670,23 @@ export function ChillRoom({
         <div ref={setWishSlot} className={compact ? 'hidden' : 'hidden sm:contents'} />
         <div ref={setInviteSlot} className={tidyNow && !lay.table ? 'hidden' : tableMembers ? 'contents' : lay.table ? 'hidden sm:contents' : 'hidden'} />
         <div ref={setChatSlot} className={tidyNow && !lay.table ? 'hidden' : lay.table || tableMembers ? 'contents' : 'hidden'} />
+        {/* Mời Bin cà phê ra ngoài: đứng cuối hàng (sát góc), lúc pha thì cất như Nhật ký / Bàn nhóm */}
+        {donateFlag && entered && !tidyNow && (myCup || !gaveHide) && (
+          <DonateButton
+            thanks={myCup}
+            dimmed={hideUi}
+            hidden={panelOpen || volumeOpen || showHintTip || wishOpen}
+            onClick={() => {
+              setPanelOpen(false)
+              setBoardOpen(false)
+              setUpdatesOpen(false)
+              setChatOpen(false)
+              setMenuOpen(false)
+              setWishOpen(true)
+              askDonate('button')
+            }}
+          />
+        )}
       </div>
 
       {/* Bàn nhóm (thử nghiệm) — Studio tắt thì không hiện gì */}
@@ -5729,7 +5806,7 @@ export function ChillRoom({
         onDonate={() => {
           setBoardOpen(false)
           setWishOpen(true)
-          setDonateRequest((n) => n + 1)
+          askDonate('board')
         }}
       />
 

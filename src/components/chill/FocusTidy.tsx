@@ -81,6 +81,23 @@ export function TidyToldNotice({onKeep, onClose}: {onKeep: () => void; onClose: 
   )
 }
 
+// Giờ nghỉ sau phin đủ: mời Bin 1 ly (DonateNudge.tsx quyết định khi nào được hỏi)
+export function DonateBreakNotice({onOpen, onClose}: {onOpen: () => void; onClose: () => void}) {
+  const t = useT()
+  return (
+    <div role="status" className={`${pill} border-[#e8b27d]/45`}>
+      <span aria-hidden className="shrink-0 text-sm leading-none">
+        ☕
+      </span>
+      <span className="min-w-0 flex-1 text-[13px] leading-snug text-[#ede6dd] sm:truncate">{t.donateNudge.break}</span>
+      <button type="button" onClick={onOpen} className={`${mainBtn} bg-[#e8b27d] text-[#2a1a10] hover:bg-[#f0c393] focus-visible:outline-[#e8b27d]`}>
+        {t.donateNudge.open}
+      </button>
+      <CloseBtn label={t.donateNudge.later} onClick={onClose} />
+    </div>
+  )
+}
+
 // Giờ nghỉ: bạn cùng bàn đã nhắn trong lúc pha
 export function TidyChatNotice({count, onOpen, onClose}: {count: number; onOpen: () => void; onClose: () => void}) {
   const t = useT()

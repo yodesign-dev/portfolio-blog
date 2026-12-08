@@ -56,6 +56,8 @@ export type AnalyticsEvent =
   // Mèo trò chuyện (catTalkOpen): câu mèo thật sự nói ra — chào (id = loại chào), lời mời (id = món), lúc chơi
   | {name: 'Chill Cat Talk'; props: {kind: 'greet' | 'guide' | 'chat' | 'play' | 'setting'; id: string}}
   | {name: 'Chill Donate Open'; props?: {from: string}}
+  // Lời mời 1 ly lúc nghỉ phin (DonateNudge.tsx): hiện · bấm mời · bấm ✕
+  | {name: 'Chill Donate Nudge'; props: {action: 'show' | 'open' | 'later'}}
   | {name: 'Chill Board Open'; props?: undefined}
   | {name: 'Chill Donate Thanks'; props: {method: string}}
   | {name: 'Chill Updates Open'; props: {from: string}}
@@ -76,7 +78,7 @@ export type AnalyticsEvent =
   | {name: 'Chill Drink'; props: {drink: 'den' | 'sua' | 'bacxiu'}}
   | {name: 'Chill Layout'; props: {group: 'shelf' | 'diary' | 'table' | 'hints'; on: boolean; by: 'user' | 'auto' | 'preset'}}
   // Tự gọn khi pha: hide = phin này quán có cất đồ · off/on = khách tắt / bật · deliver = tin để dành được đưa ra lúc nghỉ
-  | {name: 'Chill Focus Tidy'; props: {action: 'hide'} | {action: 'off' | 'on'; by: 'notice' | 'menu'} | {action: 'deliver'; kind: 'greet' | 'weather' | 'trip' | 'messages' | 'banner'}}
+  | {name: 'Chill Focus Tidy'; props: {action: 'hide'} | {action: 'off' | 'on'; by: 'notice' | 'menu'} | {action: 'deliver'; kind: 'greet' | 'weather' | 'trip' | 'messages' | 'banner' | 'donate'}}
   | {name: 'Chill Guide'; props: {action: 'hint' | 'menu'; step: 'open' | 'phin' | 'drink' | 'cat' | 'diary' | 'settings' | 'shelf' | 'mini'}}
   // Khung nhúng /chill/embed: hiện lên / bấm phát lần đầu / bấm sang quán đầy đủ.
   // `host` = site đang nhúng (vd www.notion.so), "direct" = mở thẳng link không qua khung

@@ -69,6 +69,26 @@ const CUPS = [
   '................',
 ]
 
+// Một ly cà phê sữa có quai, trái tim cam trên thân, khói bốc lên — nút "Mời Bin 1 ly"
+const MUG = [
+  '................',
+  '.....s...s......',
+  '....s...s.......',
+  '.....s...s......',
+  '................',
+  '..oooooooooo....',
+  '..oKKKKKKKKo....',
+  '..oCCCCCCCCoooo.',
+  '..oCAACAACCo..o.',
+  '..oCAAAAACCo..o.',
+  '..oCCAAACCDoooo.',
+  '..oCCCACCCDo....',
+  '...oCCCCCDo.....',
+  '....oooooo......',
+  '.gggggggggggg...',
+  '................',
+]
+
 // Mẩu giấy kem ghim đinh đỏ, góc dưới gập, vài dòng chữ nâu
 const NOTE = [
   '................',
@@ -136,7 +156,7 @@ function chatGrid(unread: boolean): Grid {
   return g
 }
 
-const GRIDS = {bulb: toGrid(BULB), cups: toGrid(CUPS), note: toGrid(NOTE), chat: chatGrid(false), chatUnread: chatGrid(true)}
+const GRIDS = {bulb: toGrid(BULB), cups: toGrid(CUPS), mug: toGrid(MUG), note: toGrid(NOTE), chat: chatGrid(false), chatUnread: chatGrid(true)}
 export type PixelIconName = keyof typeof GRIDS
 
 // Lệch để đưa tâm phần có hình về giữa khung (tính 1 lần cho mỗi icon)
