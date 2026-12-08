@@ -1283,6 +1283,14 @@ export function ChillRoom({
   // Bàn pha phin: tấm đồng hồ thay thanh nhạc, phin trong cảnh đầy dần (?brew=1/0 ghi đè Studio)
   const [brewFlag, setBrewFlag] = useState(false)
   const [brewSlot, setBrewSlot] = useState<HTMLDivElement | null>(null)
+  // Chiều cao ô đồng hồ (kể cả lề dưới): nút ☕ gọn đứng ngay trên mép tấm đồng hồ ở màn < xl
+  const [plateH, setPlateH] = useState(0)
+  useEffect(() => {
+    if (!brewSlot) return
+    const ro = new ResizeObserver(() => setPlateH(brewSlot.offsetHeight))
+    ro.observe(brewSlot)
+    return () => ro.disconnect()
+  }, [brewSlot])
   const brewing = brewFlag && focusLabel !== null
   useEffect(() => {
     const param = new URLSearchParams(window.location.search).get('brew')
@@ -3896,6 +3904,23 @@ export function ChillRoom({
   const progress = duration ? Math.min(1, position / duration) : 0
   const stationLabel = queueLabel ?? stationNameOf(playingStation, lang)
   const hideUi = idle && started && !panelOpen && !volumeOpen && !sleepOpen && !sleepNudge && !showHintTip && !wishOpen && !todayOpen && !chatOpen && !boardOpen && !updatesOpen && !diaryOpen && !shelfOpen && !updatesToast && !focusOpen && !drinkOpen && !menuOpen && !(guideHold && activeGuide) && !hovering
+  // Nút ☕ (DonateNudge.tsx): khách đã mời trong 30 ngày thì ẩn, trừ ngày đầu (nút thành "Cảm ơn bạn")
+  const donateShown = donateFlag && entered && (myCup || !gaveHide)
+  const donateProps = {
+    thanks: myCup,
+    mini: focusPhase !== null,
+    dimmed: hideUi,
+    hidden: panelOpen || volumeOpen || showHintTip || wishOpen || focusOpen,
+    onClick: () => {
+      setPanelOpen(false)
+      setBoardOpen(false)
+      setUpdatesOpen(false)
+      setChatOpen(false)
+      setMenuOpen(false)
+      setWishOpen(true)
+      askDonate(focusPhase !== null ? 'button-brewing' : 'button')
+    },
+  }
   // Lời mời chỉ hiện (và chỉ tính giờ) khi khách thấy được nó: không bảng nào đang mở, giao
   // diện không tự ẩn. Gợi ý Settings tự giữ giao diện lại nên không phụ thuộc hideUi
   const guideVisible = entered && !zen && !guideBusy && (activeGuide === 'settings' || !hideUi)
@@ -5670,24 +5695,17 @@ export function ChillRoom({
         <div ref={setWishSlot} className={compact ? 'hidden' : 'hidden sm:contents'} />
         <div ref={setInviteSlot} className={tidyNow && !lay.table ? 'hidden' : tableMembers ? 'contents' : lay.table ? 'hidden sm:contents' : 'hidden'} />
         <div ref={setChatSlot} className={tidyNow && !lay.table ? 'hidden' : lay.table || tableMembers ? 'contents' : 'hidden'} />
-        {/* Mời Bin cà phê ra ngoài: đứng cuối hàng (sát góc), lúc pha thì cất như Nhật ký / Bàn nhóm */}
-        {donateFlag && entered && !tidyNow && (myCup || !gaveHide) && (
-          <DonateButton
-            thanks={myCup}
-            dimmed={hideUi}
-            hidden={panelOpen || volumeOpen || showHintTip || wishOpen}
-            onClick={() => {
-              setPanelOpen(false)
-              setBoardOpen(false)
-              setUpdatesOpen(false)
-              setChatOpen(false)
-              setMenuOpen(false)
-              setWishOpen(true)
-              askDonate('button')
-            }}
-          />
-        )}
+        {/* Mời Bin cà phê ra ngoài: đứng cuối hàng (sát góc). Đang có phin (chạy, tạm dừng, nghỉ)
+            thì gọn lại thành icon mờ, không chữ, để khách vẫn biết có chỗ mời mà không kéo mắt */}
+        {donateShown && <DonateButton {...donateProps} />}
       </div>
+      {/* Màn < xl: lúc có phin cả hàng trên bị ẩn vì tấm đồng hồ rộng → nút ☕ gọn đứng riêng ngay
+          trên góc phải tấm đồng hồ. Có thông báo trên tấm (cũng nằm trên mép tấm) thì nhường */}
+      {donateShown && brewing && plateH > 0 && (
+        <div className="absolute right-3 z-30 sm:right-5 xl:hidden lowland:right-3" style={{bottom: plateH + 8}}>
+          <DonateButton {...donateProps} hidden={donateProps.hidden || plateNotice !== null} />
+        </div>
+      )}
 
       {/* Bàn nhóm (thử nghiệm) — Studio tắt thì không hiện gì */}
       <GroupTable
