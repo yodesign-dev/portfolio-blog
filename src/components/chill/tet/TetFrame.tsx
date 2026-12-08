@@ -1,0 +1,111 @@
+// Khung "sơn mài đỏ, vàng kim" của Mướp chúc Tết (hướng A, duyệt 08/12/2026): dùng cho tab trên màn
+// chào, ngăn 🧧 trong quán và trang mở thiệp. Tấm thiệp (TetCard) giữ màu theo theme, không đổi ở đây.
+// Đã so 3 hướng (A đỏ-vàng kim, B đêm giao thừa, C hoa đào sáng) trên mock, chọn A.
+import {Be_Vietnam_Pro} from 'next/font/google'
+import type {ReactNode} from 'react'
+import type {TetGroup} from './wishes'
+
+// Chữ tiêu đề và nút: Be Vietnam Pro đậm (đủ dấu tiếng Việt), chỉ tải ở phần Tết
+export const tetFont = Be_Vietnam_Pro({subsets: ['latin', 'vietnamese'], weight: ['500', '700', '800', '900'], display: 'swap'})
+
+// Màu: đỏ sơn mài, vàng kim, giấy kem
+export const TET = {
+  red: '#9b1a20',
+  redDeep: '#5a0c10',
+  gold: '#f2c14e',
+  goldLight: '#ffd877',
+  cream: '#fff3da',
+  ink: '#7a1218',
+}
+
+// Nền đỏ có quầng sáng phía trên, viền vàng đôi (viền ngoài đặc, viền trong mờ)
+export const tetPanel =
+  'bg-[radial-gradient(120%_60%_at_50%_0%,#c22a30_0%,#9b1a20_45%,#6e0f14_100%)] border-2 border-[#f2c14e] shadow-[inset_0_0_0_4px_#9b1a20,inset_0_0_0_6px_rgba(242,193,78,0.45),0_30px_80px_-20px_rgba(0,0,0,0.9)]'
+
+export const tetFocus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd877]'
+
+// Nút chính: khối vàng kim, bóng đặc phía dưới như nút pixel, nhấn thì lún xuống
+export const tetGoldBtn = `${tetFont.className} bg-[linear-gradient(#ffd877,#e9a93a)] text-[#5a1206] font-extrabold shadow-[0_5px_0_#b9761f,0_16px_30px_-12px_rgba(0,0,0,0.6)] transition hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_#b9761f] ${tetFocus}`
+
+// Nút phụ trên nền đỏ: viền vàng, chữ kem
+export const tetGhostBtn = `border border-[#f2c14e]/60 bg-black/15 text-[#fff4dc] font-bold transition hover:border-[#ffd877] hover:bg-black/25 ${tetFocus}`
+
+// Vẽ ô pixel từ lưới chữ: mỗi ký tự 1 ô, '.' là trống
+const PAL: Record<string, string> = {
+  r: '#d22b32',
+  R: '#a01e24',
+  y: '#ffd24d',
+  Y: '#e9a93a',
+  o: '#ff9a3c',
+  w: '#fff4dc',
+  k: '#5a3220',
+}
+
+export function Pixels({rows, className = '', style}: {rows: string[]; className?: string; style?: React.CSSProperties}) {
+  const w = rows[0].length
+  return (
+    <svg viewBox={`0 0 ${w} ${rows.length}`} aria-hidden className={`[shape-rendering:crispEdges] ${className}`} style={style}>
+      {rows.flatMap((r, y) => [...r].map((ch, x) => (ch === '.' ? null : <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill={PAL[ch]} />)))}
+    </svg>
+  )
+}
+
+const ICONS: Record<TetGroup, string[]> = {
+  'gia-dinh': ['...rr...', '..rRRr..', '.rRRRRr.', 'rRRRRRRr', '.wwwwww.', '.wwyywr.', '.wwyyww.', '.wwyyww.'],
+  'nguoi-yeu': ['........', '.rr..rr.', 'rrrrrrrr', 'rrrwrrrr', 'rrrrrrrr', '.rrrrrr.', '..rrrr..', '...rr...'],
+  'ban-be': ['..w.w...', '...w.w..', '.yyyyyy.', '.yyyyyyy', '.yyyyy.y', '.yyyyyyy', '..yyyy..', '.RRRRRR.'],
+  'anh-em': ['.yy..rr.', 'yyyyrrrr', 'yyyyrrrr', '.yy..rr.', '........', 'yyyyrrrr', 'yyyyrrrr', 'yyyyrrrr'],
+  'dong-nghiep': ['...kk...', '..k..k..', 'rrrrrrrr', 'rRRRRRRr', 'rrryyrrr', 'rrrrrrrr', 'rrrrrrrr', 'rrrrrrrr'],
+}
+
+export function GroupIcon({group, className = ''}: {group: TetGroup; className?: string}) {
+  return <Pixels rows={ICONS[group]} className={className} />
+}
+
+const LANTERN = ['..yy..', '.rrrr.', 'rRrrRr', 'rRrrRr', 'rRrrRr', '.rrrr.', '..yy..', '..y...', '..y...']
+const MAI = ['..y..', '.yYy.', 'yYoYy', '.yYy.', '..y..']
+
+// Dây đèn lồng vắt ngang mép trên khung. Chừa bên phải cho nút đóng (ngăn trong quán)
+export function TetGarland({reserveRight = false}: {reserveRight?: boolean}) {
+  const lanterns: [string, number, number][] = [
+    ['8%', 10, 3],
+    ['24%', 4, 2],
+    ['70%', 6, 2],
+    ['86%', 12, 3],
+  ]
+  return (
+    <div aria-hidden className={`pointer-events-none absolute left-0 top-0 h-12 ${reserveRight ? 'right-16' : 'right-0'}`}>
+      <style>{'@keyframes tet-lantern{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}'}</style>
+      {/* Dây: vàng kim, chấm ô như sợi chỉ */}
+      <div className="absolute inset-x-4 top-2 h-[2px] bg-[repeating-linear-gradient(90deg,#f2c14e_0_4px,transparent_4px_6px)] opacity-70" />
+      {lanterns.map(([left, drop, cell]) => (
+        <div key={left} className="absolute top-2 flex flex-col items-center" style={{left}}>
+          <span className="w-[2px] bg-[#f2c14e]/80" style={{height: drop}} />
+          <Pixels rows={LANTERN} style={{width: 6 * cell, height: 9 * cell}} className="motion-safe:animate-[tet-lantern_3.2s_ease-in-out_infinite] origin-top" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function TetBlossoms() {
+  return (
+    <>
+      {/* Sát góc, nhỏ: không đè lên chữ ở hàng cuối */}
+      <Pixels rows={MAI} className="pointer-events-none absolute bottom-2.5 left-2.5 size-3.5 opacity-90" />
+      <Pixels rows={MAI} className="pointer-events-none absolute bottom-2.5 left-7 size-2.5 opacity-70" />
+      <Pixels rows={MAI} className="pointer-events-none absolute bottom-2.5 right-2.5 size-3 opacity-90" />
+    </>
+  )
+}
+
+// Khung đỏ-vàng đầy đủ: dây đèn lồng + hoa mai + nội dung (chừa chỗ trên cho dây)
+export function TetPanel({children, className = '', reserveRight = false}: {children: ReactNode; className?: string; reserveRight?: boolean}) {
+  return (
+    <div className={`relative overflow-hidden rounded-[26px] text-[#fff4dc] ${tetPanel} ${tetFont.className} ${className}`}>
+      <TetGarland reserveRight={reserveRight} />
+      <TetBlossoms />
+      <div className="relative">{children}</div>
+    </div>
+  )
+}

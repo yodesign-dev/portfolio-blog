@@ -50,6 +50,8 @@ export default defineType({
     defineField({name: 'catTalkOpen', title: 'Mèo trò chuyện (chào khách, dẫn đường, biểu cảm)', type: 'boolean', initialValue: false}),
     defineField({name: 'seasonsOpen', title: 'Theme theo mùa (lịch ở Chill · Mùa)', type: 'boolean', initialValue: false}),
     defineField({name: 'liveOpen', title: 'Huy hiệu LIVE (lịch ở Chill · Live)', type: 'boolean', initialValue: false}),
+    // Mướp chúc Tết: nút 🧧 trong quán + tab trên màn chào. Link thiệp đã gửi vẫn mở được khi tắt
+    defineField({name: 'tetCardOpen', title: 'Mướp chúc Tết (thiệp Tết)', type: 'boolean', initialValue: false}),
     // Thử thách chung "Cả quán cùng pha phin" (xem src/app/api/chill-quest/route.ts)
     defineField({name: 'questOpen', title: 'Mở thử thách chung', type: 'boolean', initialValue: false}),
     defineField({name: 'questSeason', title: 'Mã mùa', type: 'string', initialValue: 'mua-1', description: 'Đổi mã (vd. mua-2) là bắt đầu mùa mới, bộ đếm và phiếu về 0.', validation: (rule) => rule.regex(/^[a-z0-9-]{1,24}$/)}),

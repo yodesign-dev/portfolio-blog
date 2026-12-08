@@ -30,6 +30,8 @@ import {TREE_MAX, activeSeason, loadSeasonPref, loadTree, momentOn, readSeasonPr
 import {Focus} from './Focus'
 import {MIN_FULL_PHIN, type BrewControls, type BrewInfo} from './BrewDesk'
 import {Welcome} from './Welcome'
+import {TetComposer, type TetFrom} from './tet/TetComposer'
+import {TetSheet} from './tet/TetSheet'
 import {SeatToggle} from './SeatToggle'
 import {onRadioKey} from './radio-keys'
 import {AddTrackButton, MusicChooser, MusicPicker, notifyBrew, useBrewMusic} from './BrewMusic'
@@ -284,6 +286,7 @@ export function ChillRoom({
   musicPixelOn = false,
   stationGridOn = false,
   phinMoodOn = false,
+  tetCardOn = false,
   brewDeskOn = false,
   welcomeObOn = false,
   compactOn = false,
@@ -347,6 +350,9 @@ export function ChillRoom({
   // Hỏi "Phin này thế nào?" trong tổng kết phin (Studio "Chill · Cài đặt", cần Bảng nhật ký), mặc
   // định tắt. ?phinmood=1 / ?phinmood=0 trên URL ghi đè. Xem PhinMood.tsx
   phinMoodOn?: boolean
+  // Mướp chúc Tết (thiệp Tết, xem tet/): Studio "Chill · Cài đặt" › Sự kiện, mặc định tắt.
+  // ?tet=1 bật thử và mở sẵn phần soạn thiệp (nút "Gửi lại một thiệp" ở trang mở thiệp dẫn về đây), ?tet=0 tắt
+  tetCardOn?: boolean
   brewDeskOn?: boolean
   // Màn chào kiểu onboarding: khách mới 2 bước, khách quay lại 1 chạm (Studio "Chill · Cài đặt"),
   // mặc định tắt. ?ob=1 / ?ob=0 trên URL ghi đè. Xem Welcome.tsx
@@ -824,6 +830,26 @@ export function ChillRoom({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- đọc URL sau khi hydrate
     setPixelFlag(param ? param === '1' : musicPixelOn)
   }, [musicPixelOn])
+  // Lấy luôn công tắc Studio từ máy chủ để tab Tết có ngay khi trang hiện (không nhảy bố cục); ?tet= đè sau
+  const [tetFlag, setTetFlag] = useState(tetCardOn)
+  const [tetOpen, setTetOpen] = useState(false)
+  const [tetFrom, setTetFrom] = useState<TetFrom>('topbar')
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get('tet')
+    /* eslint-disable react-hooks/set-state-in-effect -- đọc URL sau khi hydrate */
+    setTetFlag(param ? param === '1' : tetCardOn)
+    // Đến từ trang mở thiệp ("Gửi lại một thiệp"): mở sẵn phần soạn thiệp, vào thẳng quán
+    if (param === '1') {
+      setTetFrom('link')
+      setTetOpen(true)
+      trackEvent({name: 'Chill Tet', props: {action: 'open', from: 'link'}})
+      // Bỏ ?tet=1 khỏi thanh địa chỉ: tải lại hay chép link quán gửi bạn thì không tự mở ngăn nữa
+      const url = new URL(window.location.href)
+      url.searchParams.delete('tet')
+      window.history.replaceState(window.history.state, '', url)
+    }
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [tetCardOn])
   const [phinMoodFlag, setPhinMoodFlag] = useState(false)
   useEffect(() => {
     const param = new URLSearchParams(window.location.search).get('phinmood')
@@ -1658,7 +1684,20 @@ export function ChillRoom({
     trackEvent({name: 'Chill Update Banner', props: {act, action: bannerUpdate?.action ?? ''}})
   }
 
+  // Mướp chúc Tết: ngăn soạn thiệp đè lên quán, đóng các bảng khác
+  const openTet = (from: TetFrom) => {
+    setMenuOpen(false)
+    setPanelOpen(false)
+    setWishOpen(false)
+    setBoardOpen(false)
+    setUpdatesOpen(false)
+    setChatOpen(false)
+    setTetFrom(from)
+    setTetOpen(true)
+    trackEvent({name: 'Chill Tet', props: {action: 'open', from}})
+  }
   const openUpdates = (from: 'button' | 'toast' | 'banner') => {
+    setTetOpen(false)
     setPanelOpen(false)
     setWishOpen(false)
     setBoardOpen(false)
@@ -3237,13 +3276,13 @@ export function ChillRoom({
   // Bảng nhật ký phủ gần hết màn hình → mở bảng / khung khác thì nhật ký tự đóng
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (panelOpen || wishOpen || chatOpen || boardOpen || updatesOpen) setDiaryOpen(false)
-  }, [panelOpen, wishOpen, chatOpen, boardOpen, updatesOpen])
+    if (panelOpen || wishOpen || chatOpen || boardOpen || updatesOpen || tetOpen) setDiaryOpen(false)
+  }, [panelOpen, wishOpen, chatOpen, boardOpen, updatesOpen, tetOpen])
   // Bấm phát (kể cả phím Space) hoặc mở bảng nào đó bằng phím tắt → coi như đã vào quán
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (started || panelOpen || wishOpen || chatOpen || boardOpen || updatesOpen) setEntered(true)
-  }, [started, panelOpen, wishOpen, chatOpen, boardOpen, updatesOpen])
+    if (started || panelOpen || wishOpen || chatOpen || boardOpen || updatesOpen || tetOpen) setEntered(true)
+  }, [started, panelOpen, wishOpen, chatOpen, boardOpen, updatesOpen, tetOpen])
   const enter = (music: boolean) => {
     if (entered) return
     setEntered(true)
@@ -3931,6 +3970,7 @@ export function ChillRoom({
   }, [guide, guideVisible])
   // Điện thoại: nhóm "Khác" trong thực đơn — thay cho các nút đã rút khỏi màn hình
   const menuMore: {id: string; icon: string; label: string; dot?: boolean; run: () => void}[] = [
+    ...(tetFlag ? [{id: 'tet', icon: '🧧', label: 'Mướp chúc Tết', run: () => openTet('menu')}] : []),
     {
       id: 'share',
       icon: '↗',
@@ -5025,6 +5065,20 @@ export function ChillRoom({
           </Link>
           {donateShown && <DonateButton thanks={myCup} onClick={openDonate} />}
           <LiveBadge lives={lives} onJoin={() => { if (playing) togglePlay() }} />
+          {/* Mùa Tết: lối vào thiệp Tết luôn thấy, kể cả điện thoại (chỉ còn 🧧) */}
+          {tetFlag && (
+            <button
+              type="button"
+              onClick={() => openTet('topbar')}
+              aria-haspopup="dialog"
+              aria-expanded={tetOpen}
+              title="Mướp chúc Tết"
+              className="flex h-9 items-center gap-1.5 rounded-md border border-[#e8b27d]/60 bg-[#7c161d]/80 px-2.5 text-xs font-semibold text-[#fff1d6] backdrop-blur transition hover:bg-[#9a1d25] focus-visible:outline-2 focus-visible:outline-[#e8b27d] touch:h-11"
+            >
+              <span aria-hidden>🧧</span>
+              <span className="max-sm:sr-only">Thiệp Tết</span>
+            </button>
+          )}
           {/* Điện thoại: tên điểm đến nằm hàng riêng dưới hàng nút (chỗ bên trái hẹp); từ sm
               trở lên nằm cùng hàng. Cụm này chỉ là nhãn thông tin, không có nút bấm */}
           {/* Điện thoại: hàng này chỉ là 1 dòng chú thích trơn (điểm đến · giờ · số người), không
@@ -5814,6 +5868,8 @@ export function ChillRoom({
         }}
       />
 
+      {tetFlag && <TetSheet open={tetOpen} onClose={() => setTetOpen(false)} from={tetFrom} />}
+
       <Changelog
         open={updatesOpen}
         onClose={() => setUpdatesOpen(false)}
@@ -6253,6 +6309,7 @@ export function ChillRoom({
             enter(goal !== 'look')
             if (goal === 'focus') setFocusStart((n) => n + 1)
           }}
+          tet={tetFlag ? <TetComposer from="welcome" onEnterCafe={() => enter(true)} /> : undefined}
           top={
             <>
               <div className="flex items-center gap-2">

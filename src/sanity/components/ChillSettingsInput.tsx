@@ -53,6 +53,7 @@ type Value = {
   phinMoodOpen?: boolean
   seasonsOpen?: boolean
   liveOpen?: boolean
+  tetCardOpen?: boolean
   questOpen?: boolean
   questSeason?: string
   questTitle?: string
@@ -74,7 +75,7 @@ type Value = {
   diaryQuoteBy?: string
 }
 
-type FeatureKey = 'brewDeskOpen' | 'welcomeObOpen' | 'compactOpen' | 'focusTidyOpen' | 'donateNudgeOpen' | 'focusLiteOpen' | 'tripOpen' | 'catTalkOpen' | 'phinMoodOpen' | 'chatOpen' | 'groupTableOpen' | 'diaryOpen' | 'slipNewOpen' | 'shelfOpen' | 'playCountsOpen' | 'questOpen' | 'catToyOpen' | 'seatPickOpen' | 'streetMotionOpen' | 'stringLightsOpen' | 'sketchOpen' | 'facadeOpen' | 'highlandOpen' | 'xomFxOpen' | 'marketOpen' | 'miniPlayerOpen' | 'sleepTimerOpen' | 'favOpen' | 'musicPixelOpen' | 'stationGridOpen' | 'seasonsOpen' | 'liveOpen'
+type FeatureKey = 'brewDeskOpen' | 'welcomeObOpen' | 'compactOpen' | 'focusTidyOpen' | 'donateNudgeOpen' | 'focusLiteOpen' | 'tripOpen' | 'catTalkOpen' | 'phinMoodOpen' | 'chatOpen' | 'groupTableOpen' | 'diaryOpen' | 'slipNewOpen' | 'shelfOpen' | 'playCountsOpen' | 'questOpen' | 'catToyOpen' | 'seatPickOpen' | 'streetMotionOpen' | 'stringLightsOpen' | 'sketchOpen' | 'facadeOpen' | 'highlandOpen' | 'xomFxOpen' | 'marketOpen' | 'miniPlayerOpen' | 'sleepTimerOpen' | 'favOpen' | 'musicPixelOpen' | 'stationGridOpen' | 'seasonsOpen' | 'liveOpen' | 'tetCardOpen'
 
 type Feature = {key: FeatureKey; icon: string; title: string; short: string; desc: string; delay: string}
 
@@ -128,6 +129,7 @@ const FEATURE_GROUPS: {title: string; items: Feature[]}[] = [
 const FEATURES = FEATURE_GROUPS.flatMap((g) => g.items)
 
 const SEASON_SWITCH: Feature = {key: 'seasonsOpen', icon: '🎄', title: 'Theme theo mùa', short: 'Công tắc tổng, ngày bật tắt ở mục Mùa', desc: 'Công tắc tổng cho trang trí theo mùa. Ngày bắt đầu, kết thúc và từng lớp đặt trong mục Chill · Mùa: đến ngày tự bật, hết ngày tự tắt, không cần deploy. Xem trước không cần bật: ?season=noel, thêm &at=2026-12-24T20:00 để giả giờ. Khách tắt riêng được trong Cài đặt › Không khí.', delay: '1 phút'}
+const TET_SWITCH: Feature = {key: 'tetCardOpen', icon: '🧧', title: 'Mướp chúc Tết', short: 'Thiệp Tết: nút 🧧 trong quán + tab trên màn chào', desc: 'Bật dịp Tết: khách làm thiệp chúc Tết có Mướp (55 câu chúc, 6 cảnh pixel) rồi gửi link qua Zalo, Messenger, Facebook. Lối vào: tab "Mướp chúc Tết" trên màn chào, nút 🧧 trên thanh trên cùng, Thực đơn › Khác. Tắt thì các lối vào ẩn, link thiệp đã gửi vẫn mở được (nút cuối thiệp thành "Vào quán"). Thử trước không cần bật: /chill?tet=1.', delay: '1 phút'}
 const LIVE_SWITCH: Feature = {key: 'liveOpen', icon: '🔴', title: 'Huy hiệu LIVE', short: 'Báo buổi live YouTube, lịch ở mục Live', desc: 'Công tắc tổng cho huy hiệu trên thanh trên cùng của quán. Giờ và link đặt trong mục Chill · Live: 24 giờ trước hiện "Live hôm nay 20:00", tới giờ hiện "Đang live", hết giờ tự ẩn. Khách bấm thì nhạc quán tạm dừng và YouTube mở ở tab mới. Thử trước bằng ?live=1 hoặc ?live=soon.', delay: '1 phút'}
 
 const QUEST: Feature = {key: 'questOpen', icon: '☕', title: 'Cả quán cùng pha phin', short: 'Phin của mọi khách cộng vào một con số chung', desc: 'Phin của mọi khách cộng vào một con số chung. Đủ mục tiêu thì cả quán bỏ phiếu chọn thứ được mở khoá tiếp theo.', delay: '30 giây'}
@@ -192,7 +194,7 @@ export function ChillSettingsInput(props: ObjectInputProps) {
 
   const tabStatus: Record<TabId, {text: string; tone: 'positive' | 'default' | 'caution'; pending: boolean}> = {
     features: {text: `${onCount} / ${FEATURES.length} đang bật`, tone: onCount ? 'positive' : 'default', pending: anyPending([...FEATURES.map((f) => f.key), 'groupMaxMembers', 'tripPhins'])},
-    events: eventsTabStatus(events, anyPending(['seasonsOpen', 'liveOpen'])),
+    events: eventsTabStatus(events, anyPending(['seasonsOpen', 'liveOpen', 'tetCardOpen'])),
     quest: {text: `${value.questTitle || 'Mùa 1'} · ${questOn ? 'bật' : 'tắt'}`, tone: questOn ? 'positive' : 'default', pending: anyPending(QUEST_FIELDS)},
     diary: {text: diaryCustom ? 'Câu riêng' : 'Tự động', tone: diaryCustom ? 'caution' : 'default', pending: anyPending(DIARY_FIELDS)},
   }
@@ -315,6 +317,12 @@ export function ChillSettingsInput(props: ObjectInputProps) {
             empty="Chưa có buổi live nào."
             preview={() => '/chill?live=soon'}
           />
+          <Stack gap={3}>
+            <GroupLabel>Tết</GroupLabel>
+            <Card radius={3} border overflow="hidden">
+              <FeatureRow f={TET_SWITCH} first on={isOn(value, 'tetCardOpen')} pending={pending('tetCardOpen')} readOnly={readOnly} onToggle={() => put('tetCardOpen', !isOn(value, 'tetCardOpen'))} />
+            </Card>
+          </Stack>
         </Stack>
       </TabPanel>
 

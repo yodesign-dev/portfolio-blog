@@ -91,6 +91,7 @@ const CHILL_QUERY = `{
   "tripPhins": *[_id == "chillSettings"][0].tripPhins,
   "catTalkOpen": *[_id == "chillSettings"][0].catTalkOpen,
   "phinMoodOpen": *[_id == "chillSettings"][0].phinMoodOpen,
+  "tetCardOpen": *[_id == "chillSettings"][0].tetCardOpen,
   "seasonsOpen": *[_id == "chillSettings"][0].seasonsOpen,
   "seasons": *[_type == "chillSeason" && enabled == true && defined(start) && defined(end) && defined(key.current)] | order(start asc) {
     "id": key.current,
@@ -155,6 +156,7 @@ type ChillContent = {
   tripPhins?: number | null
   catTalkOpen?: boolean | null
   phinMoodOpen?: boolean | null
+  tetCardOpen?: boolean | null
   seasonsOpen?: boolean | null
   seasons?: {id: string; pack?: string; start: string; end: string; layers?: Partial<SeasonLayers> | null; moments?: SeasonMoment[] | null}[] | null
   liveOpen?: boolean | null
@@ -332,7 +334,17 @@ export async function getChillContent(revalidate: number) {
   const catTalkOn = content.catTalkOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_CATTALK === '1')
   // Hỏi "Phin này thế nào?" trong tổng kết phin, một chạm là có mẩu trong sổ. Máy dev: CHILL_DEV_PHINMOOD=1
   const phinMoodOn = content.phinMoodOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_PHINMOOD === '1')
+  // Mướp chúc Tết: nút 🧧 trong quán + tab trên màn chào. Công tắc ở Studio › Sự kiện. Máy dev: CHILL_DEV_TET=1
+  const tetCardOn = content.tetCardOpen === true || tetDev()
   // Huy hiệu LIVE: công tắc tổng + lịch trong "Chill · Live". Xem trước bằng ?live=1 hoặc ?live=soon
   const lives: ChillLive[] = content.liveOpen === true ? (content.lives ?? []).filter((l) => isLiveUrl(l.url)) : []
-  return {lives, seasons, tracks, destinations, updates, shelfOn, playCountsOn, questOn, catToyOn, seatPickOn, streetMotionOn, stringLightsOn, sketchOn, miniPlayerOn, facadeOn, highlandOn, xomFxOn, marketOn, sleepTimerOn, favOn, musicPixelOn, stationGridOn, brewDeskOn, welcomeObOn, compactOn, focusLiteOn, focusTidyOn, donateNudgeOn, tripOn, tripPhins, catTalkOn, phinMoodOn}
+  return {lives, seasons, tracks, destinations, updates, shelfOn, playCountsOn, questOn, catToyOn, seatPickOn, streetMotionOn, stringLightsOn, sketchOn, miniPlayerOn, facadeOn, highlandOn, xomFxOn, marketOn, sleepTimerOn, favOn, musicPixelOn, stationGridOn, brewDeskOn, welcomeObOn, compactOn, focusLiteOn, focusTidyOn, donateNudgeOn, tripOn, tripPhins, catTalkOn, phinMoodOn, tetCardOn}
+}
+
+const tetDev = () => process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_TET === '1'
+
+// Trang mở thiệp /chill/thiep chỉ cần biết mùa thiệp còn mở không (nút "Gửi lại một thiệp" hay "Vào quán")
+export async function getTetCardOn(revalidate: number): Promise<boolean> {
+  const open = await sanityFetch<boolean | null>({query: `*[_id == "chillSettings"][0].tetCardOpen`, revalidate}).catch(() => null)
+  return open === true || tetDev()
 }

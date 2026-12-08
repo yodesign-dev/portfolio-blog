@@ -9,9 +9,12 @@
 // Màn ngang: 1 thanh trên dải quầy gỗ dưới cùng, đúng chỗ máy nghe nhạc sẽ hiện sau khi vào quán.
 // Màn dọc: chữ nằm trên cảnh, nút nằm dưới cảnh, không gì đè lên dải cảnh.
 // Không hỏi tên ở đây: tên chỉ cần khi ngồi bàn nhóm hoặc viết sổ quán.
+// Mùa Tết (Studio tetCardOpen): thêm 2 tab "Vào quán" / "Mướp chúc Tết" ở trên; tab Tết soạn thiệp ngay
+// trên màn chào (tet/TetComposer.tsx), xong có lối "Vào quán nghe nhạc".
 import {useEffect, useEffectEvent, useRef, useState, type ReactNode} from 'react'
 import {trackEvent} from '@/lib/analytics'
 import {CUSTOM_MAX, CUSTOM_MIN} from './BrewDesk'
+import {TetPanel, tetFont} from './tet/TetFrame'
 import {EARLY_TAP_NOTE_ID} from './EarlyTap'
 import {OPTIONS as FOCUS_OPTIONS} from './Focus'
 import {DiscSleeve} from './MusicPixel'
@@ -117,6 +120,7 @@ export function Welcome({
   onGoal,
   top,
   legal,
+  tet,
 }: {
   entered: boolean
   onGone: () => void
@@ -142,9 +146,13 @@ export function Welcome({
   // Hàng trên cùng (về trang Bin + EN/VI) và dòng điều khoản
   top: ReactNode
   legal: ReactNode
+  // Có = đang mùa Tết: phần soạn thiệp cho tab "Mướp chúc Tết" (nút "Vào quán nghe nhạc" do ChillRoom lo)
+  tet?: ReactNode
 }) {
   const t = useT()
   const w = t.welcome.ob
+  const [tab, setTab] = useState<'cafe' | 'tet'>('cafe')
+  const tetTab = Boolean(tet) && tab === 'tet'
   const [last, setLast] = useState<WelcomeGoal | null>(null)
   const [minutes, setMinutes] = useState(25)
   useEffect(() => {
@@ -242,17 +250,60 @@ export function Welcome({
         entered ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
     >
+      {/* Tab Tết: lớp tối phủ cả màn (kể cả sau hàng trên cùng), phần soạn cuộn bên dưới hàng tab
+          và mờ dần khi trôi lên. Đặt trước hàng trên cùng để nút về trang Bin / EN-VI và tab vẫn nằm trên */}
+      {tetTab && tet && (
+        <>
+          <div aria-hidden className="absolute inset-0 bg-black/55 backdrop-blur-sm" />
+          <div className="absolute inset-0 flex justify-center overflow-y-auto overscroll-contain px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[7.4rem] [mask-image:linear-gradient(to_bottom,transparent_6.4rem,black_7.4rem)] sm:pt-[8.5rem] sm:[mask-image:linear-gradient(to_bottom,transparent_7.5rem,black_8.5rem)] landscape:[@media(max-height:500px)]:pt-[6.5rem] landscape:[@media(max-height:500px)]:[mask-image:linear-gradient(to_bottom,transparent_5.5rem,black_6.5rem)]">
+            <TetPanel className="h-fit w-full max-w-[440px] px-5 pb-9 pt-14 sm:px-6">{tet}</TetPanel>
+          </div>
+        </>
+      )}
       <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-3 p-3 sm:p-5">{top}</div>
+
+      {tet && (
+        <div
+          role="tablist"
+          aria-label="Màn chào"
+          className={`${tetFont.className} absolute inset-x-0 top-[3.9rem] z-10 mx-auto flex w-fit gap-1 rounded-[14px] border border-[#f2c14e]/40 bg-[#3a0a0d]/85 p-1 shadow-[0_12px_30px_-12px_rgba(0,0,0,0.8)] backdrop-blur-md sm:top-[4.6rem] landscape:[@media(max-height:500px)]:top-[3.1rem]`}
+        >
+          {(
+            [
+              ['cafe', '☕', w.tabCafe],
+              ['tet', '🧧', 'Mướp chúc Tết'],
+            ] as const
+          ).map(([id, icon, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => {
+                if (tab === id) return
+                setTab(id)
+                if (id === 'tet') trackEvent({name: 'Chill Tet', props: {action: 'open', from: 'welcome'}})
+              }}
+              className={`flex h-9 items-center gap-1.5 rounded-[10px] px-3.5 text-[13px] font-bold transition ${ring} ${
+                tab === id ? 'bg-[linear-gradient(#ffd877,#e9a93a)] text-[#5a1206] shadow-[inset_0_-2px_0_#b9761f]' : 'text-[#ffe7b8] hover:bg-white/10'
+              }`}
+            >
+              <span aria-hidden>{icon}</span>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Chưa đọc xong máy khách (returning === null, gồm cả HTML từ máy chủ) thì vẽ như khách mới,
           để trang vừa mở đã có tiêu đề và nút thay vì nền trống. Nút mờ tới khi trang tải xong */}
       {/* ——— Màn ngang: 1 thanh trên dải quầy. Hẹp hơn 1280px thì dòng chữ lên trên hàng nút.
           Màn thấp (điện thoại xoay ngang, cao ≤ 500px): tiêu đề lên giữa thanh trên cùng, thanh chỉ còn
           1 hàng nút cao 44–52px, Anh/Chị chỉ còn mặt, để cảnh quán không bị che quá 1/4 màn ——— */}
-      <h2 className="pointer-events-none absolute inset-x-0 top-0 hidden justify-center px-32 pt-[max(1.125rem,env(safe-area-inset-top))] text-center text-[15px] font-extrabold leading-tight text-white [text-shadow:0_1px_10px_rgba(0,0,0,0.9)] landscape:[@media(max-height:500px)]:flex">
+      <h2 className="pointer-events-none absolute inset-x-0 top-0 hidden justify-center data-[tet=true]:!hidden px-32 pt-[max(1.125rem,env(safe-area-inset-top))] text-center text-[15px] font-extrabold leading-tight text-white [text-shadow:0_1px_10px_rgba(0,0,0,0.9)] landscape:[@media(max-height:500px)]:flex" data-tet={tetTab}>
         <span className="truncate">{title}</span>
       </h2>
-      <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2.5 px-4 pb-3 portrait:hidden [@media(max-height:500px)]:gap-1 [@media(max-height:500px)]:px-[max(1rem,env(safe-area-inset-left),env(safe-area-inset-right))] [@media(max-height:500px)]:pb-[max(0.375rem,env(safe-area-inset-bottom))]">
+      <div className={`absolute inset-x-0 bottom-0 flex flex-col items-center gap-2.5 px-4 pb-3 portrait:hidden ${tetTab ? '!hidden' : ''} [@media(max-height:500px)]:gap-1 [@media(max-height:500px)]:px-[max(1rem,env(safe-area-inset-left),env(safe-area-inset-right))] [@media(max-height:500px)]:pb-[max(0.375rem,env(safe-area-inset-bottom))]`}>
         <div className="flex w-fit max-w-full flex-col items-center gap-3 rounded-[26px] border border-white/10 bg-[#18120e]/90 p-3 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.85)] backdrop-blur-md xl:flex-row xl:pl-6 [@media(max-height:500px)]:rounded-[22px] [@media(max-height:500px)]:p-2">
           <div className="flex flex-col gap-1 px-2 pt-1 text-center xl:mr-2 xl:p-0 xl:text-left [@media(max-height:500px)]:hidden">
             <h2 className="text-balance text-[17px] font-extrabold leading-tight text-white xl:whitespace-nowrap">{title}</h2>
@@ -275,7 +326,7 @@ export function Welcome({
 
       {/* ——— Màn dọc: khung này trùng đúng khung cảnh (xem ChillRoom: cảnh 16:9 nằm giữa khoảng
           top-[6.5rem]…bottom-[11rem]). Hàng giữa để trống cho cảnh, chữ ở trên, nút ở dưới ——— */}
-      <div className="absolute inset-x-0 bottom-[11rem] top-[6.5rem] hidden grid-rows-[minmax(0,1fr)_auto_minmax(0,1fr)] portrait:grid max-sm:top-[5.25rem]">
+      <div className={`absolute inset-x-0 bottom-[11rem] hidden grid-rows-[minmax(0,1fr)_auto_minmax(0,1fr)] ${tetTab ? '' : 'portrait:grid'} ${tet ? 'top-[7.25rem] max-sm:top-[6.5rem]' : 'top-[6.5rem] max-sm:top-[5.25rem]'}`}>
         <div className="flex min-h-0 flex-col items-center justify-end gap-2 px-5 pb-4 text-center">
           {eyebrow && <p className={`font-mono text-[11px] uppercase tracking-[0.2em] text-[#e8b27d] ${returning ? '' : '[@media(max-height:700px)]:hidden'}`}>{eyebrow}</p>}
           {/* Màn rất thấp (điện thoại 320×568): chữ nhỏ lại và bỏ dòng mô tả, để không chạm thanh trên */}
