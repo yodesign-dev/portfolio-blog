@@ -886,10 +886,16 @@ export function ChillRoom({
     if (typeof prefs.repeat === 'boolean') setRepeatOne(prefs.repeat)
     // Trạm đã lưu mà giờ không còn bài (mọi bài bị ẩn trong Studio) → như chưa chọn
     const savedStation = STATIONS.find((st) => st.id === prefs.station && tracks.some((t) => stationOf(t) === st.id))?.id
+    // ?station=<id> trên link (mô tả YouTube, bài đăng) thắng lựa chọn cũ: mở đúng trạm đó, bài
+    // đầu của trạm thành bài chờ. Bài đã lưu thuộc sẵn trạm đó thì giữ bài. Trạm không có bài
+    // (vd noel ngoài mùa, id gõ sai) thì bỏ qua như không có tham số
+    const linkParam = new URLSearchParams(window.location.search).get('station')
+    const linkStation = STATIONS.find((st) => st.id === linkParam && tracks.some((t) => stationOf(t) === st.id))?.id
+    const fromLink = linkStation !== undefined && !(saved >= 0 && stationOf(tracks[saved]) === linkStation)
     // Không có lựa chọn cũ thì mở trạm có bài đầu tiên (ưu tiên Café Acoustic)
-    const firstStation = savedStation ?? STATIONS.find((st) => st.id !== 'noel' && tracks.some((t) => stationOf(t) === st.id))?.id ?? 'lofi'
-    setStation(saved >= 0 ? stationOf(tracks[saved]) : firstStation)
-    if (saved < 0) {
+    const firstStation = linkStation ?? savedStation ?? STATIONS.find((st) => st.id !== 'noel' && tracks.some((t) => stationOf(t) === st.id))?.id ?? 'lofi'
+    setStation(saved >= 0 && !fromLink ? stationOf(tracks[saved]) : firstStation)
+    if (saved < 0 || fromLink) {
       const first = tracks.findIndex((t) => stationOf(t) === firstStation)
       if (first >= 0) {
         setIndex(first)
