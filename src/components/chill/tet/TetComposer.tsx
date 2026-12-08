@@ -136,6 +136,11 @@ export function TetComposer({from, onEnterCafe, titleId}: {from: TetFrom; onEnte
               </button>
             ))}
           </div>
+          {/* Nói trước kết quả: làm xong có link để gửi bạn bè, gửi qua đâu */}
+          <p className="-mt-1 text-balance text-center text-[13px] font-medium leading-relaxed text-[#f6c9c0]">
+            Làm xong, bạn có một link thiệp để gửi bạn bè qua{' '}
+            <b className="font-bold text-[#ffe7b8]">Zalo, Messenger, Facebook, LinkedIn</b> hoặc <b className="font-bold text-[#ffe7b8]">email</b>.
+          </p>
         </>
       )}
 
@@ -245,7 +250,7 @@ export function TetComposer({from, onEnterCafe, titleId}: {from: TetFrom; onEnte
               <h2 ref={headRef} tabIndex={-1} id={titleId} className={heading}>
                 Thiệp đã sẵn sàng
               </h2>
-              <p className="text-sm font-medium text-[#f6c9c0]">Gửi link này qua Zalo, Messenger hay Facebook.</p>
+              <p className="text-sm font-medium text-[#f6c9c0]">Còn một bước: gửi link này cho bạn bè.</p>
             </div>
           </div>
 
@@ -253,11 +258,31 @@ export function TetComposer({from, onEnterCafe, titleId}: {from: TetFrom; onEnte
             <TetCard theme={theme} wish={wish} name={cleanName(name)} still className="h-[300px] rounded-md" />
           </div>
 
+          {/* Hướng dẫn gửi theo từng bước: khách lớn tuổi không quen "chia sẻ link" vẫn làm theo được */}
+          <div id="tet-link-hint" className="rounded-xl border border-[#f2c14e]/35 bg-black/20 px-4 py-3.5 text-[13.5px] leading-relaxed">
+            <p className="font-extrabold text-[#ffd877]">Cách gửi thiệp cho bạn bè</p>
+            <ol className="mt-1.5 flex flex-col gap-1.5 text-[#fff4dc]">
+              <li className="flex gap-2">
+                <span aria-hidden className="font-extrabold text-[#ffd877]">1.</span>
+                <span>
+                  Bấm nút <b className="font-extrabold">Sao chép link</b> ở dưới.
+                </span>
+              </li>
+              <li className="flex gap-2">
+                <span aria-hidden className="font-extrabold text-[#ffd877]">2.</span>
+                <span>
+                  Mở <b className="font-extrabold">Zalo, Messenger, Facebook, LinkedIn</b> hoặc <b className="font-extrabold">email</b>, dán link vào tin nhắn rồi gửi cho bạn bè.
+                </span>
+              </li>
+            </ol>
+            <p className="mt-2 text-[12.5px] text-[#f6c9c0]">Bạn bè bấm vào link là thấy thiệp, không cần cài app hay đăng nhập.</p>
+          </div>
           <input
             id="tet-link"
             readOnly
             value={link}
             aria-label="Link thiệp"
+            aria-describedby="tet-link-hint"
             onFocus={(e) => e.currentTarget.select()}
             className="h-11 truncate rounded-xl border border-[#f2c14e]/45 bg-black/25 px-3 font-mono text-[12px] text-[#ffe7b8] focus:border-[#ffd877] focus:outline-none"
           />
