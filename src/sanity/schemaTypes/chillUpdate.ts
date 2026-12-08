@@ -22,7 +22,7 @@ export const UPDATE_ACTIONS = [
   {title: 'Chuyển kênh Christmas Café (chỉ có trong mùa Noel)', value: 'station:noel'},
   {title: 'Chuyển kênh Deep Focus', value: 'station:focus'},
   {title: 'Chuyển kênh Night & Sleep', value: 'station:night'},
-  {title: 'Chuyển kênh Sax Lounge', value: 'station:sax'},
+  {title: 'Chuyển kênh Jazz Café', value: 'station:sax'},
   {title: 'Chuyển kênh 2000s Throwback', value: 'station:throwback'},
   {title: 'Chuyển kênh Memories (Hoài niệm)', value: 'station:memories'},
   {title: 'Chuyển kênh Lo-fi', value: 'station:lofi'},

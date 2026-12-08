@@ -31,7 +31,8 @@ export const STATIONS: {id: StationId; label: string; short: string; vi?: string
   {id: 'focus', label: 'Deep Focus', short: 'Focus'},
   // Nhạc ngủ: bài dài ~8 phút (ghép 3 đoạn Lyria), không trống, êm, cuối bài nhỏ dần 60 giây
   {id: 'night', label: 'Night & Sleep', short: 'Sleep'},
-  {id: 'sax', label: 'Sax Lounge', short: 'Sax'},
+  // id vẫn là 'sax' (dữ liệu Sanity, extension, lượt nghe dùng id này); đổi tên từ Sax Lounge 2026-12-08 khi thêm 24 bài jazz quán
+  {id: 'sax', label: 'Jazz Café', short: 'Jazz'},
   // Ballad / city pop đầu 2000s phối lofi, chỉ bài không lời — bài có lời sang trạm Memories
   {id: 'throwback', label: '2000s Throwback', short: '2000s'},
   // Bài hát đầu 2000s có lời (AI vocal). Toàn bài có lời nên không vào gợi ý của Bàn pha phin

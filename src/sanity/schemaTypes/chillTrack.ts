@@ -12,7 +12,7 @@ export const STATION_OPTIONS = [
   {title: 'Christmas Café (chỉ hiện trong mùa Noel)', value: 'noel'},
   {title: 'Deep Focus', value: 'focus'},
   {title: 'Night & Sleep', value: 'night'},
-  {title: 'Sax Lounge', value: 'sax'},
+  {title: 'Jazz Café (sax)', value: 'sax'},
   {title: '2000s Throwback (không lời)', value: 'throwback'},
   {title: 'Memories / Hoài niệm (bài có lời)', value: 'memories'},
   {title: 'Lo-fi', value: 'lofi'},

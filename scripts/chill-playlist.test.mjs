@@ -150,5 +150,5 @@ test('trạm Memories (bài có lời) không vào gợi ý, tên tiếng Việt
   assert.ok(VOCAL_STATIONS.has('memories') && !VOCAL_STATIONS.has('throwback'))
   assert.equal(stationNameOf('memories', 'vi', 'short'), 'Hoài niệm')
   assert.equal(stationNameOf('memories', 'en', 'short'), 'Memories')
-  assert.equal(stationName(STATIONS.find((st) => st.id === 'sax'), 'vi', 'short'), 'Sax')
+  assert.equal(stationName(STATIONS.find((st) => st.id === 'sax'), 'vi', 'short'), 'Jazz')
 })
