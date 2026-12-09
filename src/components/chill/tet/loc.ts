@@ -3,6 +3,8 @@
 // - Lộc cố định theo link (câu + theme + tên): tải lại không đổi, chụp màn hình khoe được, không "săn" lộc.
 // - Người gửi không thấy trước (phần soạn thiệp không dùng file này).
 // - Chỉ câu vui, tích cực, hợp mọi nhóm người nhận; ≤ 55 ký tự để mảnh giấy không quá 2 dòng.
+// - 3 bậc (P2·7, duyệt 09/12/2026, ~/Developer/Article/thiep-tet-2027/thiep-nhom-noi-dung.md):
+//   Bình an 65% · Cát 27% · Đại cát 8%. Thiệp 1–1 rút cố định theo link; thiệp nhóm mỗi máy tự gieo.
 
 // Lưới 10×10, ký tự là màu trong Pixels (TetFrame.tsx), '.' là trống
 export const LOC_ICONS = {
@@ -22,7 +24,10 @@ export const LOC_ICONS = {
 export const LOC_TILE = '#efc987'
 
 export type LocIcon = keyof typeof LOC_ICONS
-export type Loc = {icon: LocIcon; text: string}
+export type LocTier = 'binh-an' | 'cat' | 'dai-cat'
+export type Loc = {icon: LocIcon; text: string; tier: LocTier}
+
+export const TIER_LABEL: Record<LocTier, string> = {'binh-an': 'Bình an', cat: 'Cát', 'dai-cat': 'Đại cát'}
 
 const BY_ICON: Record<LocIcon, string[]> = {
   xu: ['Ví mỏng ra đi, ví dày ghé lại.', 'Năm nay tiền vào như nước, tiền ra nhỏ giọt.', 'Có một khoản thưởng đang trên đường tới.', 'Mua gì cũng gặp đúng đợt giảm giá.'],
@@ -43,9 +48,52 @@ const BY_ICON: Record<LocIcon, string[]> = {
   ],
 }
 
-// Lộc chọn theo số thứ tự trong danh sách này: thêm, bớt hay xếp lại câu là đổi lộc của mọi link cũ.
-// Lộc chỉ để vui nên chấp nhận được, nhưng đừng sửa danh sách giữa mùa Tết
-export const LOCS: Loc[] = (Object.keys(BY_ICON) as LocIcon[]).flatMap((icon) => BY_ICON[icon].map((text) => ({icon, text})))
+// Cát: câu có tiền, quà, thành công rõ ràng (nâng bậc từ danh sách trên). Còn lại là Bình an
+const CAT = new Set([
+  'Năm nay tiền vào như nước, tiền ra nhỏ giọt.',
+  'Có một khoản thưởng đang trên đường tới.',
+  'Việc gì bắt đầu trong tháng Giêng cũng suôn sẻ.',
+  'Bổ dưa đỏ au: năm nay đỏ cả tình lẫn tiền.',
+  'Năm Mùi: việc gì cũng dê dàng.',
+  'Có một món quà bất ngờ từ người bạn không ngờ.',
+  'Lì xì năm nay nhận nhiều hơn phát.',
+  'Cây nhà trĩu quả: kế hoạch nào cũng ra kết quả.',
+  'Một mục tiêu ấp ủ lâu nay sẽ "bùm" thành công.',
+])
+
+const DAI_CAT: {icon: LocIcon; text: string}[] = [
+  {icon: 'xu', text: 'Tiền vào cửa trước, lộc vào cửa sau.'},
+  {icon: 'mai', text: 'Mười hai tháng, tháng nào cũng có tin vui.'},
+  {icon: 'phao-hoa', text: 'Điều bạn mong nhất năm nay sẽ thành thật.'},
+  {icon: 'li-xi', text: 'Lộc to nhất năm đang chờ bạn mở.'},
+  {icon: 'de', text: 'Năm của Dê, mà bạn là người hên nhất.'},
+  {icon: 'long-den', text: 'Đi đâu cũng gặp quý nhân, làm gì cũng có người đỡ.'},
+]
+
+// Lộc chọn theo số thứ tự trong danh sách này (ảnh khoe lộc cũng dùng số này): thêm, bớt hay xếp lại câu
+// là đổi lộc của mọi link cũ. Lộc chỉ để vui nên chấp nhận được, nhưng đừng sửa danh sách giữa mùa Tết
+export const LOCS: Loc[] = [
+  ...(Object.keys(BY_ICON) as LocIcon[]).flatMap((icon) => BY_ICON[icon].map((text): Loc => ({icon, text, tier: CAT.has(text) ? 'cat' : 'binh-an'}))),
+  ...DAI_CAT.map((l): Loc => ({...l, tier: 'dai-cat'})),
+]
+
+const IDX_BY_TIER: Record<LocTier, number[]> = {'binh-an': [], cat: [], 'dai-cat': []}
+LOCS.forEach((l, i) => IDX_BY_TIER[l.tier].push(i))
+
+// Tỷ lệ % mỗi bậc (cộng lại 100)
+const TIER_ODDS: [LocTier, number][] = [
+  ['dai-cat', 8],
+  ['cat', 27],
+  ['binh-an', 65],
+]
+
+// roll: 0–99 chọn bậc, pick: số bất kỳ ≥ 0 chọn câu trong bậc
+function pickIndex(roll: number, pick: number): number {
+  let acc = 0
+  const tier = TIER_ODDS.find(([, odds]) => roll < (acc += odds))?.[0] ?? 'binh-an'
+  const list = IDX_BY_TIER[tier]
+  return list[pick % list.length]
+}
 
 // FNV-1a 32 bit: cùng chuỗi → cùng số, trên server lẫn trình duyệt
 function hash(s: string): number {
@@ -59,7 +107,15 @@ function hash(s: string): number {
 
 // Số thứ tự lộc của một thiệp (ảnh "Khoe lộc" /chill/thiep/loc?i=<số> dùng số này)
 export function locIndexFor(card: {wishId: string; themeId: string; name: string}): number {
-  return hash(`${card.wishId}|${card.themeId}|${card.name}`) % LOCS.length
+  const key = `${card.wishId}|${card.themeId}|${card.name}`
+  return pickIndex(hash(key) % 100, hash(`${key}|cau`))
+}
+
+// Thiệp nhóm: mỗi máy tự gieo một lần (TetReceiver nhớ kết quả theo link trong localStorage)
+export function drawLocIndex(): number {
+  const r = new Uint32Array(2)
+  crypto.getRandomValues(r)
+  return pickIndex(r[0] % 100, r[1])
 }
 
 export function locFor(card: {wishId: string; themeId: string; name: string}): Loc {

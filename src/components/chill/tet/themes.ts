@@ -161,7 +161,7 @@ export const TET_THEMES: TetTheme[] = [
     bg: '#FFF6DF', fg: '#4F2C00', eb: '#9A5A00', dot: '#E5A400', eyebrow: 'Mùng Một · Đinh Mùi',
     btn: '#E9A913', btnFg: '#3A2200', btnSh: '#9C6A08',
     cat: 38,
-    groups: [],
+    groups: ['ca-nhom'],
     scene: () => {
       const {root: s, R, G, bands, blossom, scatter, done} = painter(21)
       bands(s, [[16, '#BFE3F2'], [14, '#CDE9F2'], [12, '#DCEFEF'], [63, '#EAF2E6']])

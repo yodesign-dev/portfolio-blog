@@ -84,7 +84,12 @@ export function TetComposer({from, onEnterCafe, titleId, replyTo}: {from: TetFro
   const signed = cleanName(name)
   // Link tính theo tên đang ký: sửa tên ở bước gửi là link đổi theo (bước gửi chỉ có sau cú bấm, không chạy trên server)
   const link = step === 'send' && wish ? cardLink(window.location.origin, {wish, theme, name: signed}) : ''
-  const shareText = signed ? `${signed} gửi bạn một thiệp Tết 🧧` : 'Bạn có một thiệp Tết 🧧'
+  const shareText =
+    wish?.group === 'ca-nhom'
+      ? `${signed ? `${signed} gửi` : 'Gửi'} cả nhóm một thiệp Tết 🧧 Mỗi người mở ra một lộc khác nhau, xem ai hên nhất!`
+      : signed
+        ? `${signed} gửi bạn một thiệp Tết 🧧`
+        : 'Bạn có một thiệp Tết 🧧'
 
   const heading = `${tetFont.className} text-[22px] font-black leading-tight tracking-[-0.01em] text-[#fff4dc] outline-none [text-shadow:0_3px_0_#5a0c10]`
 
@@ -116,14 +121,12 @@ export function TetComposer({from, onEnterCafe, titleId, replyTo}: {from: TetFro
             </p>
           </div>
           <div className="grid grid-cols-2 gap-2.5">
-            {TET_GROUPS.map((g, i) => (
+            {TET_GROUPS.map((g) => (
               <button
                 key={g.id}
                 type="button"
                 onClick={() => chooseGroup(g.id)}
-                className={`flex rounded-2xl bg-[#fff3da] px-3.5 py-3 text-left text-[#7a1218] shadow-[0_4px_0_#d9a441,0_10px_18px_-8px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-[0_2px_0_#d9a441] ${chip} ${
-                  i === TET_GROUPS.length - 1 ? 'col-span-2 min-h-16 flex-row items-center gap-3' : 'min-h-[100px] flex-col justify-between gap-2'
-                }`}
+                className={`flex min-h-[88px] flex-col justify-between gap-2 rounded-2xl bg-[#fff3da] px-3.5 py-3 text-left text-[#7a1218] shadow-[0_4px_0_#d9a441,0_10px_18px_-8px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-[0_2px_0_#d9a441] ${chip}`}
               >
                 <GroupIcon group={g.id} className="size-7 shrink-0" />
                 <span className="flex flex-col">

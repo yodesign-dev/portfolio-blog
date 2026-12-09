@@ -13,8 +13,9 @@ const IMAGE = {url: '/chill/tet/og.jpg', width: 1200, height: 630}
 
 export async function generateMetadata({searchParams}: Props): Promise<Metadata> {
   const card = readCard(await searchParams)
-  const title = card?.name ? `${card.name} gửi bạn một thiệp Tết` : 'Bạn có một thiệp Tết'
-  const description = 'Mướp chúc Tết · Lofi Pixel Cafe. Chạm để mở thiệp.'
+  const group = card?.wish.group === 'ca-nhom'
+  const title = card?.name ? `${card.name} gửi ${group ? 'cả nhóm' : 'bạn'} một thiệp Tết` : group ? 'Cả nhóm có một thiệp Tết' : 'Bạn có một thiệp Tết'
+  const description = group ? 'Mỗi người mở ra một lộc khác nhau. Mướp chúc Tết · Lofi Pixel Cafe.' : 'Mướp chúc Tết · Lofi Pixel Cafe. Chạm để mở thiệp.'
   return {
     title,
     description,

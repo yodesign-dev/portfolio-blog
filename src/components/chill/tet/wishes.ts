@@ -1,8 +1,9 @@
-// 55 câu chúc Tết Đinh Mùi 2027 (bản 2, duyệt 04/12/2026).
+// 55 câu chúc Tết Đinh Mùi 2027 (bản 2, duyệt 04/12/2026) + 10 câu "Cả nhóm" (nh1–nh10, duyệt 09/12/2026).
 // Nguồn: ~/Developer/Article/thiep-tet-2027/cau-chuc.md — sửa câu ở đó rồi sinh lại file này.
 // id nằm trong link thiệp (?c=ny6): KHÔNG đổi id của câu đã phát hành, chỉ thêm câu mới với số mới.
 
-export type TetGroup = 'gia-dinh' | 'nguoi-yeu' | 'ban-be' | 'dong-nghiep' | 'anh-em'
+// ca-nhom: thiệp gửi vào nhóm chat, mỗi người mở ra tự gieo một lộc (TetReceiver)
+export type TetGroup = 'gia-dinh' | 'nguoi-yeu' | 'ban-be' | 'dong-nghiep' | 'anh-em' | 'ca-nhom'
 export type TetWish = {id: string; group: TetGroup; tone: 'warm' | 'fun'; text: string}
 
 export const TET_GROUPS: {id: TetGroup; label: string; hint: string}[] = [
@@ -11,6 +12,7 @@ export const TET_GROUPS: {id: TetGroup; label: string; hint: string}[] = [
   {id: 'ban-be', label: 'Bạn bè', hint: 'Bạn thân, hội bạn'},
   {id: 'anh-em', label: 'Anh em', hint: 'Anh chị em ruột'},
   {id: 'dong-nghiep', label: 'Đồng nghiệp', hint: 'Sếp, cả team'},
+  {id: 'ca-nhom', label: 'Cả nhóm', hint: 'Nhóm chat, cả nhà'},
 ]
 
 export const TET_WISHES: TetWish[] = [
@@ -69,6 +71,16 @@ export const TET_WISHES: TetWish[] = [
   {id: "ae9", group: "anh-em", tone: "fun", text: "Em chúc anh năm mới làm gì cũng thành. Còn lì xì cho em thì năm nay nhớ tăng nhẹ."},
   {id: "ae10", group: "anh-em", tone: "warm", text: "Dù năm nay mỗi đứa một nơi, chúc anh chị em mình vẫn chung một nồi bánh chưng, chung một mâm cơm, chung một nhà."},
   {id: "ae11", group: "anh-em", tone: "warm", text: "Em chúc chị năm mới mọi điều tốt đẹp, và cảm ơn chị một năm qua đã lo cho cả nhà nhiều hơn chị kể."},
+  {id: "nh1", group: "ca-nhom", tone: "warm", text: "Chúc cả nhóm năm mới mạnh khỏe, việc gì cũng thuận, và năm nay hẹn được nhau đủ mặt ít nhất một lần."},
+  {id: "nh2", group: "ca-nhom", tone: "fun", text: "Năm Dê chúc cả nhà mình việc gì cũng dê dàng, tiền vào đều tay, tin vui nhiều hơn tin nhắn chưa đọc."},
+  {id: "nh3", group: "ca-nhom", tone: "fun", text: "Chúc nhóm mình một năm ít deadline, nhiều cà phê, và ai cũng có ít nhất một chuyến đi thật đã."},
+  {id: "nh4", group: "ca-nhom", tone: "warm", text: "Chúc cả nhà năm mới bình an, bữa cơm nào cũng đông đủ, ai đi xa cũng có ngày về."},
+  {id: "nh5", group: "ca-nhom", tone: "fun", text: "Chúc hội mình năm mới vẫn ồn ào như cũ, chỉ có ví là dày hơn."},
+  {id: "nh6", group: "ca-nhom", tone: "fun", text: "Chúc cả team năm mới dự án trơn tru, sếp vui, khách dễ, lương thưởng về đúng hẹn."},
+  {id: "nh7", group: "ca-nhom", tone: "warm", text: "Chúc cả lớp năm mới mỗi người một niềm vui riêng, và vẫn nhớ nhau để nhắn một câu chúc Tết."},
+  {id: "nh8", group: "ca-nhom", tone: "warm", text: "Năm mới chúc cả nhóm sức khỏe dồi dào, tâm trạng ổn định, và ít nhất một tin vui để khoe trong nhóm."},
+  {id: "nh9", group: "ca-nhom", tone: "warm", text: "Chúc cả nhà mình một năm ấm êm: ông bà khỏe, bố mẹ vui, con cháu học hành đâu ra đấy."},
+  {id: "nh10", group: "ca-nhom", tone: "fun", text: "Mở lộc đi cả nhóm ơi, xem năm nay ai là người hên nhất!"},
 ]
 
 export const wishById = (id: string | null | undefined): TetWish | undefined => TET_WISHES.find((w) => w.id === id)

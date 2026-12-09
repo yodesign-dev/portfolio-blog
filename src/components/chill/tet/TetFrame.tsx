@@ -61,6 +61,8 @@ const ICONS: Record<TetGroup, string[]> = {
   'ban-be': ['..w.w...', '...w.w..', '.yyyyyy.', '.yyyyyyy', '.yyyyy.y', '.yyyyyyy', '..yyyy..', '.RRRRRR.'],
   'anh-em': ['.yy..rr.', 'yyyyrrrr', 'yyyyrrrr', '.yy..rr.', '........', 'yyyyrrrr', 'yyyyrrrr', 'yyyyrrrr'],
   'dong-nghiep': ['...kk...', '..k..k..', 'rrrrrrrr', 'rRRRRRRr', 'rrryyrrr', 'rrrrrrrr', 'rrrrrrrr', 'rrrrrrrr'],
+  // 3 cái đầu: giữa vàng cao hơn, hai bên đỏ
+  'ca-nhom': ['...yy...', '..yyyy..', '.rryyrr.', 'rrrrrrrr', 'rrryyrrr', 'rRyyyyRr', 'rRyyyyRr', 'RRyyyyRR'],
 }
 
 export function GroupIcon({group, className = ''}: {group: TetGroup; className?: string}) {

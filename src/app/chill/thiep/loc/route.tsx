@@ -1,7 +1,7 @@
 import {ImageResponse} from 'next/og'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
-import {LOC_ICONS, LOC_TILE as ICON_TILE, LOCS} from '@/components/chill/tet/loc'
+import {LOC_ICONS, LOC_TILE as ICON_TILE, LOCS, TIER_LABEL} from '@/components/chill/tet/loc'
 
 // Ảnh "Khoe lộc" (P1·5, duyệt 09/12/2026): /chill/thiep/loc?i=<số thứ tự lộc> → PNG dọc 1080×1350 (4:5,
 // hợp bảng tin Facebook / Zalo, story thì tự thêm nền). Khung đỏ vàng kim, icon lộc to, câu lộc, Mướp,
@@ -46,6 +46,8 @@ export async function GET(request: Request) {
   const i = /^\d{1,3}$/.test(raw) ? Number(raw) : -1
   const loc = LOCS[i]
   if (!loc) return new Response('Không có lộc này', {status: 404})
+  // Bậc lộc (thiệp nhóm đọ lộc): Bình an không ghi; Cát nhãn đỏ; Đại cát nhãn vàng + viền vàng quanh giấy
+  const dai = loc.tier === 'dai-cat'
 
   return new ImageResponse(
     (
@@ -72,19 +74,37 @@ export async function GET(request: Request) {
         {/* Mảnh giấy lộc: giấy kem, bóng vàng, nghiêng nhẹ */}
         <div
           style={{
-            marginTop: 70,
+            marginTop: loc.tier === 'binh-an' ? 70 : 48,
             width: 860,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             background: '#fff3da',
             borderRadius: 30,
-            padding: '64px 64px 70px',
+            padding: loc.tier === 'binh-an' ? '64px 64px 70px' : '40px 64px 70px',
             boxShadow: '0 14px 0 #d9a441',
+            border: dai ? '10px solid #e9b949' : 'none',
             transform: 'rotate(-2deg)',
             color: '#7a1218',
           }}
         >
+          {loc.tier !== 'binh-an' && (
+            <div
+              style={{
+                display: 'flex',
+                marginBottom: 30,
+                padding: '10px 34px',
+                borderRadius: 999,
+                fontSize: 34,
+                fontWeight: 800,
+                letterSpacing: 8,
+                background: dai ? '#f2c14e' : '#b3262c',
+                color: dai ? '#7a1218' : '#fff4dc',
+              }}
+            >
+              {TIER_LABEL[loc.tier].toUpperCase()}
+            </div>
+          )}
           <div style={{display: 'flex', padding: 30, borderRadius: 28, background: ICON_TILE}}>
             {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse chỉ hiểu thẻ img */}
             <img src={iconSrc(LOC_ICONS[loc.icon])} width={220} height={220} alt="" />
