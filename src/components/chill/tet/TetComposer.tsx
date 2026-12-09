@@ -4,9 +4,10 @@
 // G1 chọn 1 trong 5 nhóm → G2 một màn: câu ngẫu nhiên + "Đổi câu", 6 theme, ô tên, "Gửi thiệp"
 // → G3 gửi đi (phương án A, 09/12/2026): thiệp lớn + dòng ký tên, một nút "Gửi thiệp" (bảng chia sẻ
 //   của máy) trên điện thoại; máy tính là Zalo / Messenger / Facebook + "Chép link" (xem TetShare).
-// Dùng ở 2 chỗ: tab "Mướp chúc Tết" trên màn chào và ngăn 🧧 trong quán (TetSheet).
+// Dùng ở 2 chỗ: tab "Mướp chúc Tết" trên màn chào và ngăn 🧧 trong quán (TetSheet), qua cửa "Gửi thiệp Tết" của TetHub.
+// onBack: nút quay về màn chọn hai cửa. after: thẻ mời sang cửa "Xin quẻ" ở bước gửi.
 import Image from 'next/image'
-import {useEffect, useRef, useState} from 'react'
+import {useEffect, useRef, useState, type ReactNode} from 'react'
 import {trackEvent} from '@/lib/analytics'
 import {cardLink, cleanName, NAME_MAX} from './link'
 import {TetCard} from './TetCard'
@@ -17,7 +18,8 @@ import {TET_GROUPS, wishesOf, type TetGroup, type TetWish} from './wishes'
 
 const NAME_KEY = 'chill:tet-name'
 // link: đến từ nút "Gửi thiệp ngay" của thiệp nhận được (?ref=thiep&tet=1) · lixi: link ngắn /lixi
-export type TetFrom = 'welcome' | 'topbar' | 'menu' | 'link' | 'lixi'
+// que: link ngắn /que (ảnh Khoe quẻ) vào thẳng cửa Xin quẻ
+export type TetFrom = 'welcome' | 'topbar' | 'menu' | 'link' | 'lixi' | 'que'
 
 type Step = 'group' | 'compose' | 'send'
 
@@ -31,7 +33,21 @@ const chip = tetFocus
 const backBtn = `flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#f2c14e]/50 bg-black/20 text-[#fff4dc] transition hover:bg-black/30 ${tetFocus}`
 
 // replyTo: mở từ nút "Gửi thiệp ngay" trên thiệp nhận được (tên người đã gửi), để tiêu đề thành "Gửi lại X một thiệp Tết"
-export function TetComposer({from, onEnterCafe, titleId, replyTo}: {from: TetFrom; onEnterCafe?: () => void; titleId?: string; replyTo?: string}) {
+export function TetComposer({
+  from,
+  onEnterCafe,
+  titleId,
+  replyTo,
+  onBack,
+  after,
+}: {
+  from: TetFrom
+  onEnterCafe?: () => void
+  titleId?: string
+  replyTo?: string
+  onBack?: () => void
+  after?: ReactNode
+}) {
   const [step, setStep] = useState<Step>('group')
   const [group, setGroup] = useState<TetGroup | null>(null)
   const [wish, setWish] = useState<TetWish | null>(null)
@@ -100,6 +116,13 @@ export function TetComposer({from, onEnterCafe, titleId, replyTo}: {from: TetFro
           <div className="relative pr-20">
             {/* Mướp cầm phong bao đứng cạnh tiêu đề */}
             <Image src="/chill/tet/muop.png" alt="" width={57} height={89} unoptimized className="absolute bottom-0 right-1 w-[62px] [image-rendering:pixelated]" />
+            {onBack && (
+              <button type="button" onClick={onBack} aria-label="Về chọn quẻ hay thiệp" className={`${backBtn} mb-3`}>
+                <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M15 18l-6-6 6-6" />
+                </svg>
+              </button>
+            )}
             <p className="text-[10.5px] font-bold uppercase tracking-[0.24em] text-[#ffd877]">Tết Đinh Mùi · 2027</p>
             <h2 ref={headRef} tabIndex={-1} id={titleId} className={`mt-2 ${heading} text-[27px]`}>
               {replyTo ? (
@@ -300,6 +323,7 @@ export function TetComposer({from, onEnterCafe, titleId, replyTo}: {from: TetFro
             onAnother={() => setStep('group')}
           />
           <p className="-mt-2 text-center text-[12px] font-medium text-[#f6c9c0]">Bạn bè bấm link là mở thiệp, không cần cài app hay đăng nhập.</p>
+          {after}
           {onEnterCafe && (
             <button type="button" onClick={onEnterCafe} className={`-mt-1 self-center rounded-md px-1 py-2 text-sm font-bold text-[#ffd877] underline-offset-4 hover:underline ${chip}`}>
               Vào quán nghe nhạc →

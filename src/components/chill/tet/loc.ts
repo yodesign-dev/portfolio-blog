@@ -111,6 +111,20 @@ export function locIndexFor(card: {wishId: string; themeId: string; name: string
   return pickIndex(hash(key) % 100, hash(`${key}|cau`))
 }
 
+// Quẻ của chính mình (cửa "Xin quẻ", TetHub): lưu như quẻ thiệp với khoá chill-tet-loc:toi.
+// Khoá của thiệp luôn có dấu | (câu|theme|tên) nên không đụng nhau
+export const SELF_QUE = 'toi'
+
+export function readSelfQue(): number | null {
+  try {
+    const v: unknown = JSON.parse(window.localStorage.getItem(`chill-tet-loc:${SELF_QUE}`) ?? 'null')
+    const i = typeof v === 'number' ? v : v && typeof v === 'object' && 'i' in v ? Number(v.i) : NaN
+    return Number.isInteger(i) && LOCS[i] ? i : null
+  } catch {
+    return null
+  }
+}
+
 // Thiệp nhóm: mỗi máy tự gieo một lần (TetReceiver nhớ kết quả theo link trong localStorage)
 export function drawLocIndex(): number {
   const r = new Uint32Array(2)

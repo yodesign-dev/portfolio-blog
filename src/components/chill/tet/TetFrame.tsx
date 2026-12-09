@@ -2,6 +2,7 @@
 // chào, ngăn 🧧 trong quán và trang mở thiệp. Tấm thiệp (TetCard) giữ màu theo theme, không đổi ở đây.
 // Đã so 3 hướng (A đỏ-vàng kim, B đêm giao thừa, C hoa đào sáng) trên mock, chọn A.
 import {Be_Vietnam_Pro} from 'next/font/google'
+import Image from 'next/image'
 import type {ReactNode} from 'react'
 import type {TetGroup} from './wishes'
 
@@ -113,6 +114,45 @@ export function TetPanel({children, className = '', reserveRight = false}: {chil
       <TetGarland reserveRight={reserveRight} />
       <TetBlossoms />
       <div className="relative">{children}</div>
+    </div>
+  )
+}
+
+// Mướp hoá thầy bói (khăn xếp, kính tròn) vẽ đè lên muop.png: dùng ở ô nhập tuổi và cửa "Xin quẻ" (TetHub)
+const TURBAN: [number, number, number][] = [
+  [10, 17, 45],
+  [11, 15, 47],
+  [12, 14, 48],
+  [13, 14, 48],
+  [14, 14, 48],
+  [15, 14, 48],
+  [16, 14, 48],
+  [17, 15, 47],
+]
+
+export function MuopThay({className = ''}: {className?: string}) {
+  const ring = (x: number) => (
+    <g key={x}>
+      <rect x={x + 1} y={22} width={8} height={6} fill="#ffffff" opacity={0.22} />
+      <rect x={x + 1} y={21} width={8} height={1} fill="#3b2412" />
+      <rect x={x + 1} y={28} width={8} height={1} fill="#3b2412" />
+      <rect x={x} y={22} width={1} height={6} fill="#3b2412" />
+      <rect x={x + 9} y={22} width={1} height={6} fill="#3b2412" />
+    </g>
+  )
+  return (
+    <div className={`relative ${className}`} style={{aspectRatio: '57 / 89'}}>
+      <Image src="/chill/tet/muop.png" alt="" width={57} height={89} unoptimized className="absolute inset-0 size-full [image-rendering:pixelated]" />
+      <svg viewBox="0 0 57 89" aria-hidden className="absolute inset-0 size-full [shape-rendering:crispEdges]">
+        {TURBAN.map(([y, x1, x2]) => (
+          <rect key={y} x={x1} y={y} width={x2 - x1 + 1} height={1} fill={y % 2 ? '#2f2b57' : '#46407a'} />
+        ))}
+        <rect x={29} y={12} width={5} height={5} fill="#5b5494" />
+        <rect x={30} y={13} width={3} height={3} fill="#ffd24d" />
+        {ring(19)}
+        {ring(36)}
+        <rect x={29} y={23} width={7} height={1} fill="#3b2412" />
+      </svg>
     </div>
   )
 }

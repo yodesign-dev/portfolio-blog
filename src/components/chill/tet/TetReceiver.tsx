@@ -194,7 +194,7 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
   }
 
   return (
-    <main className={`${tetFont.className} ${PAGE_BG} relative flex min-h-dvh justify-center overflow-hidden sm:items-center sm:py-6`}>
+    <main className={`${tetFont.className} ${PAGE_BG} relative flex h-dvh justify-center overflow-hidden sm:items-center sm:py-6 [@media(orientation:landscape)_and_(max-height:520px)]:py-2.5`}>
       <style>{`
         @keyframes tet-in{from{opacity:0;transform:translateY(24px) scale(.96)}to{opacity:1;transform:none}}
         @keyframes tet-out{to{opacity:0;transform:translateY(-40px) scale(.9)}}
@@ -203,19 +203,21 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
         @media (prefers-reduced-motion:reduce){.tet-card-in{animation:none}}
       `}</style>
       {!open ? (
-        <section className="flex min-h-dvh w-full max-w-[420px] flex-col items-center justify-center gap-7 px-6 text-center sm:min-h-0 sm:py-16">
+        <section className="flex min-h-dvh w-full max-w-[420px] flex-col items-center justify-center gap-7 px-6 text-center sm:min-h-0 sm:py-16 [@media(orientation:landscape)_and_(max-height:520px)]:min-h-0 [@media(orientation:landscape)_and_(max-height:520px)]:max-w-[720px] [@media(orientation:landscape)_and_(max-height:520px)]:flex-row [@media(orientation:landscape)_and_(max-height:520px)]:gap-10 [@media(orientation:landscape)_and_(max-height:520px)]:py-0 [@media(orientation:landscape)_and_(max-height:520px)]:text-left">
+          {/* Điện thoại xoay ngang: phong bao bên trái, chữ + nút bên phải để vừa một màn */}
           <TetGarland />
           <TetBlossoms />
           <TearEnvelope
-            className="w-36"
+            className="w-36 [@media(orientation:landscape)_and_(max-height:520px)]:w-28 [@media(orientation:landscape)_and_(max-height:520px)]:shrink-0"
             onTear={() => {
               pop()
               window.setTimeout(() => unwrap('tear'), 420)
             }}
           />
+          <div className="contents [@media(orientation:landscape)_and_(max-height:520px)]:flex [@media(orientation:landscape)_and_(max-height:520px)]:flex-col [@media(orientation:landscape)_and_(max-height:520px)]:items-start [@media(orientation:landscape)_and_(max-height:520px)]:gap-4">
           <div className="flex flex-col gap-2">
             <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-[#ffd877]">Mướp chúc Tết</p>
-            <h1 className="text-balance text-[28px] font-black leading-tight text-[#fff4dc] [text-shadow:0_3px_0_#5a0c10]">
+            <h1 className="text-balance text-[28px] [@media(orientation:landscape)_and_(max-height:520px)]:text-[24px] font-black leading-tight text-[#fff4dc] [text-shadow:0_3px_0_#5a0c10]">
               {isGroup ? (
                 name ? (
                   <>
@@ -238,7 +240,7 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
             </h1>
             <p className="text-[15px] font-semibold text-[#f6c9c0]">{isGroup ? 'Mỗi người xin thầy Mướp một quẻ riêng' : 'Bên trong có quẻ đầu năm của thầy Mướp'}</p>
           </div>
-          <p aria-hidden className="-mt-3 flex items-center gap-2 text-[13px] font-semibold text-[#f6c9c0]">
+          <p aria-hidden className="-mt-3 flex items-center gap-2 [@media(orientation:landscape)_and_(max-height:520px)]:mt-0 text-[13px] font-semibold text-[#f6c9c0]">
             <span className="motion-safe:animate-[tet-nudge_1.6s_ease-in-out_infinite]">⟵</span>
             Vuốt ngang để xé bao
             <span className="motion-safe:animate-[tet-nudge_1.6s_ease-in-out_infinite_reverse]">⟶</span>
@@ -250,18 +252,20 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
               unwrap('tap')
             }}
             autoFocus
-            className={`h-16 w-full max-w-xs rounded-[18px] text-[18px] ${tetGoldBtn}`}
+            className={`h-16 w-full max-w-xs rounded-[18px] text-[18px] [@media(orientation:landscape)_and_(max-height:520px)]:h-13 ${tetGoldBtn}`}
           >
             Mở thiệp
           </button>
+          </div>
         </section>
       ) : (
         <TetCard
           theme={theme}
           wish={wish}
           name={name}
-          className="tet-card-in min-h-dvh w-full max-w-[440px] sm:min-h-[min(820px,calc(100dvh-48px))] sm:rounded-[28px] sm:shadow-[0_40px_90px_-30px_rgba(0,0,0,0.9)]"
+          className="tet-card-in h-dvh w-full max-w-[440px] sm:h-[min(820px,calc(100dvh-48px))] sm:rounded-[28px] sm:shadow-[0_40px_90px_-30px_rgba(0,0,0,0.9)]"
           reveal
+          fit
           slip={
             <TetFortune
               cardKey={cardKey}
@@ -271,20 +275,10 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
             />
           }
           footer={
-            // Lời mời chủ động: hỏi trước, nút là việc làm ngay. Hết mùa (Studio tắt) thì mời ghé quán
-            <div className="flex flex-col gap-[3cqw]">
-              <div className="text-center">
-                <p className="text-balance text-[max(15px,4.4cqw)] font-bold leading-snug">
-                  {tetOn ? (name ? `Bạn có muốn gửi lại ${name} một thiệp Tết?` : 'Bạn có muốn gửi thiệp Tết cho bạn bè?') : 'Mướp đang đợi ở quán, ghé nghe nhạc nhé?'}
-                </p>
-                <p className="mt-0.5 text-[max(12px,3.3cqw)] opacity-75">
-                  {tetOn ? 'Mướp viết sẵn lời chúc, bạn chỉ cần chọn người nhận.' : 'Nhạc lofi, tiếng phố và một chú mèo ngủ gật.'}
-                </p>
-              </div>
-              <TetButton theme={theme} onClick={reply}>
-                {tetOn ? '🧧 Gửi thiệp ngay' : 'Vào quán Lofi Pixel Cafe'}
-              </TetButton>
-            </div>
+            // Một nút, chữ trên nút là lời mời (thiệp vừa một màn hình nên bỏ dòng hỏi phía trên). Hết mùa (Studio tắt) thì mời ghé quán
+            <TetButton theme={theme} onClick={reply} className="truncate px-4">
+              {tetOn ? (name ? `🧧 Gửi lại thiệp cho ${name}` : '🧧 Gửi thiệp Tết cho bạn bè') : 'Ghé quán Lofi Pixel Cafe nghe nhạc'}
+            </TetButton>
           }
         />
       )}

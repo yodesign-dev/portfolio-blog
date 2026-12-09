@@ -23,6 +23,17 @@ const REVEAL_CSS = `
 `
 const START = 0.45
 
+// Điện thoại xoay ngang (màn thấp): hai cột, cảnh bên trái, chữ + quẻ + nút bên phải, vẫn vừa một màn.
+// Đầu và chân thẻ là container riêng nên chữ co theo bề rộng cột, không theo cả thẻ
+const FIT_CSS = `
+@media (orientation:landscape) and (max-height:520px){
+.tet-fit{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto minmax(0,1fr);max-width:min(800px,calc(100vw - 24px))!important;height:calc(100dvh - 20px)!important;margin:auto;border-radius:24px}
+.tet-fit>.tet-fit-head{grid-column:2;grid-row:1;padding:16px 22px 0!important}
+.tet-fit>.tet-fit-scene{grid-column:1;grid-row:1/span 2;margin:14px 0 14px 14px!important;min-height:0!important}
+.tet-fit>.tet-fit-foot{grid-column:2;grid-row:2;align-self:end;padding:8px 18px max(14px,env(safe-area-inset-bottom))!important}
+}
+`
+
 // 2 câu chơi chữ năm Dê: in đậm "dê dàng" để người đọc thấy là cố ý (cau-chuc.md)
 function WishText({text, reveal, step}: {text: string; reveal: boolean; step: number}) {
   const parts = text.split(/(dê dàng)/)
@@ -53,6 +64,7 @@ export function TetCard({
   footer,
   slip,
   reveal = false,
+  fit = false,
   className = '',
 }: {
   theme: TetTheme
@@ -65,6 +77,8 @@ export function TetCard({
   slip?: ReactNode
   // Trang mở thiệp: chạy hiệu ứng chữ
   reveal?: boolean
+  // Trang mở thiệp: thẻ cao đúng một màn hình, cảnh co giãn lấp chỗ còn lại, chữ co theo chiều cao màn
+  fit?: boolean
   className?: string
 }) {
   // Cả câu hiện trong khoảng 1.6 s, mỗi chữ cách nhau tối đa 0.08 s
@@ -73,22 +87,23 @@ export function TetCard({
   const after = START + n * step + 0.25
   return (
     <article
-      className={`flex flex-col overflow-hidden [container-type:inline-size] ${className}`}
+      className={`flex flex-col overflow-hidden [container-type:inline-size] ${fit ? 'tet-fit' : ''} ${className}`}
       style={{background: theme.bg, color: theme.fg}}
       aria-label="Thiệp Tết"
     >
       {reveal && <style>{REVEAL_CSS}</style>}
-      <div className="px-[7cqw] pt-[8cqw]">
+      {fit && <style>{FIT_CSS}</style>}
+      <div className={`px-[7cqw] ${fit ? 'tet-fit-head shrink-0 pt-[min(8cqw,4.5dvh)] [container-type:inline-size]' : 'pt-[8cqw]'}`}>
         <p className={`flex items-center gap-2 text-[max(10px,3cqw)] font-semibold uppercase tracking-[0.22em] ${reveal ? 'tet-rise' : ''}`} style={{color: theme.eb, ...(reveal ? {animationDelay: '0.25s'} : {})}}>
           <i aria-hidden className="inline-block size-1.5" style={{background: theme.dot}} />
           {theme.eyebrow}
         </p>
-        <p className={`${lora.className} mt-[3.5cqw] text-pretty text-[clamp(15px,6.3cqw,24px)] italic leading-[1.42]`}>
+        <p className={`${lora.className} text-pretty italic leading-[1.42] ${fit ? 'mt-[min(3.5cqw,2dvh)] text-[clamp(14px,min(6.3cqw,3.15dvh),24px)]' : 'mt-[3.5cqw] text-[clamp(15px,6.3cqw,24px)]'}`}>
           {reveal ? <WishText text={`“${wish.text}”`} reveal step={step} /> : <>“<WishText text={wish.text} reveal={false} step={0} />”</>}
         </p>
       </div>
-      <TetScene theme={theme} still={still} className="mx-[4cqw] mt-[5cqw] min-h-[52cqw] flex-1" />
-      <div className="px-[6cqw] pb-[6cqw] pt-[4cqw]">
+      <TetScene theme={theme} still={still} className={`mx-[4cqw] flex-1 ${fit ? 'tet-fit-scene mt-[min(5cqw,2.5dvh)] min-h-[110px]' : 'mt-[5cqw] min-h-[52cqw]'}`} />
+      <div className={`px-[6cqw] ${fit ? 'tet-fit-foot shrink-0 [container-type:inline-size] pb-[max(min(6cqw,3dvh),env(safe-area-inset-bottom))] pt-[min(4cqw,2dvh)]' : 'pb-[6cqw] pt-[4cqw]'}`}>
         <div className={`flex items-center justify-between gap-3 text-[max(12px,3.6cqw)] ${reveal ? 'tet-rise' : ''}`} style={reveal ? {animationDelay: `${after}s`} : undefined}>
           {/* Tên người gửi được ưu tiên: thẻ hẹp thì dòng thương hiệu bị cắt trước */}
           <span className="max-w-[70%] shrink-0 truncate">
@@ -105,12 +120,12 @@ export function TetCard({
           </span>
         </div>
         {slip && (
-          <div className={`mt-[3.5cqw] ${reveal ? 'tet-drop' : ''}`} style={reveal ? {animationDelay: `${after + 0.3}s`} : undefined}>
+          <div className={`${fit ? 'mt-[min(3.5cqw,1.8dvh)]' : 'mt-[3.5cqw]'} ${reveal ? 'tet-drop' : ''}`} style={reveal ? {animationDelay: `${after + 0.3}s`} : undefined}>
             {slip}
           </div>
         )}
         {footer && (
-          <div className={`mt-[4cqw] ${reveal ? 'tet-rise' : ''}`} style={reveal ? {animationDelay: `${after + (slip ? 1.1 : 0.3)}s`} : undefined}>
+          <div className={`${fit ? 'mt-[min(4cqw,2.2dvh)]' : 'mt-[4cqw]'} ${reveal ? 'tet-rise' : ''}`} style={reveal ? {animationDelay: `${after + (slip ? 1.1 : 0.3)}s`} : undefined}>
             {footer}
           </div>
         )}

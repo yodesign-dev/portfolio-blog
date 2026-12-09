@@ -1,5 +1,6 @@
 // Cảnh pixel của 1 theme + Mướp ngồi giữa. Cảnh 83 × 105 ô, neo đáy (cắt bớt trời khi khung thấp),
-// Mướp là sprite 57 × 89 ô (phương án A, ô mịn gấp đôi ô cảnh) đứng trên mép sàn của cảnh.
+// Mướp là sprite 57 × 89 ô (phương án A, ô mịn gấp đôi ô cảnh) đứng trên mép sàn của cảnh; khung thấp
+// (thiệp vừa một màn hình) thì Mướp thu nhỏ theo chiều cao để không bị cắt đầu.
 // Mọi kích thước tính theo khung (container query) nên cùng một cảnh dùng được ở thẻ nhỏ khi soạn
 // và thẻ to khi mở thiệp.
 import {useMemo} from 'react'
@@ -76,7 +77,7 @@ export function TetScene({theme, still = false, className = ''}: {theme: TetThem
         height={89}
         draggable={false}
         className="absolute h-auto -translate-x-1/2 select-none [image-rendering:pixelated]"
-        style={{left: `${theme.cat}%`, width: 'calc(100cqw * 114 / 332)', bottom: `calc(${CELL} * ${FLOOR_ROWS} - 1.5cqw)`}}
+        style={{left: `${theme.cat}%`, width: `min(100cqw * 114 / 332, (100cqh - ${CELL} * ${FLOOR_ROWS} + 1.5cqw - 6px) * 57 / 89)`, bottom: `calc(${CELL} * ${FLOOR_ROWS} - 1.5cqw)`}}
       />
       <svg viewBox="0 0 83 105" preserveAspectRatio="xMidYMax slice" aria-hidden className={svgClass}>
         <Nodes nodes={scene.front} />

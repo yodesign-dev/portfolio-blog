@@ -23,8 +23,8 @@ export function SiteChrome({
   // /chill là màn hình tập trung: cảnh phủ trọn viewport, có nút riêng để
   // quay về trang chủ nên cũng bỏ Navbar + Footer. /chill/embed nằm trong khung
   // nhúng của site khác nên càng không cần
-  // /lixi: trang chờ của link ngắn "Mướp chúc Tết", chuyển ngay vào quán
-  const isChill = pathname === '/chill' || pathname?.startsWith('/chill/') || pathname === '/lixi'
+  // /lixi, /que: trang chờ của link ngắn "Mướp chúc Tết", chuyển ngay vào quán
+  const isChill = pathname === '/chill' || pathname?.startsWith('/chill/') || pathname === '/lixi' || pathname === '/que'
 
   if (isStudio || isChill) {
     return <>{children}</>

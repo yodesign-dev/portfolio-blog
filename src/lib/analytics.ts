@@ -42,7 +42,7 @@ export type AnalyticsEvent =
   // gieo: chỉ gieo quẻ (không xem tuổi) · phan: nhờ thầy Mướp phán (có xem tuổi), tier = binh-an · cat · dai-cat.
   //   Không bao giờ gửi tuổi, giới tính, tên người xem quẻ
   // view: mở link thiệp (thấy phong bao) · unwrap: mở thiệp, channel = tap (nút) · tear (vuốt xé bao) · reply: bấm "Gửi thiệp ngay"
-  | {name: 'Chill Tet'; props: {action: 'open' | 'group' | 'shuffle' | 'theme' | 'send' | 'copy' | 'share' | 'facebook' | 'view' | 'unwrap' | 'reply' | 'khoe' | 'gieo' | 'phan'; from?: 'welcome' | 'topbar' | 'menu' | 'link' | 'lixi'; group?: string; theme?: string; channel?: string; tier?: string}}
+  | {name: 'Chill Tet'; props: {action: 'open' | 'group' | 'shuffle' | 'theme' | 'send' | 'copy' | 'share' | 'facebook' | 'view' | 'unwrap' | 'reply' | 'khoe' | 'gieo' | 'phan' | 'door' | 'cross'; from?: 'welcome' | 'topbar' | 'menu' | 'link' | 'lixi' | 'que'; door?: 'thiep' | 'que' | 'hub'; group?: string; theme?: string; channel?: string; tier?: string}}
   | {name: 'Chill Lang'; props: {lang: 'en' | 'vi'}}
   // Đồng hồ phin: bắt đầu / làm xong / dừng giữa chừng
   | {name: 'Chill Focus'; props: {action: 'open' | 'start' | 'done' | 'stop' | 'break-start' | 'break-done' | 'break-skip' | 'auto-on' | 'auto-off' | 'pause' | 'resume' | 'compact' | 'music-start' | 'music-reroll' | 'music-save'; break?: 'short' | 'long'; minutes?: number; music?: 'suggest' | 'list' | 'current'; mood?: string; ui?: 'lite' | 'full'; quick?: boolean}}

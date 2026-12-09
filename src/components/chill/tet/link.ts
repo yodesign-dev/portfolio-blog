@@ -36,9 +36,13 @@ export function readCard(params: {c?: string | string[]; t?: string | string[]; 
 // ?tet=1 đè công tắc, nên không được gắn khi chưa tới mùa kẻo thiệp lộ ra trước.
 export const LIXI_REF = 'lixi'
 
-export function lixiTarget(tetOn: boolean, ref?: string | string[]): string {
+export const QUE_REF = 'que'
+
+// door: 'thiep' (/lixi, mở phần soạn thiệp) hoặc 'que' (/que, mở cửa Xin quẻ). ?tet=1 / ?tet=que
+export function lixiTarget(tetOn: boolean, ref?: string | string[], door: 'thiep' | 'que' = 'thiep'): string {
+  const base = door === 'que' ? QUE_REF : LIXI_REF
   const raw = (Array.isArray(ref) ? ref[0] : ref ?? '').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 20)
-  const q = new URLSearchParams({ref: raw ? `${LIXI_REF}-${raw}` : LIXI_REF})
-  if (tetOn) q.set('tet', '1')
+  const q = new URLSearchParams({ref: raw ? `${base}-${raw}` : base})
+  if (tetOn) q.set('tet', door === 'que' ? 'que' : '1')
   return `/chill?${q.toString()}`
 }

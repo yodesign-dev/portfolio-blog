@@ -8,12 +8,13 @@
 // Riêng tư: tuổi, giới tính, tên chỉ nằm trong localStorage máy này (tuvi.ts tính tại chỗ), có nút xoá.
 // Không gửi lên máy chủ, không vào link, không vào số liệu đo. Ảnh khoe chỉ có con giáp, sao và quẻ.
 // Thiệp 1–1: quẻ cố định theo link (fixedIndex). Thiệp nhóm: mỗi máy tự gieo một quẻ, nhớ theo link.
+// Cửa "Xin quẻ đầu năm" (TetQue, phương án A 09/12): quẻ của chính mình, khoá SELF_QUE, gieo một lần trên máy.
 import Image from 'next/image'
-import {useEffect, useId, useMemo, useRef, useState, type CSSProperties, type FormEvent, type Ref} from 'react'
+import {useEffect, useId, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode, type Ref} from 'react'
 import {createPortal} from 'react-dom'
 import {cleanName, NAME_MAX} from './link'
 import {drawLocIndex, LOC_ICONS, LOC_TILE, LOCS, TIER_LABEL, type LocTier} from './loc'
-import {Pixels, tetFont, tetGoldBtn, tetPanel} from './TetFrame'
+import {MuopThay, Pixels, tetFont, tetGoldBtn, tetPanel} from './TetFrame'
 import {CHI, fortuneOf, validDate, type Fortune, type Gender, type Profile} from './tuvi'
 
 const PROFILE_KEY = 'chill-tet-tuoi'
@@ -56,7 +57,7 @@ const CREAM = 'rounded-[10px] bg-[#fff3da] text-[#7a1218] shadow-[0_4px_0_#d9a44
 const LABEL = 'block text-[max(10px,2.7cqw)] font-extrabold uppercase tracking-[0.2em] text-[#b3262c]'
 
 // Mảnh giấy quẻ. Bậc: Bình an giữ như cũ; Cát ghi thêm chữ; Đại cát giấy viền vàng + vệt sáng lướt qua
-function LocSlip({i, className = ''}: {i: number; className?: string}) {
+function LocSlip({i, className = '', trail}: {i: number; className?: string; trail?: ReactNode}) {
   const loc = LOCS[i]
   const dai = loc.tier === 'dai-cat'
   return (
@@ -68,13 +69,14 @@ function LocSlip({i, className = ''}: {i: number; className?: string}) {
       <span className="shrink-0 rounded-[8px] p-[1.4cqw]" style={{background: LOC_TILE}}>
         <Pixels rows={[...LOC_ICONS[loc.icon]]} className="block size-[max(30px,8.6cqw)]" />
       </span>
-      <p className="min-w-0">
+      <p className="min-w-0 flex-1">
         <span className={`${LABEL} ${dai ? '!text-[#a8650a]' : ''}`}>
           Quẻ số {i + 1}
           {loc.tier !== 'binh-an' && ` · ${TIER_LABEL[loc.tier]}`}
         </span>
-        <span className="block text-pretty text-[max(14px,4cqw)] font-bold leading-snug">{loc.text}</span>
+        <span className="line-clamp-2 block text-pretty text-[max(14px,4cqw)] font-bold leading-snug">{loc.text}</span>
       </p>
+      {trail}
     </aside>
   )
 }
@@ -88,7 +90,7 @@ function LaSo({fortune, name, onForget, bare = false}: {fortune: Fortune; name: 
       <p className={`text-[max(12px,3.4cqw)] font-semibold text-[#a5524a] ${bare ? 'text-center' : ''}`}>
         Tuổi {fortune.canChi} · mệnh {fortune.napAm}
       </p>
-      <dl className="mt-[2.4cqw] flex flex-col gap-[1.8cqw] text-[max(13px,3.6cqw)] leading-snug">
+      <dl className="tet-laso-dl mt-[2.4cqw] flex flex-col gap-[1.8cqw] text-[max(13px,3.6cqw)] leading-snug">
         {[
           ['Sao chiếu mệnh', fortune.saoText],
           [`Tuổi ${CHI[fortune.chi]}`, fortune.tuoi],
@@ -134,45 +136,6 @@ const ONG_QUE = [
   'RRRRRRRRRRRR',
   '.RRRRRRRRRR.',
 ]
-
-// Mướp hoá thân thầy: vẽ đè khăn xếp + kính tròn lên ảnh Mướp (57×89, cùng lưới điểm ảnh)
-const TURBAN: [number, number, number][] = [
-  [10, 17, 45],
-  [11, 15, 47],
-  [12, 14, 48],
-  [13, 14, 48],
-  [14, 14, 48],
-  [15, 14, 48],
-  [16, 14, 48],
-  [17, 15, 47],
-]
-
-function MuopThay({className = ''}: {className?: string}) {
-  const ring = (x: number) => (
-    <g key={x}>
-      <rect x={x + 1} y={22} width={8} height={6} fill="#ffffff" opacity={0.22} />
-      <rect x={x + 1} y={21} width={8} height={1} fill="#3b2412" />
-      <rect x={x + 1} y={28} width={8} height={1} fill="#3b2412" />
-      <rect x={x} y={22} width={1} height={6} fill="#3b2412" />
-      <rect x={x + 9} y={22} width={1} height={6} fill="#3b2412" />
-    </g>
-  )
-  return (
-    <div className={`relative ${className}`} style={{aspectRatio: '57 / 89'}}>
-      <Image src="/chill/tet/muop.png" alt="" width={57} height={89} unoptimized className="absolute inset-0 size-full [image-rendering:pixelated]" />
-      <svg viewBox="0 0 57 89" aria-hidden className="absolute inset-0 size-full [shape-rendering:crispEdges]">
-        {TURBAN.map(([y, x1, x2]) => (
-          <rect key={y} x={x1} y={y} width={x2 - x1 + 1} height={1} fill={y % 2 ? '#2f2b57' : '#46407a'} />
-        ))}
-        <rect x={29} y={12} width={5} height={5} fill="#5b5494" />
-        <rect x={30} y={13} width={3} height={3} fill="#ffd24d" />
-        {ring(19)}
-        {ring(36)}
-        <rect x={29} y={23} width={7} height={1} fill="#3b2412" />
-      </svg>
-    </div>
-  )
-}
 
 // Ba dáng thầy Mướp lúc gieo (vẽ bằng Nano Banana 2.1 trên Weave từ muop.png, thu về lưới pixel và bảng màu
 // của sprite gốc): 1 giơ que lấy đà, 2 vung tay ném, 3 cười đắc ý. Kích thước tính theo cùng cỡ pixel với muop.png
@@ -283,6 +246,10 @@ function Ritual({
   audio,
   onDone,
   onForget,
+  instant = false,
+  khoe,
+  onAskTuvi,
+  doneLabel = 'Cất vào thiệp',
 }: {
   i: number
   fortune: Fortune | null
@@ -290,8 +257,13 @@ function Ritual({
   audio: AudioContext | null
   onDone: () => void
   onForget: () => void
+  // Xem lại lá số từ thiệp: mở thẳng tờ giấy, không ném, không tiếng
+  instant?: boolean
+  khoe?: ReactNode
+  onAskTuvi?: () => void
+  doneLabel?: string
 }) {
-  const [beat, setBeat] = useState<Beat>('shake')
+  const [beat, setBeat] = useState<Beat>(instant ? 'scroll' : 'shake')
   const [from, setFrom] = useState({x: 0, y: 0})
   const stage = useRef<HTMLDivElement>(null)
   const paw = useRef<HTMLImageElement>(null)
@@ -310,6 +282,7 @@ function Ritual({
   }
 
   useEffect(() => {
+    if (instant) return
     const fast = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (fast) {
       timers.current = [window.setTimeout(() => setBeat('scroll'), 200)]
@@ -335,8 +308,17 @@ function Ritual({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Tờ giấy đã mở: đưa tiêu điểm vào, Esc để đóng
+  const done = useRef(onDone)
   useEffect(() => {
-    if (beat === 'scroll') head.current?.focus({preventScroll: true})
+    done.current = onDone
+  })
+  useEffect(() => {
+    if (beat !== 'scroll') return
+    head.current?.focus({preventScroll: true})
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && done.current()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
   }, [beat])
 
   const caption = {shake: 'Thầy đang lắc quẻ…', throw: 'Cầm lấy nè!', bop: '', laugh: '', scroll: ''}[beat]
@@ -418,40 +400,55 @@ function Ritual({
       )}
 
       {beat === 'scroll' && (
-        <div className="flex min-h-full flex-col items-center justify-center px-4 pb-24 pt-8">
+        <div className="flex min-h-full flex-col items-center justify-center px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[min(72px,9.5dvh)] [@media(max-height:620px)]:pb-3 [@media(max-height:620px)]:pt-2">
           {/* Tờ giấy cuộn: thanh gỗ trên, giấy kem viền đỏ mở dần xuống, thanh gỗ dưới đi theo mép giấy */}
-          <div className="w-full max-w-[400px] [container-type:inline-size]">
-            <div aria-hidden className="relative z-10 mx-auto h-4 w-[104%] -translate-x-[2%] rounded-full bg-[#8a4b1c] shadow-[inset_0_3px_0_#b06a2c,0_4px_8px_rgba(0,0,0,0.5)] before:absolute before:-left-1 before:top-[-3px] before:size-[22px] before:rounded-full before:bg-[#e9a93a] after:absolute after:-right-1 after:top-[-3px] after:size-[22px] after:rounded-full after:bg-[#e9a93a]" />
+          <div className="tet-scroll-wrap relative w-full max-w-[400px] [container-type:inline-size]">
+            {/* Mướp ngồi vắt vẻo trên thanh gỗ khoe công (không che nút ở dưới) */}
+            <div aria-hidden className="tet-peek pointer-events-none absolute -top-[60px] right-[6%] z-20 flex items-end gap-1 [@media(max-height:620px)]:hidden">
+              <span className="mb-8 rounded-xl rounded-br-none bg-[#fff4dc] px-2.5 py-1.5 text-[12px] font-extrabold text-[#7a1218] shadow-[0_3px_0_#d9a441]">Thầy phán rồi đó!</span>
+              <div className="relative w-[40px]" style={{aspectRatio: '57 / 96'}}>
+                <PoseImg n={3} />
+              </div>
+            </div>
+            <div aria-hidden className="tet-rod relative z-10 mx-auto h-4 w-[104%] -translate-x-[2%] rounded-full bg-[#8a4b1c] shadow-[inset_0_3px_0_#b06a2c,0_4px_8px_rgba(0,0,0,0.5)] before:absolute before:-left-1 before:top-[-3px] before:size-[22px] before:rounded-full before:bg-[#e9a93a] after:absolute after:-right-1 after:top-[-3px] after:size-[22px] after:rounded-full after:bg-[#e9a93a]" />
             <div className="tet-unroll overflow-hidden">
-              <div className="border-x-4 border-[#b3262c] bg-[#fff3da] px-[5cqw] pb-[5cqw] pt-[4cqw] text-[#7a1218]">
+              <div className="tet-paper border-x-4 border-[#b3262c] bg-[#fff3da] px-[5cqw] pb-[5cqw] pt-[4cqw] text-[#7a1218]">
                 <h2 ref={head} tabIndex={-1} className="tet-line text-center text-[max(11px,3cqw)] font-extrabold uppercase tracking-[0.3em] text-[#b3262c] outline-none" style={{animationDelay: '0.35s'}}>
                   Thầy Mướp phán
                 </h2>
                 {fortune ? (
-                  <div className="tet-line" style={{animationDelay: '0.5s'}}>
+                  <div className="tet-line tet-p-laso" style={{animationDelay: '0.5s'}}>
                     <LaSo fortune={fortune} name={name} onForget={onForget} bare />
                   </div>
                 ) : (
-                  <p className="tet-line mt-2 text-center text-[max(16px,4.6cqw)] font-black" style={{animationDelay: '0.5s'}}>
+                  <p className="tet-line tet-p-laso mt-2 text-center text-[max(16px,4.6cqw)] font-black" style={{animationDelay: '0.5s'}}>
                     Quẻ đầu năm của bạn
                   </p>
                 )}
-                <div className="tet-line mt-[3cqw]" style={{animationDelay: '0.75s'}}>
+                <div className="tet-line tet-p-slip mt-[3cqw]" style={{animationDelay: '0.75s'}}>
                   <LocSlip i={i} />
+                </div>
+                {!fortune && onAskTuvi && (
+                  <button type="button" onClick={onAskTuvi} className="tet-line tet-p-ask mt-[3cqw] block w-full text-center text-[max(13px,3.6cqw)] font-bold text-[#a5524a] underline underline-offset-4" style={{animationDelay: '0.85s'}}>
+                    Nhờ thầy Mướp xem tuổi
+                  </button>
+                )}
+                {/* Xoay ngang: nút nằm ở cột phải trong tờ giấy cho vừa một màn */}
+                <div className="tet-p-act hidden items-center gap-3">
+                  {khoe}
+                  <button type="button" onClick={onDone} className={`h-12 flex-1 rounded-2xl text-[16px] ${tetGoldBtn}`}>
+                    {instant ? 'Đóng' : doneLabel}
+                  </button>
                 </div>
               </div>
             </div>
-            <div aria-hidden className="relative z-10 mx-auto h-4 w-[104%] -translate-x-[2%] rounded-full bg-[#8a4b1c] shadow-[inset_0_3px_0_#b06a2c,0_4px_8px_rgba(0,0,0,0.5)] before:absolute before:-left-1 before:top-[-3px] before:size-[22px] before:rounded-full before:bg-[#e9a93a] after:absolute after:-right-1 after:top-[-3px] after:size-[22px] after:rounded-full after:bg-[#e9a93a]" />
-            <button type="button" onClick={onDone} className={`tet-line mt-6 h-14 w-full rounded-2xl text-[17px] ${tetGoldBtn}`} style={{animationDelay: '1s'}}>
-              Cất vào thiệp
-            </button>
-          </div>
-          {/* Mướp ló góc dưới khoe công */}
-          <div aria-hidden className="tet-peek pointer-events-none fixed bottom-0 left-2 flex items-end gap-1">
-            <div className="relative w-[70px]" style={{aspectRatio: '57 / 96'}}>
-              <PoseImg n={3} />
+            <div aria-hidden className="tet-rod relative z-10 mx-auto h-4 w-[104%] -translate-x-[2%] rounded-full bg-[#8a4b1c] shadow-[inset_0_3px_0_#b06a2c,0_4px_8px_rgba(0,0,0,0.5)] before:absolute before:-left-1 before:top-[-3px] before:size-[22px] before:rounded-full before:bg-[#e9a93a] after:absolute after:-right-1 after:top-[-3px] after:size-[22px] after:rounded-full after:bg-[#e9a93a]" />
+            <div className="tet-act-out tet-line mt-6 flex items-center gap-3 [@media(max-height:620px)]:mt-3" style={{animationDelay: '1s'}}>
+              {khoe}
+              <button type="button" onClick={onDone} className={`h-14 flex-1 rounded-2xl text-[17px] [@media(max-height:620px)]:h-12 ${tetGoldBtn}`}>
+                {instant ? 'Đóng' : doneLabel}
+              </button>
             </div>
-            <span className="mb-16 rounded-xl rounded-bl-none bg-[#fff4dc] px-2.5 py-1.5 text-[12px] font-extrabold text-[#7a1218] shadow-[0_3px_0_#d9a441]">Thầy phán rồi đó!</span>
           </div>
         </div>
       )}
@@ -530,7 +527,8 @@ function FortuneForm({initial, onSubmit, onSkip}: {initial: Profile | null; onSu
   )
 }
 
-const KHOE_TEXT = 'Quẻ đầu năm của mình do thầy Mướp phán 🧧 Xin quẻ ở applebin.me/lixi?ref=khoe-loc'
+// Link dẫn thẳng cửa "Xin quẻ" (src/app/que), không phải phần soạn thiệp
+const KHOE_TEXT = 'Quẻ đầu năm của mình do thầy Mướp phán 🧧 Xin quẻ ở applebin.me/que?ref=khoe'
 
 // "Khoe quẻ" (P1·5): ảnh dọc 4:5 vẽ ở máy chủ (/chill/thiep/loc?i=<số>[&chi=&sao=]), không tên, không ngày sinh.
 // Điện thoại có bảng chia sẻ nhận ảnh thì chia sẻ thẳng ảnh; còn lại hiện ảnh to để nhấn giữ lưu / tải về.
@@ -622,7 +620,7 @@ const FORTUNE_CSS = `
 @keyframes tet-spin{to{transform:rotate(360deg)}}
 @keyframes tet-unroll{from{max-height:0}to{max-height:1600px}}
 @keyframes tet-line{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-@keyframes tet-peek{0%,40%{transform:translateX(-120%)}100%{transform:none}}
+@keyframes tet-peek{0%,50%{opacity:0;transform:translateY(24px)}100%{opacity:1;transform:none}}
 .tet-shine{background-image:linear-gradient(110deg,transparent 38%,rgba(255,222,130,.6) 50%,transparent 62%);background-size:250% 100%;animation:tet-shine 2.8s ease-in-out infinite}
 .tet-pop-in{animation:tet-pop-in .35s cubic-bezier(.3,.8,.3,1.2) both}
 .tet-shake-hard{animation:tet-shake-hard .8s linear both}
@@ -642,14 +640,43 @@ const FORTUNE_CSS = `
 .tet-unroll{animation:tet-unroll 1s cubic-bezier(.4,0,.6,1) both}
 .tet-line{animation:tet-line .4s ease-out both}
 .tet-peek{animation:tet-peek 1.4s cubic-bezier(.3,.8,.3,1.2) both}
+@media (orientation:landscape) and (max-height:520px){
+.tet-scroll-wrap{max-width:min(780px,calc(100vw - 32px))!important}
+.tet-paper{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);border-radius:6px;border-top:4px solid #8a4b1c;border-bottom:4px solid #8a4b1c;column-gap:18px;align-items:start;padding:10px 18px 12px!important}
+.tet-paper>h2{grid-column:1/-1;font-size:12px!important;line-height:1.2!important}
+.tet-rod{display:none!important}
+.tet-p-laso{grid-column:1;grid-row:2/span 3;container-type:inline-size}
+.tet-p-slip{grid-column:2;grid-row:2;container-type:inline-size;margin-top:8px!important}
+.tet-p-ask{grid-column:2;grid-row:3}
+.tet-p-act{grid-column:2;grid-row:4;display:flex!important;flex-direction:column-reverse;align-items:stretch!important;gap:8px!important;margin-top:10px}
+.tet-p-act>*{width:100%;flex:none!important}
+.tet-p-act .rounded-full{color:#7a1218!important;border-color:#c98a3a!important;font-size:14px!important;justify-content:center}
+.tet-laso-dl{display:grid!important;grid-template-columns:1fr 1fr;column-gap:14px;row-gap:6px!important;font-size:13px!important;line-height:1.3!important}
+.tet-act-out{display:none!important}
+}
 @media (prefers-reduced-motion:reduce){.tet-shine,.tet-pop-in,.tet-shake-hard,.tet-jiggle,.tet-glint,.tet-slide,.tet-laugh,.tet-fly,.tet-quake,.tet-flash,.tet-bop,.tet-spin,.tet-unroll,.tet-line,.tet-peek{animation:none}}
 `
 
-export function TetFortune({cardKey, fixedIndex, color, onEvent}: {cardKey: string; fixedIndex: number | null; color: string; onEvent: (e: FortuneEvent) => void}) {
+// entry: thay hàng "Xin quẻ" trên thiệp bằng lời mời riêng (cửa Xin quẻ). doneLabel: nút cuối tờ giấy lần gieo đầu
+export function TetFortune({
+  cardKey,
+  fixedIndex,
+  color,
+  onEvent,
+  entry,
+  doneLabel,
+}: {
+  cardKey: string
+  fixedIndex: number | null
+  color: string
+  onEvent: (e: FortuneEvent) => void
+  entry?: (open: () => void) => ReactNode
+  doneLabel?: string
+}) {
   // Chỉ chạy trên trình duyệt: phần này chỉ hiện sau khi mở thiệp
   const [saved, setSaved] = useState<Saved | null>(() => readSaved(cardKey))
   const [profile, setProfile] = useState<Profile | null>(() => readProfile())
-  const [sheet, setSheet] = useState<'form' | 'ritual' | null>(null)
+  const [sheet, setSheet] = useState<'form' | 'ritual' | 'review' | null>(null)
   const [pending, setPending] = useState<Saved | null>(null)
   const [audio, setAudio] = useState<AudioContext | null>(null)
   const titleId = useId()
@@ -695,46 +722,75 @@ export function TetFortune({cardKey, fixedIndex, color, onEvent}: {cardKey: stri
     return () => window.removeEventListener('keydown', onKey)
   }, [sheet])
 
-  const showTuvi = saved?.tuvi && fortune
-  const khoeSrc = saved ? `/chill/thiep/loc?i=${saved.i}${showTuvi ? `&chi=${fortune.chi}${fortune.sao !== null ? `&sao=${fortune.sao}` : ''}` : ''}` : ''
+  const showTuvi = !!(saved?.tuvi && fortune)
+  // Ảnh khoe chỉ mang số quẻ, con giáp, sao (không tên, không ngày sinh)
+  const khoeFor = (q: Saved) => {
+    const f = q.tuvi ? fortune : null
+    const src = `/chill/thiep/loc?i=${q.i}${f ? `&chi=${f.chi}${f.sao !== null ? `&sao=${f.sao}` : ''}` : ''}`
+    return <KhoeLoc src={src} color="#ffd877" label="Khoe quẻ" onDone={(channel) => onEvent({action: 'khoe', tier: LOCS[q.i].tier, channel})} />
+  }
+  const review = () => {
+    if (!saved) return
+    setPending({i: saved.i, tuvi: showTuvi})
+    setSheet('review')
+  }
 
   return (
     <>
       <style>{FORTUNE_CSS}</style>
-      {!saved ? (
-        <aside aria-label="Thầy Mướp xem quẻ đầu năm" className={`flex items-center gap-[3.5cqw] px-[3.5cqw] py-[3cqw] ${CREAM}`}>
-          <Pixels rows={ONG_QUE} className="block h-[max(54px,15cqw)] w-auto shrink-0" />
-          <div className="flex min-w-0 flex-1 flex-col gap-[2cqw]">
-            <p>
-              <span className={LABEL}>Thầy Mướp xem quẻ đầu năm</span>
-              <span className="block text-pretty text-[max(13px,3.7cqw)] font-bold leading-snug">Tuổi, sao chiếu mệnh, màu hợp và một quẻ lộc.</span>
-            </p>
-            <button type="button" onClick={() => setSheet('form')} className={`min-h-11 rounded-xl px-3 text-[max(14px,3.9cqw)] ${tetGoldBtn}`}>
-              Nhờ thầy Mướp phán
-            </button>
-            <button type="button" onClick={() => startRitual(false)} className="min-h-9 text-[max(12px,3.4cqw)] font-bold text-[#a5524a] underline underline-offset-4">
-              Chỉ gieo quẻ
-            </button>
-          </div>
+      {!saved && entry ? (
+        entry(() => setSheet('form'))
+      ) : !saved ? (
+        // Một hàng cho thiệp vừa một màn hình. "Chỉ gieo quẻ, không xem tuổi" nằm trong ô nhập
+        <aside aria-label="Thầy Mướp xem quẻ đầu năm" className={`flex items-center gap-[3cqw] px-[3cqw] py-[2.4cqw] ${CREAM}`}>
+          <Pixels rows={ONG_QUE} className="block h-[max(40px,11cqw)] w-auto shrink-0" />
+          <p className="min-w-0 flex-1">
+            <span className={LABEL}>Thầy Mướp xem quẻ</span>
+            <span className="block text-pretty text-[max(13px,3.6cqw)] font-bold leading-snug">Tuổi, sao, màu hợp và một quẻ lộc</span>
+          </p>
+          <button type="button" onClick={() => setSheet('form')} className={`min-h-11 shrink-0 rounded-xl px-[4.5cqw] text-[max(14px,3.9cqw)] ${tetGoldBtn}`}>
+            Xin quẻ
+          </button>
         </aside>
       ) : (
-        <div className="tet-drop flex flex-col items-stretch gap-[2.4cqw]">
-          {showTuvi && <LaSo fortune={fortune} name={profile!.name} onForget={forget} />}
-          <LocSlip i={saved.i} />
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {!showTuvi && (
-              <button type="button" onClick={() => setSheet('form')} className="min-h-10 px-1 text-[max(13px,3.5cqw)] font-bold underline underline-offset-4" style={{color}}>
-                Nhờ thầy Mướp xem tuổi
-              </button>
-            )}
-            <KhoeLoc src={khoeSrc} color={color} label="Khoe quẻ" onDone={(channel) => onEvent({action: 'khoe', tier: LOCS[saved.i].tier, channel})} />
-          </div>
-        </div>
+        // Đã gieo: chỉ còn hàng quẻ, bấm để mở lại tờ giấy (lá số + khoe quẻ)
+        <button type="button" onClick={review} aria-label={`Quẻ số ${saved.i + 1}. ${showTuvi ? 'Xem lại lá số' : 'Xem lại quẻ'}`} className="tet-drop block w-full text-left">
+          <LocSlip
+            i={saved.i}
+            trail={
+              <span aria-hidden className="shrink-0 whitespace-nowrap text-[max(12px,3.3cqw)] font-extrabold" style={{color}}>
+                {showTuvi ? 'Lá số ›' : 'Xem ›'}
+              </span>
+            }
+          />
+        </button>
       )}
 
-      {sheet === 'ritual' &&
+      {(sheet === 'ritual' || sheet === 'review') &&
         pending &&
-        createPortal(<Ritual i={pending.i} fortune={pending.tuvi ? fortune : null} name={profile?.name ?? ''} audio={audio} onDone={finish} onForget={forget} />, document.body)}
+        createPortal(
+          <Ritual
+            key={sheet}
+            i={pending.i}
+            fortune={pending.tuvi ? fortune : null}
+            name={profile?.name ?? ''}
+            audio={audio}
+            instant={sheet === 'review'}
+            doneLabel={doneLabel}
+            khoe={khoeFor(pending)}
+            onAskTuvi={() => {
+              // Lần gieo đầu: cất quẻ trước, để xem tuổi xong vẫn đúng quẻ này (thiệp nhóm gieo ngẫu nhiên)
+              if (sheet === 'ritual') finish()
+              setSheet('form')
+            }}
+            onDone={sheet === 'review' ? () => setSheet(null) : finish}
+            onForget={() => {
+              forget()
+              if (sheet === 'review') setPending({...pending, tuvi: false})
+            }}
+          />,
+          document.body,
+        )}
       {sheet === 'form' &&
         createPortal(
           <div className={`${tetFont.className} fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center`}>

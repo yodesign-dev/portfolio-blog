@@ -30,7 +30,8 @@ import {TREE_MAX, activeSeason, loadSeasonPref, loadTree, momentOn, readSeasonPr
 import {Focus} from './Focus'
 import {MIN_FULL_PHIN, type BrewControls, type BrewInfo} from './BrewDesk'
 import {Welcome} from './Welcome'
-import {TetComposer, type TetFrom} from './tet/TetComposer'
+import {type TetFrom} from './tet/TetComposer'
+import {TetHub, type TetDoor} from './tet/TetHub'
 import {TetSheet} from './tet/TetSheet'
 import {SeatToggle} from './SeatToggle'
 import {onRadioKey} from './radio-keys'
@@ -834,15 +835,19 @@ export function ChillRoom({
   const [tetFlag, setTetFlag] = useState(tetCardOn)
   const [tetOpen, setTetOpen] = useState(false)
   const [tetFrom, setTetFrom] = useState<TetFrom>('topbar')
+  // Cửa mở sẵn của ngăn Tết: màn chọn hai cửa (🧧, Thực đơn), thiệp (/lixi, trả lời thiệp), quẻ (/que)
+  const [tetDoor, setTetDoor] = useState<TetDoor>('hub')
   useEffect(() => {
     const param = new URLSearchParams(window.location.search).get('tet')
     /* eslint-disable react-hooks/set-state-in-effect -- đọc URL sau khi hydrate */
-    setTetFlag(param ? param === '1' : tetCardOn)
-    // Đến từ trang mở thiệp ("Gửi lại một thiệp"): mở sẵn phần soạn thiệp, vào thẳng quán
-    if (param === '1') {
+    setTetFlag(param ? param === '1' || param === 'que' : tetCardOn)
+    // ?tet=1: link /lixi hoặc "Gửi thiệp ngay" từ thiệp nhận được → mở sẵn phần soạn thiệp
+    // ?tet=que: link /que (ảnh Khoe quẻ) → mở sẵn cửa Xin quẻ
+    if (param === '1' || param === 'que') {
       // Link ngắn /lixi gắn ref=lixi hoặc lixi-<nguồn>; còn lại là "Gửi thiệp ngay" từ thiệp nhận được
-      const from: TetFrom = /^lixi(-|$)/.test(visitRef()) ? 'lixi' : 'link'
+      const from: TetFrom = param === 'que' ? 'que' : /^lixi(-|$)/.test(visitRef()) ? 'lixi' : 'link'
       setTetFrom(from)
+      setTetDoor(param === 'que' ? 'que' : 'thiep')
       setTetOpen(true)
       trackEvent({name: 'Chill Tet', props: {action: 'open', from}})
       // Bỏ ?tet=1 khỏi thanh địa chỉ: tải lại hay chép link quán gửi bạn thì không tự mở ngăn nữa
@@ -1695,6 +1700,7 @@ export function ChillRoom({
     setUpdatesOpen(false)
     setChatOpen(false)
     setTetFrom(from)
+    setTetDoor('hub')
     setTetOpen(true)
     trackEvent({name: 'Chill Tet', props: {action: 'open', from}})
   }
@@ -5870,7 +5876,7 @@ export function ChillRoom({
         }}
       />
 
-      {tetFlag && <TetSheet open={tetOpen} onClose={() => setTetOpen(false)} from={tetFrom} />}
+      {tetFlag && <TetSheet open={tetOpen} onClose={() => setTetOpen(false)} from={tetFrom} door={tetDoor} />}
 
       <Changelog
         open={updatesOpen}
@@ -6311,7 +6317,7 @@ export function ChillRoom({
             enter(goal !== 'look')
             if (goal === 'focus') setFocusStart((n) => n + 1)
           }}
-          tet={tetFlag ? <TetComposer from="welcome" onEnterCafe={() => enter(true)} /> : undefined}
+          tet={tetFlag ? <TetHub from="welcome" onEnterCafe={() => enter(true)} /> : undefined}
           top={
             <>
               <div className="flex items-center gap-2">

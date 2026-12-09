@@ -4,11 +4,13 @@
 // Cùng kiểu với Có gì mới (Changelog.tsx): điện thoại trượt từ dưới lên, máy tính là thẻ giữa màn.
 // Đóng ngăn là đang ngồi trong quán, nhạc quán vẫn chạy.
 import {useEffect, useRef} from 'react'
-import {TetComposer, type TetFrom} from './TetComposer'
+import {type TetFrom} from './TetComposer'
+import {TetHub, type TetDoor} from './TetHub'
 import {TetBlossoms, TetGarland, tetFocus, tetPanel} from './TetFrame'
 
 // Trang mở thiệp cũng dùng ngăn này (nút "Gửi thiệp ngay"): truyền replyTo + onEnterCafe, bọc trong lớp fixed
-export function TetSheet({open, onClose, from, replyTo, onEnterCafe}: {open: boolean; onClose: () => void; from: TetFrom; replyTo?: string; onEnterCafe?: () => void}) {
+// door: cửa mở sẵn (mặc định màn chọn hai cửa; /lixi → thiệp, /que → quẻ)
+export function TetSheet({open, onClose, from, door, replyTo, onEnterCafe}: {open: boolean; onClose: () => void; from: TetFrom; door?: TetDoor; replyTo?: string; onEnterCafe?: () => void}) {
   const closeRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (open) closeRef.current?.focus({preventScroll: true})
@@ -60,8 +62,8 @@ export function TetSheet({open, onClose, from, replyTo, onEnterCafe}: {open: boo
         </button>
       </div>
       <div className="relative min-h-40 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6">
-        {/* Mở lại là bắt đầu lại từ chọn người nhận */}
-        {open && <TetComposer from={from} titleId="chill-tet-title" replyTo={replyTo} onEnterCafe={onEnterCafe} />}
+        {/* Mở lại là bắt đầu lại từ cửa đã chọn */}
+        {open && <TetHub from={from} door={door} titleId="chill-tet-title" replyTo={replyTo} onEnterCafe={onEnterCafe} />}
       </div>
     </section>
   )
