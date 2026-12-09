@@ -6,7 +6,7 @@
 // N2: tấm thiệp, kèm mảnh giấy "Lộc của Mướp" rơi xuống dưới (lì xì tượng trưng, loc.ts). Nút chính "Gửi lại một thiệp" đưa vào quán và mở sẵn phần soạn thiệp
 //     (điều hướng phía trình duyệt, không tải lại trang). Hết mùa Tết (Studio tắt) thì nút thành "Vào quán".
 import {useRouter} from 'next/navigation'
-import {useEffect, useRef, useState} from 'react'
+import {useEffect, useId, useRef, useState} from 'react'
 import {trackEvent} from '@/lib/analytics'
 import {TetButton, TetCard} from './TetCard'
 import {LOC_ICONS, locFor} from './loc'
@@ -21,10 +21,10 @@ const PAGE_BG =
   'bg-[#3d070a] bg-[radial-gradient(55%_40%_at_50%_36%,rgba(255,200,90,0.24),transparent_70%),radial-gradient(130%_80%_at_50%_0%,#8a1419,#3d070a_72%)]'
 
 // Phong bao pixel: thân đỏ, nắp gập bậc thang, dải vàng và nút tròn ở giữa (không có chữ, không dấu +)
-function Envelope({className = ''}: {className?: string}) {
+function EnvelopeArt() {
   const flap = Array.from({length: 9}, (_, i) => ({x: 2 + i * 2, w: 40 - (2 + i * 2) * 2, y: 4 + i}))
   return (
-    <svg viewBox="0 0 44 56" aria-hidden className={`[shape-rendering:crispEdges] ${className}`}>
+    <>
       <rect x="2" y="4" width="40" height="50" fill="#D22B32" />
       <rect x="2" y="4" width="40" height="2" fill="#E8474C" />
       <rect x="2" y="52" width="40" height="2" fill="#A01E24" />
@@ -37,7 +37,92 @@ function Envelope({className = ''}: {className?: string}) {
       <rect x="18" y="26" width="8" height="10" fill="#F2C14E" />
       <rect x="19" y="27" width="6" height="8" fill="#FFE7A3" />
       <rect x="20" y="28" width="4" height="6" fill="#E9B949" />
+    </>
+  )
+}
+
+function Envelope({className = ''}: {className?: string}) {
+  return (
+    <svg viewBox="0 0 44 56" aria-hidden className={`[shape-rendering:crispEdges] ${className}`}>
+      <EnvelopeArt />
     </svg>
+  )
+}
+
+// Đường xé răng cưa ngang mép trên (y ≈ 15), mỗi răng 2 ô
+const ZIG = Array.from({length: 21}, (_, i) => `${2 + i * 2},${i % 2 ? 16 : 14}`)
+const TOP_CLIP = `0,0 44,0 44,15 ${[...ZIG].reverse().join(' ')} 0,15`
+const BODY_CLIP = `0,15 ${ZIG.join(' ')} 44,15 44,56 0,56`
+const TEAR_AT = 0.55
+
+// Phong bao vuốt để xé (P1·6, duyệt 09/12/2026): vuốt ngang trên phong bao, mép trên rách theo đường
+// răng cưa và bật ra theo ngón tay; vuốt đủ 55% bề ngang thì mép bay đi rồi thiệp mở. Thả sớm thì mép
+// về chỗ cũ. Nút "Mở thiệp" vẫn là cách chính (bàn phím, trình đọc màn hình): phong bao chỉ là cách vui.
+// touch-action: pan-y để trang vẫn cuộn dọc; vùng vuốt nằm trong phong bao, cách mép màn hình, kẻo đụng
+// cử chỉ "quay lại" của trình duyệt trong app Zalo / Messenger.
+function TearEnvelope({onTear, className = ''}: {onTear: () => void; className?: string}) {
+  const id = useId().replace(/:/g, '')
+  const [p, setP] = useState(0)
+  const [torn, setTorn] = useState(false)
+  const [dragging, setDragging] = useState(false)
+  const start = useRef<{x: number; w: number} | null>(null)
+
+  const end = () => {
+    if (!start.current) return
+    start.current = null
+    setDragging(false)
+    if (p >= TEAR_AT) {
+      setTorn(true)
+      onTear()
+    } else setP(0)
+  }
+
+  return (
+    <div
+      className={`relative touch-pan-y select-none ${torn || p > 0 ? '' : 'motion-safe:animate-[bounce_2.4s_steps(4)_infinite]'} ${className}`}
+      onPointerDown={(e) => {
+        if (torn) return
+        start.current = {x: e.clientX, w: e.currentTarget.getBoundingClientRect().width}
+        setDragging(true)
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={(e) => {
+        if (!start.current) return
+        setP(Math.min(1, Math.abs(e.clientX - start.current.x) / start.current.w))
+      }}
+      onPointerUp={end}
+      onPointerCancel={() => {
+        start.current = null
+        setDragging(false)
+        setP(0)
+      }}
+    >
+      <svg viewBox="0 0 44 56" aria-hidden className="w-full overflow-visible drop-shadow-[0_24px_30px_rgba(0,0,0,0.6)] [shape-rendering:crispEdges]">
+        <defs>
+          <clipPath id={`${id}t`}>
+            <polygon points={TOP_CLIP} />
+          </clipPath>
+          <clipPath id={`${id}b`}>
+            <polygon points={BODY_CLIP} />
+          </clipPath>
+        </defs>
+        <g clipPath={`url(#${id}b)`}>
+          <EnvelopeArt />
+        </g>
+        {/* Mép trên: xoay quanh góc phải theo ngón tay, xé xong thì bay lên rồi mờ đi */}
+        <g
+          clipPath={`url(#${id}t)`}
+          style={{
+            transformOrigin: '42px 15px',
+            transform: torn ? 'translate(-6px,-26px) rotate(-38deg)' : `rotate(${-p * 22}deg) translateY(${-p * 3}px)`,
+            opacity: torn ? 0 : 1,
+            transition: torn ? 'transform .4s ease-out, opacity .4s ease-out' : dragging ? 'none' : 'transform .25s ease-out',
+          }}
+        >
+          <EnvelopeArt />
+        </g>
+      </svg>
+    </div>
   )
 }
 
@@ -84,15 +169,17 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
     )
   }
 
-  const unwrap = () => {
+  // Phát tiếng ngay trong cú chạm (Safari chỉ cho phát trong lúc người dùng đang thao tác)
+  const pop = () => {
     const a = audio.current
-    if (a) {
-      a.currentTime = 0
-      // Trình duyệt chặn tiếng thì thiệp vẫn mở bình thường
-      void a.play().catch(() => {})
-    }
+    if (!a) return
+    a.currentTime = 0
+    // Trình duyệt chặn tiếng thì thiệp vẫn mở bình thường
+    void a.play().catch(() => {})
+  }
+  const unwrap = (how: 'tap' | 'tear') => {
     setOpen(true)
-    trackEvent({name: 'Chill Tet', props: {action: 'unwrap', group: wish.group, theme: theme.id}})
+    trackEvent({name: 'Chill Tet', props: {action: 'unwrap', group: wish.group, theme: theme.id, channel: how}})
   }
 
   const reply = () => {
@@ -105,6 +192,7 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
       <style>{`
         @keyframes tet-in{from{opacity:0;transform:translateY(24px) scale(.96)}to{opacity:1;transform:none}}
         @keyframes tet-out{to{opacity:0;transform:translateY(-40px) scale(.9)}}
+        @keyframes tet-nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(-4px)}}
         .tet-card-in{animation:tet-in .45s steps(6) both}
         @media (prefers-reduced-motion:reduce){.tet-card-in{animation:none}}
       `}</style>
@@ -112,7 +200,13 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
         <section className="flex min-h-dvh w-full max-w-[420px] flex-col items-center justify-center gap-7 px-6 text-center sm:min-h-0 sm:py-16">
           <TetGarland />
           <TetBlossoms />
-          <Envelope className="w-36 drop-shadow-[0_24px_30px_rgba(0,0,0,0.6)] motion-safe:animate-[bounce_2.4s_steps(4)_infinite]" />
+          <TearEnvelope
+            className="w-36"
+            onTear={() => {
+              pop()
+              window.setTimeout(() => unwrap('tear'), 420)
+            }}
+          />
           <div className="flex flex-col gap-2">
             <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-[#ffd877]">Mướp chúc Tết</p>
             <h1 className="text-balance text-[28px] font-black leading-tight text-[#fff4dc] [text-shadow:0_3px_0_#5a0c10]">
@@ -128,9 +222,17 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
             </h1>
             <p className="text-[15px] font-semibold text-[#f6c9c0]">Bên trong có lộc của Mướp</p>
           </div>
+          <p aria-hidden className="-mt-3 flex items-center gap-2 text-[13px] font-semibold text-[#f6c9c0]">
+            <span className="motion-safe:animate-[tet-nudge_1.6s_ease-in-out_infinite]">⟵</span>
+            Vuốt ngang để xé bao
+            <span className="motion-safe:animate-[tet-nudge_1.6s_ease-in-out_infinite_reverse]">⟶</span>
+          </p>
           <button
             type="button"
-            onClick={unwrap}
+            onClick={() => {
+              pop()
+              unwrap('tap')
+            }}
             autoFocus
             className={`h-16 w-full max-w-xs rounded-[18px] text-[18px] ${tetGoldBtn}`}
           >
