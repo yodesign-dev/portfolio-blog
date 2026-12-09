@@ -6,6 +6,13 @@
 // - Sao chiếu mệnh (Cửu Diệu): tuổi mụ 2027 = 2028 − năm sinh âm, chia 9 lấy dư, bảng riêng nam / nữ.
 //   Đã khớp 18 năm sinh × 2 giới với bảng sao 2027 của Điện máy Xanh (04/12/2026).
 // - Can Chi, nạp âm (Lục thập hoa giáp), tam hợp / lục hợp / xung / hại với Mùi, Tam Tai, màu ngũ hành, số Hà Đồ.
+// - Hạn (Bát hạn): tuổi mụ, tuổi tròn chục lặp hạn năm trước, nam đi xuôi, nữ đi ngược. Đã khớp 71 năm sinh
+//   (1946–2016) × 2 giới với bảng hạn 2027 của ngaydep.com (09/12/2026).
+// - Kim Lâu: tuổi mụ chia 9 dư 1, 3, 6, 8. Hoang Ốc: 6 cung, mốc chục 10 → Nhất Cát … 60 → Lục Hoang Ốc,
+//   mỗi năm lẻ bước 1 cung (dienmayxanh.com, ví dụ 33 tuổi → Lục Hoang Ốc).
+// - Mùng 1 Tết Đinh Mùi: thứ Bảy 6/2/2027, ngày Bính Thìn: Hỷ thần Tây Nam, Tài thần chính Đông.
+// - Bốn mặt (công danh, tài lộc, tình duyên, sức khoẻ): không có bảng truyền thống, là lời Mướp ghép từ sao,
+//   hạn, tuổi và mệnh (2–5 sao, không cho 1 sao). Nội dung: thay-muop-phan-que.md, mục "Lá số 3 tab".
 // Tử vi là tín ngưỡng dân gian: giao diện luôn ghi "Mướp phán cho vui". Câu xấu nói nhẹ, không doạ.
 
 const PI = Math.PI, F = Math.floor
@@ -99,6 +106,100 @@ const SAO_TEXT: string[] = [
 const SAO_NAM = [8, 0, 1, 2, 3, 4, 5, 6, 7]
 const SAO_NU = [2, 6, 5, 8, 7, 1, 0, 4, 3]
 
+// Bát hạn theo thứ tự nam đi xuôi (nữ đi ngược)
+export const HAN = ['Huỳnh Tuyền', 'Tam Kheo', 'Ngũ Mộ', 'Thiên Tinh', 'Toán Tận', 'Thiên La', 'Địa Võng', 'Diêm Vương'] as const
+const HAN_TEXT: string[] = [
+  'để ý sức khoẻ, việc lớn đừng ôm một mình.',
+  'tay chân dễ va quẹt, đi đường chậm lại một nhịp.',
+  'dễ hao tiền vặt, giữ ví chặt hơn một chút.',
+  'dễ dính thị phi, giấy tờ đọc kỹ rồi hãy ký.',
+  'tiền vào rồi dễ ra, đừng đầu tư theo phong trào.',
+  'hay lo vặt, việc gì xong việc nấy là nhẹ đầu.',
+  'tránh chuyện giấy tờ mập mờ, thẳng thắn là qua.',
+  'người thân ở xa, nhớ gọi điện hỏi thăm nhiều hơn.',
+]
+function hanOf(tuoiMu: number, g: 'nam' | 'nu'): number {
+  const n = tuoiMu - Math.floor(tuoiMu / 10)
+  return (((g === 'nam' ? n - 1 : 69 - n) % 8) + 8) % 8
+}
+
+const KIM_LAU: Record<number, string> = {1: 'Kim Lâu Thân', 3: 'Kim Lâu Thê', 6: 'Kim Lâu Tử', 8: 'Kim Lâu Lục Súc'}
+const HOANG_OC = ['Nhất Cát', 'Nhì Nghi', 'Tam Địa Sát', 'Tứ Tấn Tài', 'Ngũ Thọ Tử', 'Lục Hoang Ốc']
+const HOANG_OC_TOT = [true, true, false, true, false, false]
+function hoangOc(tuoiMu: number): number {
+  return (Math.floor(tuoiMu / 10) - 1 + (tuoiMu % 10)) % 6
+}
+
+// Bốn mặt: mỗi mặt 4 mức (2–5 sao)
+type AspectKey = 'cong' | 'tai' | 'tinh' | 'khoe'
+const ASPECT_LABEL: Record<AspectKey, string> = {cong: 'Công danh', tai: 'Tài lộc', tinh: 'Tình duyên', khoe: 'Sức khoẻ'}
+const ASPECT_TEXT: Record<AspectKey, [string, string, string, string]> = {
+  cong: [
+    'Năm giữ ghế: chưa vội nhảy việc, làm chắc từng bước là qua.',
+    'Bình bình mà chắc: giữ nhịp, học thêm một nghề tay trái là đẹp.',
+    'Đường thuận: làm đều tay là có tiếng, cuối năm dễ có tin vui.',
+    'Năm bứt tốc: việc mới cứ nhận, người cần thấy đều đang nhìn.',
+  ],
+  tai: [
+    'Ví dễ mỏng: món gì muốn mua cứ để qua một đêm, khoan cho vay lớn.',
+    'Đủ tiêu, dư chút ít. Ghi lại chi tiêu là ví tự dày lên.',
+    'Thu nhập khá, có khoản bất ngờ. Để dành một phần cho Tết sau.',
+    'Tiền vào cửa trước, lộc vào cửa sau. Nhớ mua thêm heo đất.',
+  ],
+  tinh: [
+    'Dễ hiểu lầm vặt: nói chậm, nghe nhiều, đừng nhắn tin lúc đang giận.',
+    'Êm êm: mỗi ngày hỏi han nhau một câu là đủ ấm.',
+    'Tình cảm êm, nhà cửa vui. Hẹn nhau cuối tuần đều đặn là thêm điểm.',
+    'Duyên tới tận cửa: ai một mình thì mở lòng, ai có đôi thì ngọt như mứt.',
+  ],
+  khoe: [
+    'Để ý giấc ngủ và tay chân, khám tổng quát đầu năm cho yên tâm.',
+    'Giữ nhịp ăn ngủ là ổn. Đi bộ 20 phút mỗi ngày là quà cho mình.',
+    'Sức khoẻ ổn, chỉ cần ngủ đủ giấc và bớt trà sữa.',
+    'Khoẻ như Mướp sau bữa cá: năm hợp bắt đầu một môn thể thao mới.',
+  ],
+}
+// Sao: tốt +1 (Thái Dương, Thái Âm, Mộc Đức), vừa 0, cần giữ −1 (La Hầu, Kế Đô, Thái Bạch). Thứ tự như SAO
+const SAO_DIEM = [-1, 0, 0, -1, 1, 0, -1, 1, 1]
+// Sao, hạn nghiêng riêng từng mặt
+const SAO_MAT: Partial<Record<AspectKey, number>>[] = [
+  {cong: -1}, {}, {tai: 1}, {tai: -1}, {cong: 1, khoe: 1}, {tinh: -1}, {tinh: -1, cong: 1}, {tinh: 1}, {tinh: 1, khoe: 1},
+]
+const HAN_MAT: Partial<Record<AspectKey, number>>[] = [{khoe: -1}, {khoe: -1}, {tai: -1}, {cong: -1}, {tai: -1}, {cong: -1}, {cong: -1}, {tinh: -1}]
+// Tuổi với năm Mùi theo con giáp: hợp +1, xung / hại −1
+const TUOI_DIEM = [-1, -1, 0, 1, -1, 0, 1, 0, 0, 0, -1, 1]
+const MENH_DIEM: Record<Element, number> = {Mộc: 1, Thổ: 1, Kim: 0, Thủy: 0, Hỏa: -1}
+
+const NEN_LAM: Record<Element, string> = {
+  Mộc: 'Bắt đầu việc mới, trồng một cái cây, học thêm một kỹ năng.',
+  Kim: 'Giúp người nhưng nhớ giữ phần mình, mở thêm một khoản tiết kiệm.',
+  Thủy: 'Đi đây đi đó, kết thêm bạn mới, đi biển một chuyến.',
+  Hỏa: 'Uống trà, đi bộ buổi sáng. Việc lớn chờ đầu óc nguội rồi quyết.',
+  Thổ: 'Nhận vai cầm trịch việc nhóm, mua sắm đồ bền dùng lâu.',
+}
+// Theo con giáp với năm Mùi
+const NEN_TRANH: string[] = [
+  'Ký giấy tờ khi chưa đọc kỹ, tin lời ngọt quá nhanh.',
+  'Đổi việc lớn, chuyển nhà vội trong nửa đầu năm.',
+  'Ngồi chờ thời: năm nay tự chủ động thì mới có.',
+  'Hứa với quá nhiều người cùng lúc.',
+  'Cãi tay đôi, nhất là trên mạng.',
+  'Ngồi chờ thời: năm nay tự chủ động thì mới có.',
+  'Hứa với quá nhiều người cùng lúc.',
+  'Vội vàng việc lớn đầu năm. Năm tuổi cứ chậm mà chắc.',
+  'Ngồi chờ thời: năm nay tự chủ động thì mới có.',
+  'Ngồi chờ thời: năm nay tự chủ động thì mới có.',
+  'Cãi tay đôi, nhất là trên mạng.',
+  'Hứa với quá nhiều người cùng lúc.',
+]
+
+// Mùng 1 Tết: giống nhau cho mọi người
+export const XUAT_HANH = {
+  ngay: 'Mùng 1 Tết (thứ Bảy 6/2/2027) là ngày Bính Thìn.',
+  huong: 'Hỷ thần ở Tây Nam, Tài thần ở chính Đông.',
+  gio: 'Giờ đẹp: Thìn 7–9h, Tỵ 9–11h, Thân 15–17h, Dậu 17–19h.',
+}
+
 export type Gender = 'nam' | 'nu' | 'khac'
 export type Profile = {name: string; d: number; m: number; y: number; g: Gender}
 
@@ -114,6 +215,14 @@ export type Fortune = {
   menh: string
   colors: string
   numbers: string
+  tuoiMu: number
+  han: string | null
+  aspects: {label: string; stars: number; text: string}[]
+  // Cưới hỏi, làm nhà theo lệ xem tuổi (Kim Lâu, Hoang Ốc, Tam Tai); null khi chưa tới tuổi
+  cuoi: {ok: boolean; text: string} | null
+  nha: {ok: boolean; text: string} | null
+  nenLam: string
+  nenTranh: string
 }
 
 const YEAR = 2027
@@ -131,6 +240,44 @@ export function fortuneOf(p: Profile): Fortune {
   const element = napAm.split(' ').pop() as Element
   const tuoiMu = YEAR - ly + 1
   const sao = p.g === 'khac' ? null : (p.g === 'nam' ? SAO_NAM : SAO_NU)[tuoiMu % 9]
+  // Hạn tính từ 10 tuổi mụ, cần giới tính như sao
+  const han = p.g === 'khac' || tuoiMu < 10 ? null : hanOf(tuoiMu, p.g)
+  // Mốc giữa 4 sao: thiệp Tết nghiêng về vui, sao/hạn/tuổi xấu kéo xuống tối đa còn 2
+  const base = {cong: 4, tai: 4, tinh: 4, khoe: 4}
+  const sd = sao === null ? 0 : SAO_DIEM[sao]
+  base.cong += sd + TUOI_DIEM[chi]
+  base.tai += sd + MENH_DIEM[element]
+  base.tinh += TUOI_DIEM[chi]
+  base.khoe += MENH_DIEM[element]
+  for (const bonus of [sao === null ? {} : SAO_MAT[sao], han === null ? {} : HAN_MAT[han]])
+    for (const [k, v] of Object.entries(bonus) as [AspectKey, number][]) base[k] += v
+  const aspects = (Object.keys(base) as AspectKey[]).map((k) => {
+    const stars = Math.min(5, Math.max(2, base[k]))
+    return {label: ASPECT_LABEL[k], stars, text: ASPECT_TEXT[k][stars - 2]}
+  })
+  const kimLau = KIM_LAU[tuoiMu % 9] ?? null
+  const tamTai = chi === 11 || chi === 3 || chi === 7
+  const oc = hoangOc(tuoiMu)
+  const flags = (list: (string | null)[]) => list.filter(Boolean).join(', ')
+  // Lệ cũ hay xem Kim Lâu theo tuổi cô dâu; nam thì ghi chú thêm
+  const cuoiBad = flags([kimLau ? `phạm ${kimLau}` : null, tamTai ? 'đang Tam Tai' : null])
+  const cuoi =
+    tuoiMu < 18
+      ? null
+      : {
+          ok: !cuoiBad,
+          text:
+            (cuoiBad ? `Tuổi mụ ${tuoiMu}: ${cuoiBad}. Nhiều nhà vẫn cưới, chỉ chọn ngày kỹ hơn.` : `Tuổi mụ ${tuoiMu}: không phạm Kim Lâu, không Tam Tai. Hợp cưới hỏi.`) +
+            (p.g === 'nam' ? ' Lệ cũ thường xem theo tuổi cô dâu.' : ''),
+        }
+  const nhaBad = flags([kimLau ? `phạm ${kimLau}` : null, HOANG_OC_TOT[oc] ? null : `cung ${HOANG_OC[oc]}`, tamTai ? 'đang Tam Tai' : null])
+  const nha =
+    tuoiMu < 18
+      ? null
+      : {
+          ok: !nhaBad,
+          text: nhaBad ? `${nhaBad[0].toUpperCase()}${nhaBad.slice(1)}. Lệ cũ hay mượn tuổi người khác đứng ra động thổ.` : `Cung ${HOANG_OC[oc]}, không phạm Kim Lâu, không Tam Tai. Hợp làm nhà.`,
+        }
   return {
     lunarYear: ly,
     canChi: `${CAN[(ly + 6) % 10]} ${CHI[chi]}`,
@@ -143,5 +290,12 @@ export function fortuneOf(p: Profile): Fortune {
     menh: `Mệnh ${element}. ${MENH[element].text}`,
     colors: MENH[element].colors,
     numbers: MENH[element].numbers,
+    tuoiMu,
+    han: han === null ? null : `Hạn ${HAN[han]}: ${HAN_TEXT[han]}`,
+    aspects,
+    cuoi,
+    nha,
+    nenLam: NEN_LAM[element],
+    nenTranh: NEN_TRANH[chi],
   }
 }

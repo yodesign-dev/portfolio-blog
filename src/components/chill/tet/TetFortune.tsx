@@ -15,7 +15,7 @@ import {createPortal} from 'react-dom'
 import {cleanName, NAME_MAX} from './link'
 import {drawLocIndex, LOC_ICONS, LOC_TILE, LOCS, TIER_LABEL, type LocTier} from './loc'
 import {MuopThay, Pixels, tetFont, tetGoldBtn, tetPanel} from './TetFrame'
-import {CHI, fortuneOf, validDate, type Fortune, type Gender, type Profile} from './tuvi'
+import {CHI, fortuneOf, validDate, XUAT_HANH, type Fortune, type Gender, type Profile} from './tuvi'
 
 const PROFILE_KEY = 'chill-tet-tuoi'
 const queKey = (cardKey: string) => `chill-tet-loc:${cardKey}`
@@ -82,36 +82,158 @@ function LocSlip({i, className = '', trail}: {i: number; className?: string; tra
 }
 
 // Lá số: tuổi + mệnh, sao, tuổi với năm Mùi, mệnh với năm, màu và số hợp. bare: nằm trong tờ giấy cuộn (không nền riêng)
-function LaSo({fortune, name, onForget, bare = false}: {fortune: Fortune; name: string; onForget: () => void; bare?: boolean}) {
+// Lá số 3 tab (duyệt 09/12): Tổng quan · Bốn mặt · Bí kíp. Tên + tuổi luôn hiện; nội dung tab cuộn bên trong
+// để tờ giấy vẫn vừa một màn. Tab theo mẫu WAI-ARIA: mũi tên trái/phải đổi tab.
+const LASO_TABS = ['Tổng quan', 'Bốn mặt', 'Bí kíp'] as const
+
+function Row({k, children}: {k: ReactNode; children: ReactNode}) {
   return (
-    <aside aria-label="Lá số đầu năm" className={bare ? 'mt-1' : `px-[4cqw] py-[3.5cqw] ${CREAM}`}>
-      {!bare && <span className={LABEL}>Thầy Mướp phán</span>}
-      <p className={`mt-0.5 text-[max(17px,4.8cqw)] font-black leading-tight ${bare ? 'text-center' : ''}`}>{name ? `Cho ${name}` : 'Lá số đầu năm của bạn'}</p>
-      <p className={`text-[max(12px,3.4cqw)] font-semibold text-[#a5524a] ${bare ? 'text-center' : ''}`}>
-        Tuổi {fortune.canChi} · mệnh {fortune.napAm}
+    <div className="border-t border-[#e8c99a] pt-[1.6cqw] first:border-t-0 first:pt-0">
+      <dt className="text-[max(11px,3cqw)] font-extrabold uppercase tracking-[0.08em] text-[#b3262c]">{k}</dt>
+      <dd className="font-semibold">{children}</dd>
+    </div>
+  )
+}
+
+function Stars({n}: {n: number}) {
+  return (
+    <span role="img" aria-label={`${n} trên 5 sao`} className="ml-2 whitespace-nowrap text-[max(13px,3.6cqw)] tracking-[0.08em]">
+      <span className="text-[#e0a526]">{'★'.repeat(n)}</span>
+      <span className="text-[#ecd3a6]">{'★'.repeat(5 - n)}</span>
+    </span>
+  )
+}
+
+function Verdict({ok}: {ok: boolean}) {
+  return (
+    <span className={`ml-2 rounded-full px-2 py-px align-[1px] text-[max(10px,2.7cqw)] font-extrabold normal-case tracking-normal ${ok ? 'bg-[#2f7d4a]/15 text-[#2f6b3a]' : 'bg-[#b3262c]/12 text-[#b3262c]'}`}>
+      {ok ? 'Hợp' : 'Xem kỹ'}
+    </span>
+  )
+}
+
+function LaSoTabs({fortune, name, onForget, className = '', style}: {fortune: Fortune; name: string; onForget: () => void; className?: string; style?: CSSProperties}) {
+  const [tab, setTab] = useState(0)
+  const uid = useId()
+  const panelRef = useRef<HTMLDivElement>(null)
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const pick = (n: number, focus = false) => {
+    setTab(n)
+    panelRef.current?.scrollTo({top: 0})
+    if (focus) tabRefs.current[n]?.focus()
+  }
+  const f = fortune
+  return (
+    <div className={`flex min-h-0 flex-1 flex-col ${className}`} style={style}>
+      <p className="mt-0.5 text-center text-[max(17px,4.8cqw)] font-black leading-tight">{name ? `Cho ${name}` : 'Lá số đầu năm của bạn'}</p>
+      <p className="text-center text-[max(12px,3.4cqw)] font-semibold text-[#a5524a]">
+        Tuổi {f.canChi} · mệnh {f.napAm}
       </p>
-      <dl className="tet-laso-dl mt-[2.4cqw] flex flex-col gap-[1.8cqw] text-[max(13px,3.6cqw)] leading-snug">
-        {[
-          ['Sao chiếu mệnh', fortune.saoText],
-          [`Tuổi ${CHI[fortune.chi]}`, fortune.tuoi],
-          ['Mệnh với năm', fortune.menh],
-          ['Màu và số hợp', `${fortune.colors} · số ${fortune.numbers}`],
-        ]
-          .filter((r): r is [string, string] => !!r[1])
-          .map(([k, v]) => (
-            <div key={k} className="border-t border-[#e8c99a] pt-[1.6cqw]">
-              <dt className="text-[max(11px,3cqw)] font-extrabold uppercase tracking-[0.08em] text-[#b3262c]">{k}</dt>
-              <dd className="font-semibold">{v}</dd>
-            </div>
-          ))}
-      </dl>
-      <p className="mt-[2.4cqw] text-[max(11px,3cqw)] font-medium text-[#a5524a]">
-        Mướp phán cho vui. Tuổi bạn nhập chỉ nằm trên máy này.{' '}
-        <button type="button" onClick={onForget} className="font-bold underline underline-offset-2">
-          Xoá thông tin của tôi
-        </button>
-      </p>
-    </aside>
+      <div
+        role="tablist"
+        aria-label="Lá số đầu năm"
+        className="mt-[2.4cqw] grid shrink-0 grid-cols-3 gap-1 rounded-xl bg-[#f1d9ad] p-1"
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+          e.preventDefault()
+          pick((tab + (e.key === 'ArrowRight' ? 1 : LASO_TABS.length - 1)) % LASO_TABS.length, true)
+        }}
+      >
+        {LASO_TABS.map((t, n) => (
+          <button
+            key={t}
+            ref={(el) => {
+              tabRefs.current[n] = el
+            }}
+            type="button"
+            role="tab"
+            id={`${uid}-t${n}`}
+            aria-selected={tab === n}
+            aria-controls={`${uid}-p`}
+            tabIndex={tab === n ? 0 : -1}
+            onClick={() => pick(n)}
+            className={`min-h-9 rounded-lg px-1 text-[max(13px,3.5cqw)] font-extrabold transition ${tab === n ? 'bg-[#b3262c] text-[#fff4dc] shadow-[0_2px_0_#7a1218]' : 'text-[#a5524a] hover:bg-[#fff3da]/60'}`}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+      <div
+        ref={panelRef}
+        role="tabpanel"
+        id={`${uid}-p`}
+        aria-labelledby={`${uid}-t${tab}`}
+        tabIndex={0}
+        className="tet-laso-panel -mr-[2.5cqw] mt-[2.4cqw] min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3 pr-[2.5cqw] text-[max(13px,3.6cqw)] leading-snug outline-none [mask-image:linear-gradient(to_bottom,black_calc(100%-14px),transparent)]"
+      >
+        <dl className="flex flex-col gap-[1.8cqw]">
+          {tab === 0 && (
+            <>
+              <Row k="Sao chiếu mệnh">{f.saoText ?? 'Chọn Nam hoặc Nữ ở ô nhập tuổi để thầy xem sao và hạn (sao tính riêng nam, nữ).'}</Row>
+              {f.han && <Row k="Hạn năm">{f.han}</Row>}
+              <Row k={`Tuổi ${CHI[f.chi]}`}>{f.tuoi}</Row>
+              <Row k="Mệnh với năm">{f.menh}</Row>
+            </>
+          )}
+          {tab === 1 &&
+            f.aspects.map((a) => (
+              <Row
+                key={a.label}
+                k={
+                  <>
+                    {a.label}
+                    <Stars n={a.stars} />
+                  </>
+                }
+              >
+                {a.text}
+              </Row>
+            ))}
+          {tab === 2 && (
+            <>
+              {f.cuoi && (
+                <Row
+                  k={
+                    <>
+                      Cưới hỏi
+                      <Verdict ok={f.cuoi.ok} />
+                    </>
+                  }
+                >
+                  {f.cuoi.text}
+                </Row>
+              )}
+              {f.nha && (
+                <Row
+                  k={
+                    <>
+                      Làm nhà
+                      <Verdict ok={f.nha.ok} />
+                    </>
+                  }
+                >
+                  {f.nha.text}
+                </Row>
+              )}
+              <Row k="Xuất hành mùng 1">
+                {XUAT_HANH.ngay} {XUAT_HANH.huong} {XUAT_HANH.gio}
+              </Row>
+              <Row k="Màu và số hợp">
+                {f.colors} · số {f.numbers}
+              </Row>
+              <Row k="Nên làm">{f.nenLam}</Row>
+              <Row k="Nên tránh">{f.nenTranh}</Row>
+            </>
+          )}
+        </dl>
+        <p className="mt-[2.4cqw] text-[max(11px,3cqw)] font-medium text-[#a5524a]">
+          Mướp phán cho vui. Tuổi bạn nhập chỉ nằm trên máy này.{' '}
+          <button type="button" onClick={onForget} className="font-bold underline underline-offset-2">
+            Xoá thông tin của tôi
+          </button>
+        </p>
+      </div>
+    </div>
   )
 }
 
@@ -400,9 +522,10 @@ function Ritual({
       )}
 
       {beat === 'scroll' && (
-        <div className="flex min-h-full flex-col items-center justify-center px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[min(72px,9.5dvh)] [@media(max-height:620px)]:pb-3 [@media(max-height:620px)]:pt-2">
+        <div className={`flex ${fortune ? 'h-full' : 'min-h-full'} flex-col items-center justify-center px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[min(72px,9.5dvh)] [@media(max-height:620px)]:pb-3 [@media(max-height:620px)]:pt-2`}>
           {/* Tờ giấy cuộn: thanh gỗ trên, giấy kem viền đỏ mở dần xuống, thanh gỗ dưới đi theo mép giấy */}
-          <div className="tet-scroll-wrap relative w-full max-w-[400px] [container-type:inline-size]">
+          {/* Có lá số: tờ giấy cao đúng phần màn còn lại (tối đa 780px), nội dung tab cuộn bên trong */}
+          <div className={`tet-scroll-wrap relative w-full max-w-[400px] [container-type:inline-size] ${fortune ? 'flex max-h-[780px] min-h-0 flex-1 flex-col' : ''}`}>
             {/* Mướp ngồi vắt vẻo trên thanh gỗ khoe công (không che nút ở dưới) */}
             <div aria-hidden className="tet-peek pointer-events-none absolute -top-[60px] right-[6%] z-20 flex items-end gap-1 [@media(max-height:620px)]:hidden">
               <span className="mb-8 rounded-xl rounded-br-none bg-[#fff4dc] px-2.5 py-1.5 text-[12px] font-extrabold text-[#7a1218] shadow-[0_3px_0_#d9a441]">Thầy phán rồi đó!</span>
@@ -410,22 +533,20 @@ function Ritual({
                 <PoseImg n={3} />
               </div>
             </div>
-            <div aria-hidden className="tet-rod relative z-10 mx-auto h-4 w-[104%] -translate-x-[2%] rounded-full bg-[#8a4b1c] shadow-[inset_0_3px_0_#b06a2c,0_4px_8px_rgba(0,0,0,0.5)] before:absolute before:-left-1 before:top-[-3px] before:size-[22px] before:rounded-full before:bg-[#e9a93a] after:absolute after:-right-1 after:top-[-3px] after:size-[22px] after:rounded-full after:bg-[#e9a93a]" />
-            <div className="tet-unroll overflow-hidden">
-              <div className="tet-paper border-x-4 border-[#b3262c] bg-[#fff3da] px-[5cqw] pb-[5cqw] pt-[4cqw] text-[#7a1218]">
+            <div aria-hidden className="tet-rod relative z-10 shrink-0 mx-auto h-4 w-[104%] -translate-x-[2%] rounded-full bg-[#8a4b1c] shadow-[inset_0_3px_0_#b06a2c,0_4px_8px_rgba(0,0,0,0.5)] before:absolute before:-left-1 before:top-[-3px] before:size-[22px] before:rounded-full before:bg-[#e9a93a] after:absolute after:-right-1 after:top-[-3px] after:size-[22px] after:rounded-full after:bg-[#e9a93a]" />
+            <div className={`tet-unroll overflow-hidden ${fortune ? 'flex min-h-0 flex-1 flex-col' : ''}`}>
+              <div className={`tet-paper ${fortune ? 'tet-paper-tabs flex min-h-0 flex-1 flex-col' : ''} border-x-4 border-[#b3262c] bg-[#fff3da] px-[5cqw] pb-[5cqw] pt-[4cqw] text-[#7a1218]`}>
                 <h2 ref={head} tabIndex={-1} className="tet-line text-center text-[max(11px,3cqw)] font-extrabold uppercase tracking-[0.3em] text-[#b3262c] outline-none" style={{animationDelay: '0.35s'}}>
                   Thầy Mướp phán
                 </h2>
                 {fortune ? (
-                  <div className="tet-line tet-p-laso" style={{animationDelay: '0.5s'}}>
-                    <LaSo fortune={fortune} name={name} onForget={onForget} bare />
-                  </div>
+                  <LaSoTabs fortune={fortune} name={name} onForget={onForget} className="tet-line tet-p-laso" style={{animationDelay: '0.5s'}} />
                 ) : (
                   <p className="tet-line tet-p-laso mt-2 text-center text-[max(16px,4.6cqw)] font-black" style={{animationDelay: '0.5s'}}>
                     Quẻ đầu năm của bạn
                   </p>
                 )}
-                <div className="tet-line tet-p-slip mt-[3cqw]" style={{animationDelay: '0.75s'}}>
+                <div className="tet-line tet-p-slip mt-[3cqw] shrink-0" style={{animationDelay: '0.75s'}}>
                   <LocSlip i={i} />
                 </div>
                 {!fortune && onAskTuvi && (
@@ -442,8 +563,8 @@ function Ritual({
                 </div>
               </div>
             </div>
-            <div aria-hidden className="tet-rod relative z-10 mx-auto h-4 w-[104%] -translate-x-[2%] rounded-full bg-[#8a4b1c] shadow-[inset_0_3px_0_#b06a2c,0_4px_8px_rgba(0,0,0,0.5)] before:absolute before:-left-1 before:top-[-3px] before:size-[22px] before:rounded-full before:bg-[#e9a93a] after:absolute after:-right-1 after:top-[-3px] after:size-[22px] after:rounded-full after:bg-[#e9a93a]" />
-            <div className="tet-act-out tet-line mt-6 flex items-center gap-3 [@media(max-height:620px)]:mt-3" style={{animationDelay: '1s'}}>
+            <div aria-hidden className="tet-rod relative z-10 shrink-0 mx-auto h-4 w-[104%] -translate-x-[2%] rounded-full bg-[#8a4b1c] shadow-[inset_0_3px_0_#b06a2c,0_4px_8px_rgba(0,0,0,0.5)] before:absolute before:-left-1 before:top-[-3px] before:size-[22px] before:rounded-full before:bg-[#e9a93a] after:absolute after:-right-1 after:top-[-3px] after:size-[22px] after:rounded-full after:bg-[#e9a93a]" />
+            <div className="tet-act-out tet-line mt-6 flex shrink-0 items-center gap-3 [@media(max-height:620px)]:mt-3" style={{animationDelay: '1s'}}>
               {khoe}
               <button type="button" onClick={onDone} className={`h-14 flex-1 rounded-2xl text-[17px] [@media(max-height:620px)]:h-12 ${tetGoldBtn}`}>
                 {instant ? 'Đóng' : doneLabel}
@@ -651,7 +772,9 @@ const FORTUNE_CSS = `
 .tet-p-act{grid-column:2;grid-row:4;display:flex!important;flex-direction:column-reverse;align-items:stretch!important;gap:8px!important;margin-top:10px}
 .tet-p-act>*{width:100%;flex:none!important}
 .tet-p-act .rounded-full{color:#7a1218!important;border-color:#c98a3a!important;font-size:14px!important;justify-content:center}
-.tet-laso-dl{display:grid!important;grid-template-columns:1fr 1fr;column-gap:14px;row-gap:6px!important;font-size:13px!important;line-height:1.3!important}
+.tet-paper-tabs{display:grid!important;grid-template-rows:auto auto auto minmax(0,1fr)}
+.tet-paper-tabs .tet-p-laso{min-height:0;align-self:stretch}
+.tet-laso-panel{font-size:13px!important;line-height:1.35!important}
 .tet-act-out{display:none!important}
 }
 @media (prefers-reduced-motion:reduce){.tet-shine,.tet-pop-in,.tet-shake-hard,.tet-jiggle,.tet-glint,.tet-slide,.tet-laugh,.tet-fly,.tet-quake,.tet-flash,.tet-bop,.tet-spin,.tet-unroll,.tet-line,.tet-peek{animation:none}}
