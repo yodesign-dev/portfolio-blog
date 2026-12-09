@@ -39,7 +39,7 @@ export type AnalyticsEvent =
   // open: mở phần soạn thiệp, from = welcome (tab màn chào) · topbar (nút 🧧) · menu (Thực đơn › Khác) · link (?tet=1)
   // group / shuffle / theme: các bước soạn · send: bấm Gửi thiệp · copy / share / facebook: cách gửi đi
   // view: mở link thiệp (thấy phong bao) · unwrap: bấm Mở thiệp · reply: bấm "Gửi lại một thiệp"
-  | {name: 'Chill Tet'; props: {action: 'open' | 'group' | 'shuffle' | 'theme' | 'send' | 'copy' | 'share' | 'facebook' | 'view' | 'unwrap' | 'reply'; from?: 'welcome' | 'topbar' | 'menu' | 'link'; group?: string; theme?: string}}
+  | {name: 'Chill Tet'; props: {action: 'open' | 'group' | 'shuffle' | 'theme' | 'send' | 'copy' | 'share' | 'facebook' | 'view' | 'unwrap' | 'reply'; from?: 'welcome' | 'topbar' | 'menu' | 'link'; group?: string; theme?: string; channel?: string}}
   | {name: 'Chill Lang'; props: {lang: 'en' | 'vi'}}
   // Đồng hồ phin: bắt đầu / làm xong / dừng giữa chừng
   | {name: 'Chill Focus'; props: {action: 'open' | 'start' | 'done' | 'stop' | 'break-start' | 'break-done' | 'break-skip' | 'auto-on' | 'auto-off' | 'pause' | 'resume' | 'compact' | 'music-start' | 'music-reroll' | 'music-save'; break?: 'short' | 'long'; minutes?: number; music?: 'suggest' | 'list' | 'current'; mood?: string; ui?: 'lite' | 'full'; quick?: boolean}}

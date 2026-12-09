@@ -2,13 +2,15 @@
 
 // Soạn thiệp "Mướp chúc Tết" (khung xám G1–G3, duyệt 04/12/2026; bỏ giọng đọc 08/12):
 // G1 chọn 1 trong 5 nhóm → G2 một màn: câu ngẫu nhiên + "Đổi câu", 6 theme, ô tên, "Gửi thiệp"
-// → G3 gửi đi: "Sao chép link" là nút chính, kèm bảng chia sẻ của máy (Zalo, Messenger…) và Facebook.
+// → G3 gửi đi (phương án A, 09/12/2026): thiệp lớn + dòng ký tên, một nút "Gửi thiệp" (bảng chia sẻ
+//   của máy) trên điện thoại; máy tính là Zalo / Messenger / Facebook + "Chép link" (xem TetShare).
 // Dùng ở 2 chỗ: tab "Mướp chúc Tết" trên màn chào và ngăn 🧧 trong quán (TetSheet).
 import Image from 'next/image'
 import {useEffect, useRef, useState} from 'react'
 import {trackEvent} from '@/lib/analytics'
 import {cardLink, cleanName, NAME_MAX} from './link'
 import {TetCard} from './TetCard'
+import {TetShare, type ShareChannel} from './TetShare'
 import {GroupIcon, tetFocus, tetFont, tetGhostBtn, tetGoldBtn} from './TetFrame'
 import {defaultThemeFor, TET_THEMES, type TetTheme} from './themes'
 import {TET_GROUPS, wishesOf, type TetGroup, type TetWish} from './wishes'
@@ -33,9 +35,7 @@ export function TetComposer({from, onEnterCafe, titleId}: {from: TetFrom; onEnte
   const [wish, setWish] = useState<TetWish | null>(null)
   const [theme, setTheme] = useState<TetTheme>(TET_THEMES[0])
   const [name, setName] = useState('')
-  const [link, setLink] = useState('')
-  const [copied, setCopied] = useState(false)
-  const [canShare, setCanShare] = useState(false)
+  const [editName, setEditName] = useState(false)
   const headRef = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
@@ -43,7 +43,6 @@ export function TetComposer({from, onEnterCafe, titleId}: {from: TetFrom; onEnte
       /* eslint-disable react-hooks/set-state-in-effect -- đọc localStorage / khả năng của máy sau khi hydrate */
       setName(cleanName(localStorage.getItem(NAME_KEY)))
     } catch {}
-    setCanShare(typeof navigator !== 'undefined' && typeof navigator.share === 'function')
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [])
 
@@ -52,7 +51,7 @@ export function TetComposer({from, onEnterCafe, titleId}: {from: TetFrom; onEnte
     headRef.current?.focus({preventScroll: true})
   }, [step])
 
-  const track = (action: 'group' | 'shuffle' | 'theme' | 'send' | 'copy' | 'share' | 'facebook', extra: {group?: string; theme?: string} = {}) =>
+  const track = (action: 'group' | 'shuffle' | 'theme' | 'send' | 'copy' | 'share', extra: {group?: string; theme?: string; channel?: ShareChannel} = {}) =>
     trackEvent({name: 'Chill Tet', props: {action, from, ...extra}})
 
   const chooseGroup = (g: TetGroup) => {
@@ -63,43 +62,27 @@ export function TetComposer({from, onEnterCafe, titleId}: {from: TetFrom; onEnte
     track('group', {group: g})
   }
 
-  const send = () => {
-    if (!wish) return
+  const saveName = () => {
     const clean = cleanName(name)
     try {
       localStorage.setItem(NAME_KEY, clean)
     } catch {}
     setName(clean)
-    setLink(cardLink(window.location.origin, {wish, theme, name: clean}))
-    setCopied(false)
+    return clean
+  }
+
+  const send = () => {
+    if (!wish) return
+    // Chưa có tên: mở sẵn ô ký tên ở bước gửi để thiệp không đi mà không biết ai gửi
+    setEditName(!saveName())
     setStep('send')
     track('send', {group: wish.group, theme: theme.id})
   }
 
-  const shareText = cleanName(name) ? `${cleanName(name)} gửi bạn một thiệp Tết 🧧` : 'Bạn có một thiệp Tết 🧧'
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link)
-    } catch {
-      // Trình duyệt chặn clipboard (một số trình duyệt trong app): chọn sẵn ô link để khách tự sao chép
-      document.getElementById('tet-link')?.focus()
-      ;(document.getElementById('tet-link') as HTMLInputElement | null)?.select()
-      return
-    }
-    setCopied(true)
-    track('copy', {group: wish?.group, theme: theme.id})
-    window.setTimeout(() => setCopied(false), 2000)
-  }
-
-  const share = async () => {
-    try {
-      await navigator.share({title: 'Mướp chúc Tết', text: shareText, url: link})
-      track('share', {group: wish?.group, theme: theme.id})
-    } catch {
-      // Khách đóng bảng chia sẻ: không làm gì
-    }
-  }
+  const signed = cleanName(name)
+  // Link tính theo tên đang ký: sửa tên ở bước gửi là link đổi theo (bước gửi chỉ có sau cú bấm, không chạy trên server)
+  const link = step === 'send' && wish ? cardLink(window.location.origin, {wish, theme, name: signed}) : ''
+  const shareText = signed ? `${signed} gửi bạn một thiệp Tết 🧧` : 'Bạn có một thiệp Tết 🧧'
 
   const heading = `${tetFont.className} text-[22px] font-black leading-tight tracking-[-0.01em] text-[#fff4dc] outline-none [text-shadow:0_3px_0_#5a0c10]`
 
@@ -250,75 +233,61 @@ export function TetComposer({from, onEnterCafe, titleId}: {from: TetFrom; onEnte
               <h2 ref={headRef} tabIndex={-1} id={titleId} className={heading}>
                 Thiệp đã sẵn sàng
               </h2>
-              <p className="text-sm font-medium text-[#f6c9c0]">Còn một bước: gửi link này cho bạn bè.</p>
+              <p className="text-sm font-medium text-[#f6c9c0]">Xem lại tên rồi gửi cho bạn bè nhé.</p>
             </div>
           </div>
 
-          <div className="mx-auto w-full max-w-[214px] rounded-[12px] bg-[#fff3da] p-1.5 shadow-[0_4px_0_#d9a441,0_20px_40px_-18px_rgba(0,0,0,0.9)]">
-            <TetCard theme={theme} wish={wish} name={cleanName(name)} still className="h-[300px] rounded-md" />
+          <div className="mx-auto w-full max-w-[236px] rounded-[12px] bg-[#fff3da] p-1.5 shadow-[0_4px_0_#d9a441,0_20px_40px_-18px_rgba(0,0,0,0.9)]">
+            <TetCard theme={theme} wish={wish} name={signed} still className="h-[330px] rounded-md" />
           </div>
 
-          {/* Hướng dẫn gửi theo từng bước: khách lớn tuổi không quen "chia sẻ link" vẫn làm theo được */}
-          <div id="tet-link-hint" className="rounded-xl border border-[#f2c14e]/35 bg-black/20 px-4 py-3.5 text-[13.5px] leading-relaxed">
-            <p className="font-extrabold text-[#ffd877]">Cách gửi thiệp cho bạn bè</p>
-            <ol className="mt-1.5 flex flex-col gap-1.5 text-[#fff4dc]">
-              <li className="flex gap-2">
-                <span aria-hidden className="font-extrabold text-[#ffd877]">1.</span>
-                <span>
-                  Bấm nút <b className="font-extrabold">Sao chép link</b> ở dưới.
-                </span>
-              </li>
-              <li className="flex gap-2">
-                <span aria-hidden className="font-extrabold text-[#ffd877]">2.</span>
-                <span>
-                  Mở <b className="font-extrabold">Zalo, Messenger, Facebook, LinkedIn</b> hoặc <b className="font-extrabold">email</b>, dán link vào tin nhắn rồi gửi cho bạn bè.
-                </span>
-              </li>
-            </ol>
-            <p className="mt-2 text-[12.5px] text-[#f6c9c0]">Bạn bè bấm vào link là thấy thiệp, không cần cài app hay đăng nhập.</p>
-          </div>
-          <input
-            id="tet-link"
-            readOnly
-            value={link}
-            aria-label="Link thiệp"
-            aria-describedby="tet-link-hint"
-            onFocus={(e) => e.currentTarget.select()}
-            className="h-11 truncate rounded-xl border border-[#f2c14e]/45 bg-black/25 px-3 font-mono text-[12px] text-[#ffe7b8] focus:border-[#ffd877] focus:outline-none"
+          {/* Ký tên: thẻ có tên thì gọn một dòng "Sửa"; chưa có tên thì mở sẵn ô nhập */}
+          {signed && !editName ? (
+            <div className="-mt-1 flex items-center justify-between gap-3 rounded-xl border border-[#f2c14e]/45 bg-black/20 py-1 pl-3.5 pr-1">
+              <p className="min-w-0 truncate text-[14px] font-medium text-[#f6c9c0]">
+                Ký tên: <b className="font-extrabold text-[#fff4dc]">{signed}</b>
+              </p>
+              <button type="button" onClick={() => setEditName(true)} className={`flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-bold text-[#ffd877] hover:bg-black/20 ${chip}`}>
+                <svg viewBox="0 0 24 24" aria-hidden className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />
+                </svg>
+                Sửa
+              </button>
+            </div>
+          ) : (
+            <label className="-mt-1 flex flex-col gap-1.5">
+              <span className="text-[13px] font-bold text-[#ffe7b8]">Ký tên {!signed && <span className="font-medium text-[#f6c9c0]">· để bạn bè biết thiệp của ai</span>}</span>
+              <input
+                value={name}
+                onChange={(e) => setName(Array.from(e.target.value).slice(0, NAME_MAX).join(''))}
+                onBlur={() => saveName() && setEditName(false)}
+                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                autoFocus={editName && !!signed}
+                maxLength={NAME_MAX * 2}
+                placeholder="Tên bạn, ví dụ: Lan"
+                autoComplete="given-name"
+                enterKeyHint="done"
+                className="h-12 rounded-xl border-2 border-[#ffd877] bg-[#fff3da] px-4 text-[15px] font-semibold text-[#7a1218] placeholder:font-medium placeholder:text-[#b9796a] focus:outline-none focus:ring-2 focus:ring-[#ffd877]/50"
+              />
+            </label>
+          )}
+
+          <TetShare
+            link={link}
+            text={shareText}
+            onShare={(channel) => {
+              saveName()
+              if (channel === 'copy') track('copy', {group: wish.group, theme: theme.id})
+              else track('share', {group: wish.group, theme: theme.id, channel})
+            }}
+            onAnother={() => setStep('group')}
           />
-          <button
-            type="button"
-            onClick={copy}
-            className={`h-14 rounded-[18px] text-[16px] ${tetGoldBtn}`}
-          >
-            <span aria-live="polite">{copied ? 'Đã sao chép ✓' : 'Sao chép link'}</span>
-          </button>
-          <div className={`grid gap-2.5 ${canShare ? 'grid-cols-2' : 'grid-cols-1'}`}>
-            {canShare && (
-              <button type="button" onClick={share} className={`h-12 rounded-xl text-sm ${tetGhostBtn}`}>
-                Gửi qua Zalo, Messenger…
-              </button>
-            )}
-            <a
-              href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => track('facebook', {group: wish.group, theme: theme.id})}
-              className={`flex h-12 items-center justify-center rounded-xl text-sm ${tetGhostBtn}`}
-            >
-              Đăng lên Facebook
-            </a>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm">
-            <button type="button" onClick={() => setStep('group')} className={`rounded-md px-1 py-2 text-[#ffe7b8] underline-offset-4 hover:underline ${chip}`}>
-              Làm thiệp khác
+          <p className="-mt-2 text-center text-[12px] font-medium text-[#f6c9c0]">Bạn bè bấm link là mở thiệp, không cần cài app hay đăng nhập.</p>
+          {onEnterCafe && (
+            <button type="button" onClick={onEnterCafe} className={`-mt-1 self-center rounded-md px-1 py-2 text-sm font-bold text-[#ffd877] underline-offset-4 hover:underline ${chip}`}>
+              Vào quán nghe nhạc →
             </button>
-            {onEnterCafe && (
-              <button type="button" onClick={onEnterCafe} className={`rounded-md px-1 py-2 font-bold text-[#ffd877] underline-offset-4 hover:underline ${chip}`}>
-                Vào quán nghe nhạc →
-              </button>
-            )}
-          </div>
+          )}
         </>
       )}
     </div>

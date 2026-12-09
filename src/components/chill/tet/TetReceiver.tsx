@@ -128,10 +128,22 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
           wish={wish}
           name={name}
           className="tet-card-in h-dvh w-full max-w-[440px] sm:h-[min(820px,calc(100dvh-48px))] sm:rounded-[28px] sm:shadow-[0_40px_90px_-30px_rgba(0,0,0,0.9)]"
+          reveal
           footer={
-            <TetButton theme={theme} onClick={reply}>
-              {tetOn ? 'Gửi lại một thiệp' : 'Vào quán Lofi Pixel Cafe'}
-            </TetButton>
+            // Lời mời chủ động: hỏi trước, nút là việc làm ngay. Hết mùa (Studio tắt) thì mời ghé quán
+            <div className="flex flex-col gap-[3cqw]">
+              <div className="text-center">
+                <p className="text-balance text-[max(15px,4.4cqw)] font-bold leading-snug">
+                  {tetOn ? (name ? `Bạn có muốn gửi lại ${name} một thiệp Tết?` : 'Bạn có muốn gửi thiệp Tết cho bạn bè?') : 'Mướp đang đợi ở quán, ghé nghe nhạc nhé?'}
+                </p>
+                <p className="mt-0.5 text-[max(12px,3.3cqw)] opacity-75">
+                  {tetOn ? 'Mướp viết sẵn lời chúc, bạn chỉ cần chọn người nhận.' : 'Nhạc lofi, tiếng phố và một chú mèo ngủ gật.'}
+                </p>
+              </div>
+              <TetButton theme={theme} onClick={reply}>
+                {tetOn ? '🧧 Gửi thiệp ngay' : 'Vào quán Lofi Pixel Cafe'}
+              </TetButton>
+            </div>
           }
         />
       )}
