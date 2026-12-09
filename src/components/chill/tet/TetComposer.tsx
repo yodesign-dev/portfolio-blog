@@ -16,7 +16,8 @@ import {defaultThemeFor, TET_THEMES, type TetTheme} from './themes'
 import {TET_GROUPS, wishesOf, type TetGroup, type TetWish} from './wishes'
 
 const NAME_KEY = 'chill:tet-name'
-export type TetFrom = 'welcome' | 'topbar' | 'menu' | 'link'
+// link: đến từ nút "Gửi thiệp ngay" của thiệp nhận được (?ref=thiep&tet=1) · lixi: link ngắn /lixi
+export type TetFrom = 'welcome' | 'topbar' | 'menu' | 'link' | 'lixi'
 
 type Step = 'group' | 'compose' | 'send'
 

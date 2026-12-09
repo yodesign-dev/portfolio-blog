@@ -30,3 +30,15 @@ export function readCard(params: {c?: string | string[]; t?: string | string[]; 
   if (!wish) return null
   return {wish, theme: themeById(one(params.t)) ?? defaultThemeFor(wish.group), name: cleanName(one(params.n))}
 }
+
+// Link ngắn cho bài đăng, video: applebin.me/lixi (src/app/lixi/page.tsx). Đưa vào quán với ?ref=lixi để đo.
+// /lixi?ref=yt → ref=lixi-yt (tách được khách từ video / bài đăng). Mùa thiệp tắt (Studio) thì chỉ vào quán:
+// ?tet=1 đè công tắc, nên không được gắn khi chưa tới mùa kẻo thiệp lộ ra trước.
+export const LIXI_REF = 'lixi'
+
+export function lixiTarget(tetOn: boolean, ref?: string | string[]): string {
+  const raw = (Array.isArray(ref) ? ref[0] : ref ?? '').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 20)
+  const q = new URLSearchParams({ref: raw ? `${LIXI_REF}-${raw}` : LIXI_REF})
+  if (tetOn) q.set('tet', '1')
+  return `/chill?${q.toString()}`
+}

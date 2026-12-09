@@ -840,9 +840,11 @@ export function ChillRoom({
     setTetFlag(param ? param === '1' : tetCardOn)
     // Đến từ trang mở thiệp ("Gửi lại một thiệp"): mở sẵn phần soạn thiệp, vào thẳng quán
     if (param === '1') {
-      setTetFrom('link')
+      // Link ngắn /lixi gắn ref=lixi hoặc lixi-<nguồn>; còn lại là "Gửi thiệp ngay" từ thiệp nhận được
+      const from: TetFrom = /^lixi(-|$)/.test(visitRef()) ? 'lixi' : 'link'
+      setTetFrom(from)
       setTetOpen(true)
-      trackEvent({name: 'Chill Tet', props: {action: 'open', from: 'link'}})
+      trackEvent({name: 'Chill Tet', props: {action: 'open', from}})
       // Bỏ ?tet=1 khỏi thanh địa chỉ: tải lại hay chép link quán gửi bạn thì không tự mở ngăn nữa
       const url = new URL(window.location.href)
       url.searchParams.delete('tet')
