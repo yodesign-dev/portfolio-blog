@@ -1,0 +1,59 @@
+// "Lộc của Mướp": lì xì tượng trưng trên trang mở thiệp (duyệt 09/12/2026, bản nháp ở
+// ~/Developer/Article/thiep-tet-2027/loc-cua-muop.md). Không có tiền thật: chỉ một câu lộc + icon pixel.
+// - Lộc cố định theo link (câu + theme + tên): tải lại không đổi, chụp màn hình khoe được, không "săn" lộc.
+// - Người gửi không thấy trước (phần soạn thiệp không dùng file này).
+// - Chỉ câu vui, tích cực, hợp mọi nhóm người nhận; ≤ 55 ký tự để mảnh giấy không quá 2 dòng.
+
+// Lưới 10×10, ký tự là màu trong Pixels (TetFrame.tsx), '.' là trống
+export const LOC_ICONS = {
+  xu: ['..YYYYYY..', '.YyyyyyyY.', 'YywyyyyyyY', 'YyyyyyyyyY', 'Yyyy..yyyY', 'Yyyy..yyyY', 'YyyyyyyyyY', 'YyyyyyyyyY', '.YyyyyyyY.', '..YYYYYY..'],
+  mai: ['.......y..', '..y...yoy.', '.yoy...y..', '..y..k....', '....k..y..', '...k..yoy.', '..k....y..', '.k.y......', 'k.yoy.....', 'k..y......'],
+  'banh-chung': ['GGGwGGwGGG', 'GggwggwggG', 'GggwggwggG', 'wwwwwwwwww', 'GggwggwggG', 'GggwggwggG', 'wwwwwwwwww', 'GggwggwggG', 'GggwggwggG', 'GGGwGGwGGG'],
+  'dua-hau': ['..........', '..........', 'rrrrrrrrrr', 'rkrrrrrkrr', '.rrrkrrrr.', '.rrrrrrrr.', '..wrrrrw..', '..gwwwwg..', '...gggg...', '..........'],
+  de: ['k........k', '.k......k.', '..kwwwwk..', '.swwwwwws.', '..wkwwkw..', '..wwwwww..', '...wOOw...', '...wwww...', '....ww....', '....ss....'],
+  phin: ['...ssss...', '..ssssss..', '...ssss...', '.ssssssss.', '..w....w..', '..wkkkkw..', '..wkkkkw..', '..wkkkkw..', '..wwwwww..', '..........'],
+  'long-den': ['....yy....', '..rrrrrr..', '.rRrrrrRr.', 'rrRrrrrRrr', 'rrRryyrRrr', 'rrRrrrrRrr', '.rRrrrrRr.', '..rrrrrr..', '....yy....', '....y.....'],
+  'li-xi': ['.rrrrrrrr.', '.RRRRRRRR.', '.rRRRRRRr.', '.rrRRRRrr.', '.rrryyrrr.', '.rryyyyrr.', '.rrryyrrr.', '.rrrrrrrr.', '.rrrrrrrr.', '.RRRRRRRR.'],
+  quat: ['....k.gg..', '....kggg..', '..oooooo..', '.owoooooo.', 'oowoooooOo', 'oooooooooo', 'ooooooooOo', '.oooooooO.', '..oooooO..', '...OOOO...'],
+  'phao-hoa': ['....y.....', '.y..y..y..', '..y.y.y...', '...yyy....', 'yyyywyyyy.', '...yyy....', '..y.r.y...', '.y..r..y..', '....r.....', '....r.....'],
+} as const satisfies Record<string, readonly string[]>
+
+export type LocIcon = keyof typeof LOC_ICONS
+export type Loc = {icon: LocIcon; text: string}
+
+const BY_ICON: Record<LocIcon, string[]> = {
+  xu: ['Ví mỏng ra đi, ví dày ghé lại.', 'Năm nay tiền vào như nước, tiền ra nhỏ giọt.', 'Có một khoản thưởng đang trên đường tới.', 'Mua gì cũng gặp đúng đợt giảm giá.'],
+  mai: ['Việc gì bắt đầu trong tháng Giêng cũng suôn sẻ.', 'Có một tin vui nở đúng lúc bạn cần.', 'Năm nay toàn gặp đèn xanh.', 'Ai gặp bạn đầu năm cũng cười.'],
+  'banh-chung': ['Nhà đông vui, bữa nào cũng có người gắp thức ăn cho.', 'Cả năm no đủ, vuông vức như bánh chưng.', 'Có người nhà âm thầm tự hào về bạn.'],
+  'dua-hau': ['Bổ dưa đỏ au: năm nay đỏ cả tình lẫn tiền.', 'Mùa hè này có một chuyến đi biển thật vui.', 'Chuyện khó cắt một nhát là gọn.'],
+  de: ['Năm Mùi: việc gì cũng dê dàng.', 'Dốc nào cũng leo tới đỉnh, chậm mà chắc.', 'Có một người bạn mới hợp cạ như quen từ lâu.', 'Cỏ ở đâu cũng xanh, nhất là chỗ bạn đứng.'],
+  phin: ['Tháng 3 có người mời bạn cà phê.', 'Có một buổi chiều thật rảnh, chỉ để ngồi nghe nhạc.', 'Mỗi sáng đều có một ly ngon chờ sẵn.', 'Mướp giữ cho bạn một chỗ ngồi cạnh cửa sổ.'],
+  'long-den': ['Có một ý tưởng hay lóe lên lúc bạn ít ngờ nhất.', 'Đi đâu cũng có người soi đường.', 'Đêm nào cũng ngủ ngon, sáng dậy thấy nhẹ tênh.'],
+  'li-xi': ['Có một món quà bất ngờ từ người bạn không ngờ.', 'Lì xì năm nay nhận nhiều hơn phát.', 'Có người nhớ ngày vui của bạn mà không cần nhắc.'],
+  quat: ['Cây nhà trĩu quả: kế hoạch nào cũng ra kết quả.', 'Sức khỏe tròn trịa, căng tràn cả năm.', 'Năm nay ăn gì cũng ngon, ngủ gì cũng say.'],
+  'phao-hoa': [
+    'Có một ngày bạn được vỗ tay thật to.',
+    'Một mục tiêu ấp ủ lâu nay sẽ "bùm" thành công.',
+    'Có một cuộc hẹn vui đến mức không muốn về.',
+    'Lương về đúng hẹn, tháng nào cũng vậy.',
+    'Năm nay việc gì làm cũng thấy vui.',
+  ],
+}
+
+// Lộc chọn theo số thứ tự trong danh sách này: thêm, bớt hay xếp lại câu là đổi lộc của mọi link cũ.
+// Lộc chỉ để vui nên chấp nhận được, nhưng đừng sửa danh sách giữa mùa Tết
+export const LOCS: Loc[] = (Object.keys(BY_ICON) as LocIcon[]).flatMap((icon) => BY_ICON[icon].map((text) => ({icon, text})))
+
+// FNV-1a 32 bit: cùng chuỗi → cùng số, trên server lẫn trình duyệt
+function hash(s: string): number {
+  let h = 0x811c9dc5
+  for (const ch of s) {
+    h ^= ch.codePointAt(0)!
+    h = Math.imul(h, 0x01000193)
+  }
+  return h >>> 0
+}
+
+export function locFor(card: {wishId: string; themeId: string; name: string}): Loc {
+  return LOCS[hash(`${card.wishId}|${card.themeId}|${card.name}`) % LOCS.length]
+}

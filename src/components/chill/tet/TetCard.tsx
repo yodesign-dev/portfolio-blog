@@ -15,9 +15,11 @@ const lora = Lora({subsets: ['latin', 'vietnamese'], weight: ['500'], style: ['i
 const REVEAL_CSS = `
 @keyframes tet-word{from{opacity:0;transform:translateY(.38em);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
 @keyframes tet-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes tet-drop{0%{opacity:0;transform:translateY(-18px) rotate(-7deg)}60%{opacity:1;transform:translateY(3px) rotate(.6deg)}100%{opacity:1;transform:rotate(-1.2deg)}}
 .tet-word{display:inline-block;opacity:0;animation:tet-word .55s cubic-bezier(.2,.7,.2,1) forwards}
 .tet-rise{opacity:0;animation:tet-rise .5s cubic-bezier(.2,.7,.2,1) forwards}
-@media (prefers-reduced-motion:reduce){.tet-word,.tet-rise{opacity:1;animation:none}}
+.tet-drop{opacity:0;transform:rotate(-1.2deg);animation:tet-drop .7s cubic-bezier(.3,.8,.3,1) forwards}
+@media (prefers-reduced-motion:reduce){.tet-word,.tet-rise,.tet-drop{opacity:1;animation:none}}
 `
 const START = 0.45
 
@@ -49,6 +51,7 @@ export function TetCard({
   name,
   still = false,
   footer,
+  slip,
   reveal = false,
   className = '',
 }: {
@@ -58,6 +61,8 @@ export function TetCard({
   // Xem trước nhỏ khi soạn: tắt hạt rơi cho đỡ rối mắt
   still?: boolean
   footer?: ReactNode
+  // Mảnh giấy "Lộc của Mướp" (trang mở thiệp): rơi xuống sau dòng "Từ …", trước lời mời
+  slip?: ReactNode
   // Trang mở thiệp: chạy hiệu ứng chữ
   reveal?: boolean
   className?: string
@@ -99,8 +104,13 @@ export function TetCard({
             Mướp chúc Tết · Lofi Pixel Cafe
           </span>
         </div>
+        {slip && (
+          <div className={`mt-[3.5cqw] ${reveal ? 'tet-drop' : ''}`} style={reveal ? {animationDelay: `${after + 0.3}s`} : undefined}>
+            {slip}
+          </div>
+        )}
         {footer && (
-          <div className={`mt-[4cqw] ${reveal ? 'tet-rise' : ''}`} style={reveal ? {animationDelay: `${after + 0.3}s`} : undefined}>
+          <div className={`mt-[4cqw] ${reveal ? 'tet-rise' : ''}`} style={reveal ? {animationDelay: `${after + (slip ? 1.1 : 0.3)}s`} : undefined}>
             {footer}
           </div>
         )}

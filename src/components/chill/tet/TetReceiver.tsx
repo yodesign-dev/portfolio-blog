@@ -3,13 +3,14 @@
 // Trang mở thiệp /chill/thiep (khung xám N1 → N2).
 // N1: phong bao "Bạn có thiệp Tết từ [tên]". Chạm "Mở thiệp" thì phát tiếng mở thiệp (bốp + ukulele):
 //     trình duyệt chỉ cho phát tiếng sau một cú chạm, nên phải có bước này.
-// N2: tấm thiệp. Nút chính "Gửi lại một thiệp" đưa vào quán và mở sẵn phần soạn thiệp
+// N2: tấm thiệp, kèm mảnh giấy "Lộc của Mướp" rơi xuống dưới (lì xì tượng trưng, loc.ts). Nút chính "Gửi lại một thiệp" đưa vào quán và mở sẵn phần soạn thiệp
 //     (điều hướng phía trình duyệt, không tải lại trang). Hết mùa Tết (Studio tắt) thì nút thành "Vào quán".
 import {useRouter} from 'next/navigation'
 import {useEffect, useRef, useState} from 'react'
 import {trackEvent} from '@/lib/analytics'
 import {TetButton, TetCard} from './TetCard'
-import {TetBlossoms, TetGarland, tetFont, tetGoldBtn} from './TetFrame'
+import {LOC_ICONS, locFor} from './loc'
+import {Pixels, TetBlossoms, TetGarland, tetFont, tetGoldBtn} from './TetFrame'
 import {themeById, type TetThemeId} from './themes'
 import {wishById} from './wishes'
 
@@ -37,6 +38,19 @@ function Envelope({className = ''}: {className?: string}) {
       <rect x="19" y="27" width="6" height="8" fill="#FFE7A3" />
       <rect x="20" y="28" width="4" height="6" fill="#E9B949" />
     </svg>
+  )
+}
+
+// Mảnh giấy lộc: giấy kem viền vàng, nghiêng nhẹ như tờ giấy kẹp, đọc được trên mọi theme
+function LocSlip({loc}: {loc: ReturnType<typeof locFor>}) {
+  return (
+    <aside aria-label="Lộc của Mướp" className="flex items-center gap-[3cqw] rounded-[10px] bg-[#fff3da] px-[3.5cqw] py-[2.6cqw] text-[#7a1218] shadow-[0_4px_0_#d9a441,0_14px_24px_-14px_rgba(0,0,0,0.7)]">
+      <Pixels rows={[...LOC_ICONS[loc.icon]]} className="size-[max(34px,10cqw)] shrink-0" />
+      <p className="min-w-0">
+        <span className="block text-[max(10px,2.7cqw)] font-extrabold uppercase tracking-[0.2em] text-[#b3262c]">Lộc của Mướp</span>
+        <span className="block text-pretty text-[max(14px,4cqw)] font-bold leading-snug">{loc.text}</span>
+      </p>
+    </aside>
   )
 }
 
@@ -112,6 +126,7 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
                 'Bạn có một thiệp Tết'
               )}
             </h1>
+            <p className="text-[15px] font-semibold text-[#f6c9c0]">Bên trong có lộc của Mướp</p>
           </div>
           <button
             type="button"
@@ -127,8 +142,9 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
           theme={theme}
           wish={wish}
           name={name}
-          className="tet-card-in h-dvh w-full max-w-[440px] sm:h-[min(820px,calc(100dvh-48px))] sm:rounded-[28px] sm:shadow-[0_40px_90px_-30px_rgba(0,0,0,0.9)]"
+          className="tet-card-in min-h-dvh w-full max-w-[440px] sm:min-h-0 sm:h-[min(820px,calc(100dvh-48px))] sm:rounded-[28px] sm:shadow-[0_40px_90px_-30px_rgba(0,0,0,0.9)]"
           reveal
+          slip={<LocSlip loc={locFor({wishId: wish.id, themeId: theme.id, name})} />}
           footer={
             // Lời mời chủ động: hỏi trước, nút là việc làm ngay. Hết mùa (Studio tắt) thì mời ghé quán
             <div className="flex flex-col gap-[3cqw]">

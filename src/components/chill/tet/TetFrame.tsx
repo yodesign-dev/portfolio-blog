@@ -39,6 +39,11 @@ const PAL: Record<string, string> = {
   o: '#ff9a3c',
   w: '#fff4dc',
   k: '#5a3220',
+  // Thêm cho icon "Lộc của Mướp" (loc.ts): lá, bánh chưng, vỏ dưa, phin, quả quất
+  g: '#3f9b4a',
+  G: '#2a6e35',
+  s: '#bdb4a6',
+  O: '#d9711f',
 }
 
 export function Pixels({rows, className = '', style}: {rows: string[]; className?: string; style?: React.CSSProperties}) {
