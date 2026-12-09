@@ -18,6 +18,9 @@ export const LOC_ICONS = {
   'phao-hoa': ['....y.....', '.y..y..y..', '..y.y.y...', '...yyy....', 'yyyywyyyy.', '...yyy....', '..y.r.y...', '.y..r..y..', '....r.....', '....r.....'],
 } as const satisfies Record<string, readonly string[]>
 
+// Ô nền sau icon: vàng đất, để ô màu kem (w: mặt dê, thành ly phin, lạt bánh chưng) không chìm vào giấy kem
+export const LOC_TILE = '#efc987'
+
 export type LocIcon = keyof typeof LOC_ICONS
 export type Loc = {icon: LocIcon; text: string}
 
@@ -54,6 +57,11 @@ function hash(s: string): number {
   return h >>> 0
 }
 
+// Số thứ tự lộc của một thiệp (ảnh "Khoe lộc" /chill/thiep/loc?i=<số> dùng số này)
+export function locIndexFor(card: {wishId: string; themeId: string; name: string}): number {
+  return hash(`${card.wishId}|${card.themeId}|${card.name}`) % LOCS.length
+}
+
 export function locFor(card: {wishId: string; themeId: string; name: string}): Loc {
-  return LOCS[hash(`${card.wishId}|${card.themeId}|${card.name}`) % LOCS.length]
+  return LOCS[locIndexFor(card)]
 }

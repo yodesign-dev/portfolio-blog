@@ -8,9 +8,10 @@
 import dynamic from 'next/dynamic'
 import {useRouter} from 'next/navigation'
 import {useEffect, useId, useRef, useState} from 'react'
+import {createPortal} from 'react-dom'
 import {trackEvent} from '@/lib/analytics'
 import {TetButton, TetCard} from './TetCard'
-import {LOC_ICONS, locFor} from './loc'
+import {LOC_ICONS, LOC_TILE, LOCS, locIndexFor} from './loc'
 import {Pixels, TetBlossoms, TetGarland, tetFont, tetGoldBtn} from './TetFrame'
 import {themeById, type TetThemeId} from './themes'
 import {wishById} from './wishes'
@@ -131,15 +132,96 @@ function TearEnvelope({onTear, className = ''}: {onTear: () => void; className?:
 }
 
 // Mảnh giấy lộc: giấy kem viền vàng, nghiêng nhẹ như tờ giấy kẹp, đọc được trên mọi theme
-function LocSlip({loc}: {loc: ReturnType<typeof locFor>}) {
+function LocSlip({loc}: {loc: (typeof LOCS)[number]}) {
   return (
     <aside aria-label="Lộc của Mướp" className="flex items-center gap-[3cqw] rounded-[10px] bg-[#fff3da] px-[3.5cqw] py-[2.6cqw] text-[#7a1218] shadow-[0_4px_0_#d9a441,0_14px_24px_-14px_rgba(0,0,0,0.7)]">
-      <Pixels rows={[...LOC_ICONS[loc.icon]]} className="size-[max(34px,10cqw)] shrink-0" />
+      <span className="shrink-0 rounded-[8px] p-[1.4cqw]" style={{background: LOC_TILE}}>
+        <Pixels rows={[...LOC_ICONS[loc.icon]]} className="block size-[max(30px,8.6cqw)]" />
+      </span>
       <p className="min-w-0">
         <span className="block text-[max(10px,2.7cqw)] font-extrabold uppercase tracking-[0.2em] text-[#b3262c]">Lộc của Mướp</span>
         <span className="block text-pretty text-[max(14px,4cqw)] font-bold leading-snug">{loc.text}</span>
       </p>
     </aside>
+  )
+}
+
+// "Khoe lộc" (P1·5): ảnh dọc 4:5 vẽ ở máy chủ (/chill/thiep/loc?i=<số>), không có tên người gửi.
+// Điện thoại có bảng chia sẻ nhận ảnh: chia sẻ thẳng ảnh (story, Zalo, nhóm chat). Còn lại (máy tính,
+// trình duyệt trong app Zalo / Messenger): hiện ảnh to để nhấn giữ lưu, kèm nút tải về.
+// Tải sẵn ảnh sau khi thiệp mở: Safari chỉ cho gọi bảng chia sẻ khi cú chạm còn "nóng", chờ tải ảnh
+// xong mới gọi thì dễ bị chặn.
+const KHOE_TEXT = 'Lộc đầu năm của mình từ Mướp 🧧 Bạn cũng bốc lộc ở applebin.me/lixi?ref=khoe-loc'
+
+function KhoeLoc({index, color, onDone}: {index: number; color: string; onDone: (channel: 'native' | 'preview') => void}) {
+  const src = `/chill/thiep/loc?i=${index}`
+  const file = useRef<File | null>(null)
+  const [preview, setPreview] = useState(false)
+  const [touch] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches)
+
+  useEffect(() => {
+    let alive = true
+    const t = window.setTimeout(() => {
+      fetch(src)
+        .then((r) => (r.ok ? r.blob() : Promise.reject()))
+        .then((b) => {
+          if (alive) file.current = new File([b], 'loc-cua-muop.png', {type: 'image/png'})
+        })
+        .catch(() => {})
+    }, 2500)
+    return () => {
+      alive = false
+      window.clearTimeout(t)
+    }
+  }, [src])
+
+  const khoe = () => {
+    const f = file.current
+    if (f && navigator.canShare?.({files: [f]})) {
+      onDone('native')
+      void navigator.share({files: [f], text: KHOE_TEXT}).catch(() => {})
+      return
+    }
+    onDone('preview')
+    setPreview(true)
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={khoe}
+        className="flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-[max(13px,3.5cqw)] font-bold transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2"
+        style={{borderColor: color, color, outlineColor: color}}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
+        </svg>
+        Khoe lộc
+      </button>
+      {/* Portal ra body: mảnh giấy lộc đang xoay (transform) sẽ "nhốt" lớp fixed bên trong nó */}
+      {preview &&
+        createPortal(
+          <div role="dialog" aria-modal="true" aria-label="Ảnh lộc của bạn" className={`${tetFont.className} fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/[0.88] p-5 text-center text-[#fff4dc]`}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- ảnh PNG vẽ sẵn ở máy chủ, cần nhấn giữ để lưu */}
+            <img src={src} alt="Lộc của Mướp" width={1080} height={1350} className="max-h-[68dvh] w-auto rounded-2xl shadow-[0_20px_50px_-10px_rgba(0,0,0,0.8)]" />
+            <p className="max-w-xs text-[14px] font-semibold text-[#f6c9c0]">
+              {touch ? 'Nhấn giữ ảnh để lưu, rồi đăng story hoặc gửi vào nhóm chat.' : 'Tải ảnh về rồi đăng lên Facebook hoặc gửi vào nhóm chat.'}
+            </p>
+            <div className="flex gap-2">
+              {!touch && (
+                <a href={src} download="loc-cua-muop.png" className={`flex h-12 items-center rounded-xl px-5 text-[15px] ${tetGoldBtn}`}>
+                  Tải ảnh
+                </a>
+              )}
+              <button type="button" autoFocus onClick={() => setPreview(false)} className="h-12 rounded-xl border border-[#f2c14e]/60 px-5 text-[15px] font-bold">
+                Đóng
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
   )
 }
 
@@ -189,6 +271,7 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
     trackEvent({name: 'Chill Tet', props: {action: 'unwrap', group: wish.group, theme: theme.id, channel: how}})
   }
 
+  const locIdx = locIndexFor({wishId: wish.id, themeId: theme.id, name})
   const enterCafe = () => router.push('/chill?ref=thiep')
   const reply = () => {
     trackEvent({name: 'Chill Tet', props: {action: 'reply', group: wish.group, theme: theme.id}})
@@ -259,7 +342,12 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
           name={name}
           className="tet-card-in min-h-dvh w-full max-w-[440px] sm:min-h-0 sm:h-[min(820px,calc(100dvh-48px))] sm:rounded-[28px] sm:shadow-[0_40px_90px_-30px_rgba(0,0,0,0.9)]"
           reveal
-          slip={<LocSlip loc={locFor({wishId: wish.id, themeId: theme.id, name})} />}
+          slip={
+            <div className="flex flex-col items-end gap-[1.6cqw]">
+              <LocSlip loc={LOCS[locIdx]} />
+              <KhoeLoc index={locIdx} color={theme.eb} onDone={(channel) => trackEvent({name: 'Chill Tet', props: {action: 'khoe', group: wish.group, theme: theme.id, channel}})} />
+            </div>
+          }
           footer={
             // Lời mời chủ động: hỏi trước, nút là việc làm ngay. Hết mùa (Studio tắt) thì mời ghé quán
             <div className="flex flex-col gap-[3cqw]">

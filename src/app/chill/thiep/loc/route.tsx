@@ -1,0 +1,118 @@
+import {ImageResponse} from 'next/og'
+import {readFile} from 'node:fs/promises'
+import {join} from 'node:path'
+import {LOC_ICONS, LOC_TILE as ICON_TILE, LOCS} from '@/components/chill/tet/loc'
+
+// Ảnh "Khoe lộc" (P1·5, duyệt 09/12/2026): /chill/thiep/loc?i=<số thứ tự lộc> → PNG dọc 1080×1350 (4:5,
+// hợp bảng tin Facebook / Zalo, story thì tự thêm nền). Khung đỏ vàng kim, icon lộc to, câu lộc, Mướp,
+// applebin.me/lixi. Không ghi tên người gửi: ảnh đi xa hơn link thiệp nhiều.
+// Chỉ nhận số thứ tự có trong LOCS (như /og chỉ nhận tiêu đề có thật): không ai tạo được ảnh
+// "applebin.me" với chữ tuỳ ý. Font Be Vietnam Pro (OFL, assets/fonts) để có đủ dấu tiếng Việt.
+
+const W = 1080
+const H = 1350
+
+const PAL: Record<string, string> = {
+  r: '#d22b32',
+  R: '#a01e24',
+  y: '#ffd24d',
+  Y: '#e9a93a',
+  o: '#ff9a3c',
+  w: '#fff4dc',
+  k: '#5a3220',
+  g: '#3f9b4a',
+  G: '#2a6e35',
+  s: '#bdb4a6',
+  O: '#d9711f',
+}
+
+const fontDir = join(process.cwd(), 'assets/fonts')
+const [bold, extraBold, muop] = await Promise.all([
+  readFile(join(fontDir, 'BeVietnamPro-Bold.ttf')),
+  readFile(join(fontDir, 'BeVietnamPro-ExtraBold.ttf')),
+  readFile(join(process.cwd(), 'public/chill/tet/muop.png')),
+])
+const MUOP = `data:image/png;base64,${muop.toString('base64')}`
+
+// Icon lộc (lưới 10×10 trong loc.ts) vẽ thành 1 ảnh SVG: ô hơi chờm nhau để mảnh giấy xoay nghiêng
+// không lộ đường kẻ giữa các ô. Đặt trên ô nền vàng đất (ICON_TILE) để ô màu kem (w) không chìm vào giấy
+function iconSrc(rows: readonly string[]): string {
+  const rects = rows.flatMap((row, y) => [...row].map((ch, x) => (ch === '.' ? '' : `<rect x="${x}" y="${y}" width="1.04" height="1.04" fill="${PAL[ch]}"/>`)))
+  return `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" shape-rendering="crispEdges">${rects.join('')}</svg>`)}`
+}
+
+export async function GET(request: Request) {
+  const raw = new URL(request.url).searchParams.get('i') ?? ''
+  const i = /^\d{1,3}$/.test(raw) ? Number(raw) : -1
+  const loc = LOCS[i]
+  if (!loc) return new Response('Không có lộc này', {status: 404})
+
+  return new ImageResponse(
+    (
+      <div
+        style={{
+          width: W,
+          height: H,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          background: 'radial-gradient(120% 70% at 50% 0%, #c22a30 0%, #9b1a20 45%, #5e0c11 100%)',
+          fontFamily: 'Be Vietnam Pro',
+          color: '#fff4dc',
+          padding: 56,
+        }}
+      >
+        {/* Viền vàng kép như khung thiệp */}
+        <div style={{position: 'absolute', top: 28, left: 28, right: 28, bottom: 28, border: '6px solid #f2c14e', borderRadius: 40, display: 'flex'}} />
+        <div style={{position: 'absolute', top: 46, left: 46, right: 46, bottom: 46, border: '3px solid rgba(242,193,78,0.45)', borderRadius: 28, display: 'flex'}} />
+
+        <div style={{marginTop: 70, fontSize: 30, fontWeight: 800, letterSpacing: 9, color: '#ffd877'}}>TẾT ĐINH MÙI · 2027</div>
+        <div style={{marginTop: 14, fontSize: 88, fontWeight: 800, lineHeight: 1.05, textShadow: '0 6px 0 #5a0c10'}}>Lộc của Mướp</div>
+
+        {/* Mảnh giấy lộc: giấy kem, bóng vàng, nghiêng nhẹ */}
+        <div
+          style={{
+            marginTop: 70,
+            width: 860,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            background: '#fff3da',
+            borderRadius: 30,
+            padding: '64px 64px 70px',
+            boxShadow: '0 14px 0 #d9a441',
+            transform: 'rotate(-2deg)',
+            color: '#7a1218',
+          }}
+        >
+          <div style={{display: 'flex', padding: 30, borderRadius: 28, background: ICON_TILE}}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse chỉ hiểu thẻ img */}
+            <img src={iconSrc(LOC_ICONS[loc.icon])} width={220} height={220} alt="" />
+          </div>
+          <div style={{marginTop: 46, fontSize: 64, fontWeight: 800, lineHeight: 1.25, textAlign: 'center', display: 'flex'}}>{loc.text}</div>
+        </div>
+
+        <div style={{flex: 1, display: 'flex'}} />
+        <div style={{display: 'flex', alignItems: 'flex-end', gap: 28, marginBottom: 54}}>
+          {/* Mướp: ảnh pixel 57×89 phóng 2 lần (vẫn sắc nét nhờ image-rendering) */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse chỉ hiểu thẻ img */}
+          <img src={MUOP} width={114} height={178} alt="" style={{imageRendering: 'pixelated'}} />
+          <div style={{display: 'flex', flexDirection: 'column', marginBottom: 12}}>
+            <div style={{fontSize: 34, fontWeight: 700, color: '#f6c9c0'}}>Bạn cũng muốn bốc lộc?</div>
+            <div style={{fontSize: 46, fontWeight: 800, color: '#ffd877'}}>applebin.me/lixi</div>
+          </div>
+        </div>
+      </div>
+    ),
+    {
+      width: W,
+      height: H,
+      fonts: [
+        {name: 'Be Vietnam Pro', data: bold, weight: 700, style: 'normal'},
+        {name: 'Be Vietnam Pro', data: extraBold, weight: 800, style: 'normal'},
+      ],
+      // Danh sách lộc không đổi trong mùa (loc.ts): cache dài ở CDN
+      headers: {'Cache-Control': 'public, max-age=86400, s-maxage=604800'},
+    },
+  )
+}
