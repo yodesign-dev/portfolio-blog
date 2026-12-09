@@ -2,6 +2,7 @@ import {ImageResponse} from 'next/og'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {LOC_ICONS, LOC_TILE as ICON_TILE, LOCS, TIER_LABEL} from '@/components/chill/tet/loc'
+import {CHI, SAO} from '@/components/chill/tet/tuvi'
 
 // Ảnh "Khoe lộc" (P1·5, duyệt 09/12/2026): /chill/thiep/loc?i=<số thứ tự lộc> → PNG dọc 1080×1350 (4:5,
 // hợp bảng tin Facebook / Zalo, story thì tự thêm nền). Khung đỏ vàng kim, icon lộc to, câu lộc, Mướp,
@@ -42,10 +43,18 @@ function iconSrc(rows: readonly string[]): string {
 }
 
 export async function GET(request: Request) {
-  const raw = new URL(request.url).searchParams.get('i') ?? ''
-  const i = /^\d{1,3}$/.test(raw) ? Number(raw) : -1
-  const loc = LOCS[i]
-  if (!loc) return new Response('Không có lộc này', {status: 404})
+  const q = new URL(request.url).searchParams
+  // Chỉ nhận số: quẻ (i), con giáp (chi 0–11), sao (sao 0–8). Không nhận tên, ngày sinh hay chữ tự do
+  const int = (k: string, max: number) => {
+    const v = q.get(k) ?? ''
+    return /^\d{1,3}$/.test(v) && Number(v) <= max ? Number(v) : null
+  }
+  const i = int('i', LOCS.length - 1)
+  const loc = i === null ? undefined : LOCS[i]
+  if (!loc || i === null) return new Response('Không có quẻ này', {status: 404})
+  const chi = int('chi', 11)
+  const sao = chi === null ? null : int('sao', 8)
+  const tuvi = chi === null ? null : `Tuổi ${CHI[chi]}${sao === null ? '' : ` · Sao ${SAO[sao]}`}`
   // Bậc lộc (thiệp nhóm đọ lộc): Bình an không ghi; Cát nhãn đỏ; Đại cát nhãn vàng + viền vàng quanh giấy
   const dai = loc.tier === 'dai-cat'
 
@@ -69,42 +78,41 @@ export async function GET(request: Request) {
         <div style={{position: 'absolute', top: 46, left: 46, right: 46, bottom: 46, border: '3px solid rgba(242,193,78,0.45)', borderRadius: 28, display: 'flex'}} />
 
         <div style={{marginTop: 70, fontSize: 30, fontWeight: 800, letterSpacing: 9, color: '#ffd877'}}>TẾT ĐINH MÙI · 2027</div>
-        <div style={{marginTop: 14, fontSize: 88, fontWeight: 800, lineHeight: 1.05, textShadow: '0 6px 0 #5a0c10'}}>Lộc của Mướp</div>
+        <div style={{marginTop: 14, fontSize: 88, fontWeight: 800, lineHeight: 1.05, textShadow: '0 6px 0 #5a0c10'}}>Thầy Mướp phán</div>
+        {tuvi && <div style={{marginTop: 18, fontSize: 38, fontWeight: 700, color: '#f6c9c0'}}>{tuvi}</div>}
 
         {/* Mảnh giấy lộc: giấy kem, bóng vàng, nghiêng nhẹ */}
         <div
           style={{
-            marginTop: loc.tier === 'binh-an' ? 70 : 48,
+            marginTop: tuvi ? 36 : 56,
             width: 860,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             background: '#fff3da',
             borderRadius: 30,
-            padding: loc.tier === 'binh-an' ? '64px 64px 70px' : '40px 64px 70px',
+            padding: '40px 64px 70px',
             boxShadow: '0 14px 0 #d9a441',
             border: dai ? '10px solid #e9b949' : 'none',
             transform: 'rotate(-2deg)',
             color: '#7a1218',
           }}
         >
-          {loc.tier !== 'binh-an' && (
-            <div
-              style={{
-                display: 'flex',
-                marginBottom: 30,
-                padding: '10px 34px',
-                borderRadius: 999,
-                fontSize: 34,
-                fontWeight: 800,
-                letterSpacing: 8,
-                background: dai ? '#f2c14e' : '#b3262c',
-                color: dai ? '#7a1218' : '#fff4dc',
-              }}
-            >
-              {TIER_LABEL[loc.tier].toUpperCase()}
-            </div>
-          )}
+          <div
+            style={{
+              display: 'flex',
+              marginBottom: 30,
+              padding: '10px 34px',
+              borderRadius: 999,
+              fontSize: 34,
+              fontWeight: 800,
+              letterSpacing: 8,
+              background: dai ? '#f2c14e' : loc.tier === 'cat' ? '#b3262c' : '#efc987',
+              color: dai ? '#7a1218' : loc.tier === 'cat' ? '#fff4dc' : '#7a1218',
+            }}
+          >
+            {`QUẺ SỐ ${i + 1}${loc.tier === 'binh-an' ? '' : ` · ${TIER_LABEL[loc.tier].toUpperCase()}`}`}
+          </div>
           <div style={{display: 'flex', padding: 30, borderRadius: 28, background: ICON_TILE}}>
             {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse chỉ hiểu thẻ img */}
             <img src={iconSrc(LOC_ICONS[loc.icon])} width={220} height={220} alt="" />
@@ -118,7 +126,7 @@ export async function GET(request: Request) {
           {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse chỉ hiểu thẻ img */}
           <img src={MUOP} width={114} height={178} alt="" style={{imageRendering: 'pixelated'}} />
           <div style={{display: 'flex', flexDirection: 'column', marginBottom: 12}}>
-            <div style={{fontSize: 34, fontWeight: 700, color: '#f6c9c0'}}>Bạn cũng muốn bốc lộc?</div>
+            <div style={{fontSize: 34, fontWeight: 700, color: '#f6c9c0'}}>Bạn cũng muốn xin quẻ?</div>
             <div style={{fontSize: 46, fontWeight: 800, color: '#ffd877'}}>applebin.me/lixi</div>
           </div>
         </div>

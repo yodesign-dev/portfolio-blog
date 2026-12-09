@@ -7,12 +7,12 @@
 //     (điều hướng phía trình duyệt, không tải lại trang). Hết mùa Tết (Studio tắt) thì nút thành "Vào quán".
 import dynamic from 'next/dynamic'
 import {useRouter} from 'next/navigation'
-import {useCallback, useEffect, useId, useRef, useState, type ReactNode} from 'react'
-import {createPortal} from 'react-dom'
+import {useEffect, useId, useRef, useState} from 'react'
 import {trackEvent} from '@/lib/analytics'
 import {TetButton, TetCard} from './TetCard'
-import {drawLocIndex, LOC_ICONS, LOC_TILE, LOCS, locIndexFor, TIER_LABEL} from './loc'
-import {Pixels, TetBlossoms, TetGarland, tetFont, tetGoldBtn} from './TetFrame'
+import {locIndexFor} from './loc'
+import {TetFortune} from './TetFortune'
+import {TetBlossoms, TetGarland, tetFont, tetGoldBtn} from './TetFrame'
 import {themeById, type TetThemeId} from './themes'
 import {wishById} from './wishes'
 
@@ -132,183 +132,6 @@ function TearEnvelope({onTear, className = ''}: {onTear: () => void; className?:
 }
 
 // Mảnh giấy lộc: giấy kem viền vàng, nghiêng nhẹ như tờ giấy kẹp, đọc được trên mọi theme
-// Bậc lộc: Bình an giữ như cũ; Cát ghi thêm chữ; Đại cát giấy viền vàng + vệt sáng lướt qua
-function LocSlip({loc, className = ''}: {loc: (typeof LOCS)[number]; className?: string}) {
-  const dai = loc.tier === 'dai-cat'
-  return (
-    <aside
-      aria-label={`Lộc của Mướp, ${TIER_LABEL[loc.tier]}`}
-      className={`relative flex items-center gap-[3cqw] overflow-hidden rounded-[10px] bg-[#fff3da] px-[3.5cqw] py-[2.6cqw] text-[#7a1218] shadow-[0_4px_0_#d9a441,0_14px_24px_-14px_rgba(0,0,0,0.7)] ${
-        dai ? 'outline outline-[3px] -outline-offset-[3px] outline-[#e9b949]' : ''
-      } ${className}`}
-    >
-      {dai && <span aria-hidden className="tet-shine pointer-events-none absolute inset-0" />}
-      <span className="shrink-0 rounded-[8px] p-[1.4cqw]" style={{background: LOC_TILE}}>
-        <Pixels rows={[...LOC_ICONS[loc.icon]]} className="block size-[max(30px,8.6cqw)]" />
-      </span>
-      <p className="min-w-0">
-        <span className={`block text-[max(10px,2.7cqw)] font-extrabold uppercase tracking-[0.2em] ${dai ? 'text-[#a8650a]' : 'text-[#b3262c]'}`}>
-          Lộc của Mướp{loc.tier !== 'binh-an' && ` · ${TIER_LABEL[loc.tier]}`}
-        </span>
-        <span className="block text-pretty text-[max(14px,4cqw)] font-bold leading-snug">{loc.text}</span>
-      </p>
-    </aside>
-  )
-}
-
-// Ống quẻ pixel cho thiệp nhóm: thân đỏ hai đai vàng, que tre đầu đỏ ló lên
-const ONG_QUE = [
-  '...r...r....',
-  '...Y.r.Y..r.',
-  '.r.Y.Y.Y..Y.',
-  '.Y.Y.Y.Y.rY.',
-  '.Y.YYY.YYYY.',
-  '.YYYYYYYYYY.',
-  'RrrrrrrrrrrR',
-  'RyyyyyyyyyyR',
-  'RrrrrrrrrrrR',
-  'RrrrryyrrrrR',
-  'RrrryyyyrrrR',
-  'RrrrryyrrrrR',
-  'RrrrrrrrrrrR',
-  'RrrrrrrrrrrR',
-  'RyyyyyyyyyyR',
-  'RrrrrrrrrrrR',
-  'RRRRRRRRRRRR',
-  '.RRRRRRRRRR.',
-]
-
-// Thiệp nhóm (P2·7): ai mở cũng tự gieo một lộc. Nhớ theo link trên máy này để tải lại vẫn ra lộc cũ
-// (tab ẩn danh / máy khác thì gieo lại được: chấp nhận, lộc chỉ để vui)
-const GIEO_MS = 1100
-
-function GroupLoc({cardKey, onGieo, children}: {cardKey: string; onGieo: (index: number) => void; children: (index: number) => ReactNode}) {
-  const storeKey = `chill-tet-loc:${cardKey}`
-  // Chỉ chạy trên trình duyệt: phần này chỉ hiện sau khi mở thiệp
-  const [index, setIndex] = useState<number | null>(() => {
-    try {
-      const v = Number(window.localStorage.getItem(storeKey))
-      return window.localStorage.getItem(storeKey) !== null && Number.isInteger(v) && LOCS[v] ? v : null
-    } catch {
-      return null
-    }
-  })
-  const [shaking, setShaking] = useState(false)
-
-  useEffect(() => {
-    if (!shaking) return
-    const fast = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const t = window.setTimeout(() => {
-      const i = drawLocIndex()
-      try {
-        window.localStorage.setItem(storeKey, String(i))
-      } catch {}
-      setIndex(i)
-      setShaking(false)
-      onGieo(i)
-    }, fast ? 150 : GIEO_MS)
-    return () => window.clearTimeout(t)
-  }, [shaking, storeKey, onGieo])
-
-  if (index !== null) return <>{children(index)}</>
-
-  return (
-    <aside aria-label="Gieo quẻ lấy lộc" className="flex items-center gap-[3.5cqw] rounded-[10px] bg-[#fff3da] px-[3.5cqw] py-[3cqw] text-[#7a1218] shadow-[0_4px_0_#d9a441,0_14px_24px_-14px_rgba(0,0,0,0.7)]">
-      <span className={`shrink-0 origin-bottom ${shaking ? 'tet-shake' : ''}`}>
-        <Pixels rows={ONG_QUE} className="block h-[max(54px,15cqw)] w-auto" />
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-[2cqw]">
-        <p>
-          <span className="block text-[max(10px,2.7cqw)] font-extrabold uppercase tracking-[0.2em] text-[#b3262c]">Lộc của Mướp</span>
-          <span className="block text-pretty text-[max(13px,3.7cqw)] font-bold leading-snug">Mỗi người trong nhóm một lộc riêng. Gieo xem bạn được gì!</span>
-        </p>
-        <button type="button" disabled={shaking} onClick={() => setShaking(true)} className={`min-h-11 rounded-xl px-3 text-[max(14px,3.9cqw)] disabled:opacity-80 ${tetGoldBtn}`}>
-          {shaking ? 'Đang gieo…' : 'Gieo quẻ lấy lộc'}
-        </button>
-      </div>
-    </aside>
-  )
-}
-
-// "Khoe lộc" (P1·5): ảnh dọc 4:5 vẽ ở máy chủ (/chill/thiep/loc?i=<số>), không có tên người gửi.
-// Điện thoại có bảng chia sẻ nhận ảnh: chia sẻ thẳng ảnh (story, Zalo, nhóm chat). Còn lại (máy tính,
-// trình duyệt trong app Zalo / Messenger): hiện ảnh to để nhấn giữ lưu, kèm nút tải về.
-// Tải sẵn ảnh sau khi thiệp mở: Safari chỉ cho gọi bảng chia sẻ khi cú chạm còn "nóng", chờ tải ảnh
-// xong mới gọi thì dễ bị chặn.
-const KHOE_TEXT = 'Lộc đầu năm của mình từ Mướp 🧧 Bạn cũng bốc lộc ở applebin.me/lixi?ref=khoe-loc'
-
-function KhoeLoc({index, color, label = 'Khoe lộc', onDone}: {index: number; color: string; label?: string; onDone: (channel: 'native' | 'preview') => void}) {
-  const src = `/chill/thiep/loc?i=${index}`
-  const file = useRef<File | null>(null)
-  const [preview, setPreview] = useState(false)
-  const [touch] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches)
-
-  useEffect(() => {
-    let alive = true
-    const t = window.setTimeout(() => {
-      fetch(src)
-        .then((r) => (r.ok ? r.blob() : Promise.reject()))
-        .then((b) => {
-          if (alive) file.current = new File([b], 'loc-cua-muop.png', {type: 'image/png'})
-        })
-        .catch(() => {})
-    }, 2500)
-    return () => {
-      alive = false
-      window.clearTimeout(t)
-    }
-  }, [src])
-
-  const khoe = () => {
-    const f = file.current
-    if (f && navigator.canShare?.({files: [f]})) {
-      onDone('native')
-      void navigator.share({files: [f], text: KHOE_TEXT}).catch(() => {})
-      return
-    }
-    onDone('preview')
-    setPreview(true)
-  }
-
-  return (
-    <>
-      <button
-        type="button"
-        onClick={khoe}
-        className="flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-[max(13px,3.5cqw)] font-bold transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2"
-        style={{borderColor: color, color, outlineColor: color}}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
-        </svg>
-        {label}
-      </button>
-      {/* Portal ra body: mảnh giấy lộc đang xoay (transform) sẽ "nhốt" lớp fixed bên trong nó */}
-      {preview &&
-        createPortal(
-          <div role="dialog" aria-modal="true" aria-label="Ảnh lộc của bạn" className={`${tetFont.className} fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/[0.88] p-5 text-center text-[#fff4dc]`}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- ảnh PNG vẽ sẵn ở máy chủ, cần nhấn giữ để lưu */}
-            <img src={src} alt="Lộc của Mướp" width={1080} height={1350} className="max-h-[68dvh] w-auto rounded-2xl shadow-[0_20px_50px_-10px_rgba(0,0,0,0.8)]" />
-            <p className="max-w-xs text-[14px] font-semibold text-[#f6c9c0]">
-              {touch ? 'Nhấn giữ ảnh để lưu, rồi đăng story hoặc gửi vào nhóm chat.' : 'Tải ảnh về rồi đăng lên Facebook hoặc gửi vào nhóm chat.'}
-            </p>
-            <div className="flex gap-2">
-              {!touch && (
-                <a href={src} download="loc-cua-muop.png" className={`flex h-12 items-center rounded-xl px-5 text-[15px] ${tetGoldBtn}`}>
-                  Tải ảnh
-                </a>
-              )}
-              <button type="button" autoFocus onClick={() => setPreview(false)} className="h-12 rounded-xl border border-[#f2c14e]/60 px-5 text-[15px] font-bold">
-                Đóng
-              </button>
-            </div>
-          </div>,
-          document.body,
-        )}
-    </>
-  )
-}
-
 export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | null; themeId: TetThemeId | null; name: string; tetOn: boolean}) {
   const router = useRouter()
   const wish = wishById(wishId)
@@ -328,11 +151,6 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
     a.volume = 0.8
     audio.current = a
   }, [wish, theme])
-
-  const onGieo = useCallback(
-    (i: number) => trackEvent({name: 'Chill Tet', props: {action: 'gieo', group: wish?.group, theme: theme?.id, tier: LOCS[i].tier}}),
-    [wish, theme],
-  )
 
   if (!wish || !theme) {
     return (
@@ -363,17 +181,7 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
   const isGroup = wish.group === 'ca-nhom'
   const cardKey = `${wish.id}|${theme.id}|${name}`
   const locIdx = locIndexFor({wishId: wish.id, themeId: theme.id, name})
-  const locBlock = (i: number, label: string, drop = '') => (
-    <div className={`flex flex-col items-end gap-[1.6cqw] ${drop}`}>
-      <LocSlip loc={LOCS[i]} className="w-full" />
-      <KhoeLoc
-        index={i}
-        color={theme.eb}
-        label={label}
-        onDone={(channel) => trackEvent({name: 'Chill Tet', props: {action: 'khoe', group: wish.group, theme: theme.id, channel, tier: LOCS[i].tier}})}
-      />
-    </div>
-  )
+
   const enterCafe = () => router.push('/chill?ref=thiep')
   const reply = () => {
     trackEvent({name: 'Chill Tet', props: {action: 'reply', group: wish.group, theme: theme.id}})
@@ -391,12 +199,8 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
         @keyframes tet-in{from{opacity:0;transform:translateY(24px) scale(.96)}to{opacity:1;transform:none}}
         @keyframes tet-out{to{opacity:0;transform:translateY(-40px) scale(.9)}}
         @keyframes tet-nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(-4px)}}
-        @keyframes tet-shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-10deg)}75%{transform:rotate(10deg)}}
-        @keyframes tet-shine{0%{background-position:150% 0}55%,100%{background-position:-60% 0}}
-        .tet-shake{animation:tet-shake .22s ease-in-out 5}
-        .tet-shine{background-image:linear-gradient(110deg,transparent 38%,rgba(255,222,130,.6) 50%,transparent 62%);background-size:250% 100%;animation:tet-shine 2.8s ease-in-out infinite}
         .tet-card-in{animation:tet-in .45s steps(6) both}
-        @media (prefers-reduced-motion:reduce){.tet-card-in,.tet-shake,.tet-shine{animation:none}}
+        @media (prefers-reduced-motion:reduce){.tet-card-in{animation:none}}
       `}</style>
       {!open ? (
         <section className="flex min-h-dvh w-full max-w-[420px] flex-col items-center justify-center gap-7 px-6 text-center sm:min-h-0 sm:py-16">
@@ -432,7 +236,7 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
                 'Bạn có một thiệp Tết'
               )}
             </h1>
-            <p className="text-[15px] font-semibold text-[#f6c9c0]">{isGroup ? 'Mỗi người mở ra một lộc khác nhau' : 'Bên trong có lộc của Mướp'}</p>
+            <p className="text-[15px] font-semibold text-[#f6c9c0]">{isGroup ? 'Mỗi người xin thầy Mướp một quẻ riêng' : 'Bên trong có quẻ đầu năm của thầy Mướp'}</p>
           </div>
           <p aria-hidden className="-mt-3 flex items-center gap-2 text-[13px] font-semibold text-[#f6c9c0]">
             <span className="motion-safe:animate-[tet-nudge_1.6s_ease-in-out_infinite]">⟵</span>
@@ -456,16 +260,15 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
           theme={theme}
           wish={wish}
           name={name}
-          className="tet-card-in min-h-dvh w-full max-w-[440px] sm:min-h-0 sm:h-[min(820px,calc(100dvh-48px))] sm:rounded-[28px] sm:shadow-[0_40px_90px_-30px_rgba(0,0,0,0.9)]"
+          className="tet-card-in min-h-dvh w-full max-w-[440px] sm:min-h-[min(820px,calc(100dvh-48px))] sm:rounded-[28px] sm:shadow-[0_40px_90px_-30px_rgba(0,0,0,0.9)]"
           reveal
           slip={
-            isGroup ? (
-              <GroupLoc cardKey={cardKey} onGieo={onGieo}>
-                {(i) => locBlock(i, 'Khoe lộc vào nhóm', 'tet-drop')}
-              </GroupLoc>
-            ) : (
-              locBlock(locIdx, 'Khoe lộc')
-            )
+            <TetFortune
+              cardKey={cardKey}
+              fixedIndex={isGroup ? null : locIdx}
+              color={theme.eb}
+              onEvent={(e) => trackEvent({name: 'Chill Tet', props: {...e, group: wish.group, theme: theme.id}})}
+            />
           }
           footer={
             // Lời mời chủ động: hỏi trước, nút là việc làm ngay. Hết mùa (Studio tắt) thì mời ghé quán

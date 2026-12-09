@@ -39,9 +39,10 @@ export type AnalyticsEvent =
   // open: mở phần soạn thiệp, from = welcome (tab màn chào) · topbar (nút 🧧) · menu (Thực đơn › Khác) · link ("Gửi thiệp ngay" từ thiệp nhận được) · lixi (link ngắn /lixi)
   // group / shuffle / theme: các bước soạn · send: bấm Gửi thiệp · copy / share / facebook: cách gửi đi
   // khoe: bấm "Khoe lộc" (ảnh lộc), channel = native (bảng chia sẻ có ảnh) · preview (hiện ảnh để nhấn giữ / tải về), tier = bậc lộc
-  // gieo: thiệp nhóm, gieo ống quẻ lấy lộc, tier = binh-an · cat · dai-cat
+  // gieo: chỉ gieo quẻ (không xem tuổi) · phan: nhờ thầy Mướp phán (có xem tuổi), tier = binh-an · cat · dai-cat.
+  //   Không bao giờ gửi tuổi, giới tính, tên người xem quẻ
   // view: mở link thiệp (thấy phong bao) · unwrap: mở thiệp, channel = tap (nút) · tear (vuốt xé bao) · reply: bấm "Gửi thiệp ngay"
-  | {name: 'Chill Tet'; props: {action: 'open' | 'group' | 'shuffle' | 'theme' | 'send' | 'copy' | 'share' | 'facebook' | 'view' | 'unwrap' | 'reply' | 'khoe' | 'gieo'; from?: 'welcome' | 'topbar' | 'menu' | 'link' | 'lixi'; group?: string; theme?: string; channel?: string; tier?: string}}
+  | {name: 'Chill Tet'; props: {action: 'open' | 'group' | 'shuffle' | 'theme' | 'send' | 'copy' | 'share' | 'facebook' | 'view' | 'unwrap' | 'reply' | 'khoe' | 'gieo' | 'phan'; from?: 'welcome' | 'topbar' | 'menu' | 'link' | 'lixi'; group?: string; theme?: string; channel?: string; tier?: string}}
   | {name: 'Chill Lang'; props: {lang: 'en' | 'vi'}}
   // Đồng hồ phin: bắt đầu / làm xong / dừng giữa chừng
   | {name: 'Chill Focus'; props: {action: 'open' | 'start' | 'done' | 'stop' | 'break-start' | 'break-done' | 'break-skip' | 'auto-on' | 'auto-off' | 'pause' | 'resume' | 'compact' | 'music-start' | 'music-reroll' | 'music-save'; break?: 'short' | 'long'; minutes?: number; music?: 'suggest' | 'list' | 'current'; mood?: string; ui?: 'lite' | 'full'; quick?: boolean}}
