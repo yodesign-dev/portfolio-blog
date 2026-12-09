@@ -30,7 +30,8 @@ const chip = tetFocus
 // Nút quay lại: ô vuông viền vàng trên nền đỏ
 const backBtn = `flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#f2c14e]/50 bg-black/20 text-[#fff4dc] transition hover:bg-black/30 ${tetFocus}`
 
-export function TetComposer({from, onEnterCafe, titleId}: {from: TetFrom; onEnterCafe?: () => void; titleId?: string}) {
+// replyTo: mở từ nút "Gửi thiệp ngay" trên thiệp nhận được (tên người đã gửi), để tiêu đề thành "Gửi lại X một thiệp Tết"
+export function TetComposer({from, onEnterCafe, titleId, replyTo}: {from: TetFrom; onEnterCafe?: () => void; titleId?: string; replyTo?: string}) {
   const [step, setStep] = useState<Step>('group')
   const [group, setGroup] = useState<TetGroup | null>(null)
   const [wish, setWish] = useState<TetWish | null>(null)
@@ -96,11 +97,23 @@ export function TetComposer({from, onEnterCafe, titleId}: {from: TetFrom; onEnte
             <Image src="/chill/tet/muop.png" alt="" width={57} height={89} unoptimized className="absolute bottom-0 right-1 w-[62px] [image-rendering:pixelated]" />
             <p className="text-[10.5px] font-bold uppercase tracking-[0.24em] text-[#ffd877]">Tết Đinh Mùi · 2027</p>
             <h2 ref={headRef} tabIndex={-1} id={titleId} className={`mt-2 ${heading} text-[27px]`}>
-              Gửi thiệp <span className="text-[#ffd24d]">Tết</span>
-              <br />
-              cho ai?
+              {replyTo ? (
+                <>
+                  Gửi lại <span className="text-[#ffd24d]">{replyTo}</span>
+                  <br />
+                  một thiệp Tết
+                </>
+              ) : (
+                <>
+                  Gửi thiệp <span className="text-[#ffd24d]">Tết</span>
+                  <br />
+                  cho ai?
+                </>
+              )}
             </h2>
-            <p className="mt-2 text-sm font-medium text-[#f6c9c0]">Mướp viết sẵn lời chúc, bạn chỉ cần chọn người nhận.</p>
+            <p className="mt-2 text-sm font-medium text-[#f6c9c0]">
+              {replyTo ? `${replyTo} là gia đình, bạn bè hay đồng nghiệp? Mướp viết sẵn lời chúc hợp với từng người.` : 'Mướp viết sẵn lời chúc, bạn chỉ cần chọn người nhận.'}
+            </p>
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             {TET_GROUPS.map((g, i) => (

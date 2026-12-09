@@ -7,7 +7,8 @@ import {useEffect, useRef} from 'react'
 import {TetComposer, type TetFrom} from './TetComposer'
 import {TetBlossoms, TetGarland, tetFocus, tetPanel} from './TetFrame'
 
-export function TetSheet({open, onClose, from}: {open: boolean; onClose: () => void; from: TetFrom}) {
+// Trang mở thiệp cũng dùng ngăn này (nút "Gửi thiệp ngay"): truyền replyTo + onEnterCafe, bọc trong lớp fixed
+export function TetSheet({open, onClose, from, replyTo, onEnterCafe}: {open: boolean; onClose: () => void; from: TetFrom; replyTo?: string; onEnterCafe?: () => void}) {
   const closeRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (open) closeRef.current?.focus({preventScroll: true})
@@ -60,7 +61,7 @@ export function TetSheet({open, onClose, from}: {open: boolean; onClose: () => v
       </div>
       <div className="relative min-h-40 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6">
         {/* Mở lại là bắt đầu lại từ chọn người nhận */}
-        {open && <TetComposer from={from} titleId="chill-tet-title" />}
+        {open && <TetComposer from={from} titleId="chill-tet-title" replyTo={replyTo} onEnterCafe={onEnterCafe} />}
       </div>
     </section>
   )

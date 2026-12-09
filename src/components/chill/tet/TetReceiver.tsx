@@ -5,6 +5,7 @@
 //     trình duyệt chỉ cho phát tiếng sau một cú chạm, nên phải có bước này.
 // N2: tấm thiệp, kèm mảnh giấy "Lộc của Mướp" rơi xuống dưới (lì xì tượng trưng, loc.ts). Nút chính "Gửi lại một thiệp" đưa vào quán và mở sẵn phần soạn thiệp
 //     (điều hướng phía trình duyệt, không tải lại trang). Hết mùa Tết (Studio tắt) thì nút thành "Vào quán".
+import dynamic from 'next/dynamic'
 import {useRouter} from 'next/navigation'
 import {useEffect, useId, useRef, useState} from 'react'
 import {trackEvent} from '@/lib/analytics'
@@ -15,6 +16,9 @@ import {themeById, type TetThemeId} from './themes'
 import {wishById} from './wishes'
 
 const SOUND = '/chill/tet/mo-thiep.mp3'
+
+// Ngăn soạn thiệp chỉ tải khi bấm "Gửi thiệp ngay" (55 câu chúc + phần gửi), trang mở thiệp vẫn nhẹ
+const TetSheet = dynamic(() => import('./TetSheet').then((m) => m.TetSheet), {ssr: false})
 
 // Nền đỏ rượu, quầng vàng sau phong bao (khung đỏ-vàng kim, TetFrame.tsx)
 const PAGE_BG =
@@ -144,6 +148,9 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
   const wish = wishById(wishId)
   const theme = themeById(themeId)
   const [open, setOpen] = useState(false)
+  // Ngăn "Gửi lại một thiệp" ngay trên trang này (P1·4): loaded = đã tải, replyOpen = đang mở (để có hiệu ứng trượt lên)
+  const [loaded, setLoaded] = useState(false)
+  const [replyOpen, setReplyOpen] = useState(false)
   const audio = useRef<HTMLAudioElement | null>(null)
 
   useEffect(() => {
@@ -182,9 +189,15 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
     trackEvent({name: 'Chill Tet', props: {action: 'unwrap', group: wish.group, theme: theme.id, channel: how}})
   }
 
+  const enterCafe = () => router.push('/chill?ref=thiep')
   const reply = () => {
     trackEvent({name: 'Chill Tet', props: {action: 'reply', group: wish.group, theme: theme.id}})
-    router.push(tetOn ? '/chill?ref=thiep&tet=1' : '/chill?ref=thiep')
+    // Hết mùa thiệp: chỉ mời vào quán
+    if (!tetOn) return enterCafe()
+    trackEvent({name: 'Chill Tet', props: {action: 'open', from: 'link'}})
+    setLoaded(true)
+    // Đợi một khung hình để ngăn trượt lên thay vì hiện ngay
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => setReplyOpen(true)))
   }
 
   return (
@@ -264,6 +277,19 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
             </div>
           }
         />
+      )}
+      {loaded && (
+        // Lớp phủ cố định: thiệp dài hơn màn hình vẫn thấy ngăn ở đáy. Bấm nền tối để đóng
+        <div className={`fixed inset-0 z-50 ${replyOpen ? '' : 'pointer-events-none'}`}>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-hidden
+            onClick={() => setReplyOpen(false)}
+            className={`absolute inset-0 bg-black/55 transition-opacity duration-300 ${replyOpen ? 'opacity-100' : 'opacity-0'}`}
+          />
+          <TetSheet open={replyOpen} onClose={() => setReplyOpen(false)} from="link" replyTo={name || undefined} onEnterCafe={enterCafe} />
+        </div>
       )}
     </main>
   )
