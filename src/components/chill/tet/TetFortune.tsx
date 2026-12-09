@@ -9,12 +9,12 @@
 // Không gửi lên máy chủ, không vào link, không vào số liệu đo. Ảnh khoe chỉ có con giáp, sao và quẻ.
 // Thiệp 1–1: quẻ cố định theo link (fixedIndex). Thiệp nhóm: mỗi máy tự gieo một quẻ, nhớ theo link.
 import Image from 'next/image'
-import {useEffect, useId, useMemo, useRef, useState, type FormEvent} from 'react'
+import {useEffect, useId, useMemo, useRef, useState, type CSSProperties, type FormEvent, type Ref} from 'react'
 import {createPortal} from 'react-dom'
 import {cleanName, NAME_MAX} from './link'
 import {drawLocIndex, LOC_ICONS, LOC_TILE, LOCS, TIER_LABEL, type LocTier} from './loc'
 import {Pixels, tetFont, tetGoldBtn, tetPanel} from './TetFrame'
-import {CHI, fortuneOf, validDate, type Gender, type Profile} from './tuvi'
+import {CHI, fortuneOf, validDate, type Fortune, type Gender, type Profile} from './tuvi'
 
 const PROFILE_KEY = 'chill-tet-tuoi'
 const queKey = (cardKey: string) => `chill-tet-loc:${cardKey}`
@@ -74,6 +74,40 @@ function LocSlip({i, className = ''}: {i: number; className?: string}) {
           {loc.tier !== 'binh-an' && ` · ${TIER_LABEL[loc.tier]}`}
         </span>
         <span className="block text-pretty text-[max(14px,4cqw)] font-bold leading-snug">{loc.text}</span>
+      </p>
+    </aside>
+  )
+}
+
+// Lá số: tuổi + mệnh, sao, tuổi với năm Mùi, mệnh với năm, màu và số hợp. bare: nằm trong tờ giấy cuộn (không nền riêng)
+function LaSo({fortune, name, onForget, bare = false}: {fortune: Fortune; name: string; onForget: () => void; bare?: boolean}) {
+  return (
+    <aside aria-label="Lá số đầu năm" className={bare ? 'mt-1' : `px-[4cqw] py-[3.5cqw] ${CREAM}`}>
+      {!bare && <span className={LABEL}>Thầy Mướp phán</span>}
+      <p className={`mt-0.5 text-[max(17px,4.8cqw)] font-black leading-tight ${bare ? 'text-center' : ''}`}>{name ? `Cho ${name}` : 'Lá số đầu năm của bạn'}</p>
+      <p className={`text-[max(12px,3.4cqw)] font-semibold text-[#a5524a] ${bare ? 'text-center' : ''}`}>
+        Tuổi {fortune.canChi} · mệnh {fortune.napAm}
+      </p>
+      <dl className="mt-[2.4cqw] flex flex-col gap-[1.8cqw] text-[max(13px,3.6cqw)] leading-snug">
+        {[
+          ['Sao chiếu mệnh', fortune.saoText],
+          [`Tuổi ${CHI[fortune.chi]}`, fortune.tuoi],
+          ['Mệnh với năm', fortune.menh],
+          ['Màu và số hợp', `${fortune.colors} · số ${fortune.numbers}`],
+        ]
+          .filter((r): r is [string, string] => !!r[1])
+          .map(([k, v]) => (
+            <div key={k} className="border-t border-[#e8c99a] pt-[1.6cqw]">
+              <dt className="text-[max(11px,3cqw)] font-extrabold uppercase tracking-[0.08em] text-[#b3262c]">{k}</dt>
+              <dd className="font-semibold">{v}</dd>
+            </div>
+          ))}
+      </dl>
+      <p className="mt-[2.4cqw] text-[max(11px,3cqw)] font-medium text-[#a5524a]">
+        Mướp phán cho vui. Tuổi bạn nhập chỉ nằm trên máy này.{' '}
+        <button type="button" onClick={onForget} className="font-bold underline underline-offset-2">
+          Xoá thông tin của tôi
+        </button>
       </p>
     </aside>
   )
@@ -140,68 +174,287 @@ function MuopThay({className = ''}: {className?: string}) {
   )
 }
 
-// Tiếng que tre lách cách: nhiễu ngắn qua lọc dải, tạo bằng code (không cần file, không nhạc cụ)
-function clacks(ctx: AudioContext, from: number, count: number, gap: number, final: boolean) {
-  const len = Math.floor(ctx.sampleRate * 0.05)
+// Ba dáng thầy Mướp lúc gieo (vẽ bằng Nano Banana 2.1 trên Weave từ muop.png, thu về lưới pixel và bảng màu
+// của sprite gốc): 1 giơ que lấy đà, 2 vung tay ném, 3 cười đắc ý. Kích thước tính theo cùng cỡ pixel với muop.png
+const POSES = [
+  {src: '/chill/tet/muop-thay-1.png', w: 61, h: 103},
+  {src: '/chill/tet/muop-thay-2.png', w: 63, h: 96},
+  {src: '/chill/tet/muop-thay-3.png', w: 61, h: 96},
+]
+
+function PoseImg({n, className = '', imgRef}: {n: 1 | 2 | 3; className?: string; imgRef?: Ref<HTMLImageElement>}) {
+  const p = POSES[n - 1]
+  return (
+    <Image
+      ref={imgRef}
+      src={p.src}
+      alt=""
+      width={p.w}
+      height={p.h}
+      unoptimized
+      className={`pointer-events-none absolute bottom-0 left-1/2 h-auto max-w-none -translate-x-1/2 [image-rendering:pixelated] ${className}`}
+      style={{width: `${(p.w / 57) * 100}%`}}
+    />
+  )
+}
+
+// Âm thanh tạo bằng code (không cần file, không nhạc cụ): que tre lách cách, "cạch" khi rớt,
+// "vút" khi ném, "bộp" khi trúng. Đi qua một nút âm lượng chung để bỏ qua là tắt được ngay
+function noiseBuf(ctx: AudioContext, sec: number, decay: number) {
+  const len = Math.floor(ctx.sampleRate * sec)
   const buf = ctx.createBuffer(1, len, ctx.sampleRate)
   const data = buf.getChannelData(0)
-  for (let k = 0; k < len; k++) data[k] = (Math.random() * 2 - 1) * Math.pow(1 - k / len, 6)
+  for (let k = 0; k < len; k++) data[k] = (Math.random() * 2 - 1) * Math.pow(1 - k / len, decay)
+  return buf
+}
+
+function playRitualSfx(ctx: AudioContext): GainNode {
+  const out = ctx.createGain()
+  out.connect(ctx.destination)
+  const t0 = ctx.currentTime + 0.05
+  const click = noiseBuf(ctx, 0.05, 6)
   const hit = (t: number, freq: number, vol: number) => {
     const src = ctx.createBufferSource()
-    src.buffer = buf
+    src.buffer = click
     const bp = ctx.createBiquadFilter()
     bp.type = 'bandpass'
     bp.frequency.value = freq
     bp.Q.value = 4
     const g = ctx.createGain()
     g.gain.value = vol
-    src.connect(bp).connect(g).connect(ctx.destination)
+    src.connect(bp).connect(g).connect(out)
     src.start(t)
   }
-  const t0 = ctx.currentTime + from
-  for (let k = 0; k < count; k++) hit(t0 + k * gap + Math.random() * 0.03, 1700 + Math.random() * 900, 0.5)
-  if (final) hit(t0 + count * gap + 0.25, 900, 0.9)
+  // Lắc: nhặt dần như lắc mạnh dần
+  for (let k = 0; k < 8; k++) hit(t0 + k * 0.095 + Math.random() * 0.02, 1700 + Math.random() * 900, 0.4 + k * 0.06)
+  // Ném: "vút"
+  const swoosh = ctx.createBufferSource()
+  swoosh.buffer = noiseBuf(ctx, 0.4, 1.5)
+  const lp = ctx.createBiquadFilter()
+  lp.type = 'bandpass'
+  lp.Q.value = 1.2
+  const tw = t0 + RITUAL.throw / 1000 + 0.15
+  lp.frequency.setValueAtTime(500, tw)
+  lp.frequency.exponentialRampToValueAtTime(3500, tw + 0.34)
+  const sg = ctx.createGain()
+  sg.gain.value = 0.7
+  swoosh.connect(lp).connect(sg).connect(out)
+  swoosh.start(tw)
+  // Trúng: "bộp" trầm
+  const tb = t0 + RITUAL.bop / 1000
+  const osc = ctx.createOscillator()
+  osc.frequency.setValueAtTime(150, tb)
+  osc.frequency.exponentialRampToValueAtTime(55, tb + 0.2)
+  const og = ctx.createGain()
+  og.gain.setValueAtTime(0.9, tb)
+  og.gain.exponentialRampToValueAtTime(0.001, tb + 0.25)
+  osc.connect(og).connect(out)
+  osc.start(tb)
+  osc.stop(tb + 0.3)
+  hit(tb, 420, 1)
+  // Que tuột khỏi kính rơi "cạch"
+  hit(t0 + RITUAL.laugh / 1000 + 0.45, 850, 0.8)
+  return out
 }
 
-type Phase = 'puff' | 'shake' | 'stick' | 'read'
+// Kịch bản (ms): lắc → thầy vứt quẻ vào mặt → BỘP → que tuột khỏi kính, thầy cười đắc ý → tờ giấy cuộn
+const RITUAL = {throw: 800, bop: 1300, laugh: 1800, scroll: 2600}
+type Beat = 'shake' | 'throw' | 'bop' | 'laugh' | 'scroll'
 
-function Ritual({i, onDone, audio}: {i: number; onDone: () => void; audio: AudioContext | null}) {
-  const [phase, setPhase] = useState<Phase>('puff')
-  const done = useRef(onDone)
-  useEffect(() => {
-    done.current = onDone
-  })
+// Vết nứt màn hình quanh chỗ trúng (còn lại mờ mờ sau khi que tuột xuống)
+function CrackPaths() {
+  return (
+    <>
+      <path d="M6 -8 L22 -30 L18 -46 L34 -70 M22 -30 L44 -36" />
+      <path d="M10 6 L38 14 L52 36 L80 44 M38 14 L60 6" />
+      <path d="M-6 8 L-18 34 L-12 52 L-30 84" />
+      <path d="M-8 -4 L-36 -10 L-50 -34 L-78 -40 M-36 -10 L-60 4" />
+    </>
+  )
+}
+
+// Sao choáng quanh chỗ trúng
+const STAR = ['..y..', '.yyy.', 'yyYyy', '.yyy.', '..y..']
+
+function Ritual({
+  i,
+  fortune,
+  name,
+  audio,
+  onDone,
+  onForget,
+}: {
+  i: number
+  fortune: Fortune | null
+  name: string
+  audio: AudioContext | null
+  onDone: () => void
+  onForget: () => void
+}) {
+  const [beat, setBeat] = useState<Beat>('shake')
+  const [from, setFrom] = useState({x: 0, y: 0})
+  const stage = useRef<HTMLDivElement>(null)
+  const paw = useRef<HTMLImageElement>(null)
+  const timers = useRef<number[]>([])
+  const sfx = useRef<GainNode | null>(null)
+  const head = useRef<HTMLHeadingElement>(null)
+
+  const stop = () => {
+    timers.current.forEach((t) => window.clearTimeout(t))
+    timers.current = []
+  }
+  const toScroll = () => {
+    stop()
+    if (sfx.current && audio) sfx.current.gain.setTargetAtTime(0, audio.currentTime, 0.02)
+    setBeat('scroll')
+  }
 
   useEffect(() => {
     const fast = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const at: [Phase | 'done', number][] = fast
-      ? [['stick', 100], ['done', 1100]]
-      : [['shake', 550], ['stick', 2150], ['read', 2950], ['done', 4000]]
-    if (audio && !fast) clacks(audio, 0.55, 13, 0.12, true)
-    const timers = at.map(([p, ms]) => window.setTimeout(() => (p === 'done' ? done.current() : setPhase(p)), ms))
-    return () => timers.forEach((t) => window.clearTimeout(t))
-  }, [audio])
+    if (fast) {
+      timers.current = [window.setTimeout(() => setBeat('scroll'), 200)]
+      return stop
+    }
+    if (audio) sfx.current = playRitualSfx(audio)
+    const at = (ms: number, fn: () => void) => timers.current.push(window.setTimeout(fn, ms))
+    at(RITUAL.throw, () => {
+      // Que bay ra từ tay thầy đang giơ cao (dáng 1), về giữa màn hình
+      const g = paw.current?.getBoundingClientRect()
+      const st = stage.current?.getBoundingClientRect()
+      if (g && st) setFrom({x: g.left + g.width * 0.29 - (st.left + st.width / 2), y: g.top + g.height * 0.18 - (st.top + st.height / 2)})
+      setBeat('throw')
+    })
+    at(RITUAL.bop, () => {
+      setBeat('bop')
+      navigator.vibrate?.(70)
+    })
+    at(RITUAL.laugh, () => setBeat('laugh'))
+    at(RITUAL.scroll, () => setBeat('scroll'))
+    return stop
+    // Chạy một lần khi mở màn gieo
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
-  const caption = {puff: 'Mướp hoá thân thầy…', shake: 'Thầy đang lắc quẻ…', stick: `Quẻ số ${i + 1}!`, read: 'Để thầy xem nào…'}[phase]
+  useEffect(() => {
+    if (beat === 'scroll') head.current?.focus({preventScroll: true})
+  }, [beat])
+
+  const caption = {shake: 'Thầy đang lắc quẻ…', throw: 'Cầm lấy nè!', bop: '', laugh: '', scroll: ''}[beat]
+  const preScroll = beat !== 'scroll'
+
   return (
-    <div className="flex flex-col items-center gap-5 py-4 text-center">
-      <div className="relative flex items-end justify-center gap-3">
-        {phase === 'puff' && (
-          <span aria-hidden className="tet-puff absolute inset-x-6 top-6 bottom-0 rounded-full bg-[radial-gradient(circle,#fff4dc_0%,#fff4dc_38%,transparent_70%)]" />
-        )}
-        <MuopThay className={`w-[132px] ${phase === 'puff' ? 'opacity-0' : 'tet-pop-in'}`} />
-        <div className="relative mb-2">
-          {(phase === 'stick' || phase === 'read') && (
-            <span aria-hidden className="tet-stick absolute left-1/2 top-0 h-12 w-2 -translate-x-1/2 bg-[#e9a93a] shadow-[inset_0_6px_0_#d22b32]" />
+    <div
+      ref={stage}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Thầy Mướp gieo quẻ"
+      onClick={preScroll ? toScroll : undefined}
+      className={`${tetFont.className} fixed inset-0 z-50 overflow-x-hidden bg-[#3d070a] bg-[radial-gradient(60%_45%_at_50%_40%,rgba(255,200,90,0.22),transparent_70%),radial-gradient(130%_80%_at_50%_0%,#8a1419,#3d070a_72%)] text-[#fff4dc] ${
+        beat === 'scroll' ? 'overflow-y-auto' : 'overflow-hidden'
+      } ${beat === 'bop' ? 'tet-quake' : ''}`}
+    >
+      {preScroll && (
+        <>
+          <div className={`absolute inset-x-0 top-[16%] flex flex-col items-center transition-[filter,opacity,transform] duration-200 ${beat === 'bop' ? 'scale-95 opacity-45 blur-[3px]' : ''}`}>
+            <div className="relative flex items-end gap-4">
+              {beat === 'laugh' && (
+                <span className="tet-pop-in absolute -right-3 -top-[78px] z-10 whitespace-nowrap rounded-xl rounded-bl-none bg-[#fff4dc] px-3 py-1.5 text-[17px] font-black text-[#7a1218] shadow-[0_3px_0_#d9a441]">
+                  Hé hé, trúng chưa?
+                </span>
+              )}
+              <div className={`relative w-[150px] origin-bottom ${beat === 'shake' ? 'tet-jiggle' : ''} ${beat === 'laugh' ? 'tet-laugh' : ''}`}>
+                <MuopThay className={`w-full ${beat === 'shake' ? '' : 'invisible'}`} />
+                {beat === 'shake' && <span aria-hidden className="tet-glint absolute left-[30%] top-[23%] h-[7%] w-[44%]" />}
+                {/* Giơ que rồi vung tay: đổi dáng giữa chừng bằng CSS, ảnh đã tải sẵn từ đầu */}
+                <PoseImg n={1} imgRef={paw} className={beat === 'throw' ? 'tet-swap-out' : 'invisible'} />
+                <PoseImg n={2} className={beat === 'throw' ? 'tet-swap-in' : beat === 'bop' ? '' : 'invisible'} />
+                <PoseImg n={3} className={beat === 'laugh' ? '' : 'invisible'} />
+              </div>
+              <div className="relative mb-3">
+                <span className={`block origin-bottom ${beat === 'shake' ? 'tet-shake-hard' : ''}`}>
+                  <Pixels rows={ONG_QUE} className="block h-[96px] w-auto" />
+                </span>
+              </div>
+            </div>
+            <p aria-live="polite" className="mt-6 min-h-8 text-[24px] font-black text-[#ffd24d] [text-shadow:0_3px_0_#5a0c10]">
+              {caption}
+            </p>
+          </div>
+          {(beat === 'throw' || beat === 'bop' || beat === 'laugh') && (
+            <span
+              aria-hidden
+              className={`absolute left-1/2 top-1/2 flex h-14 w-3 flex-col items-center bg-[#e9a93a] pt-[9px] shadow-[inset_0_8px_0_#d22b32,inset_-2px_0_0_#b9761f] outline outline-1 outline-[#5a0c10] ${beat === 'laugh' ? 'tet-slide' : 'tet-fly'}`}
+              style={{'--sx': `${from.x}px`, '--sy': `${from.y}px`} as CSSProperties}
+            >
+              <span className="text-[6px] font-black leading-none text-[#7a1218] [writing-mode:vertical-rl]">{i + 1}</span>
+            </span>
           )}
-          <span className={`block origin-bottom ${phase === 'shake' ? 'tet-shake-long' : ''}`}>
-            <Pixels rows={ONG_QUE} className="block h-[92px] w-auto" />
-          </span>
+          {beat === 'laugh' && (
+            <svg aria-hidden viewBox="-100 -100 200 200" className="pointer-events-none absolute left-1/2 top-1/2 size-[300px] -translate-x-1/2 -translate-y-1/2" fill="none" stroke="#fff4dc" strokeOpacity=".5" strokeWidth="2" strokeLinejoin="bevel">
+              <CrackPaths />
+            </svg>
+          )}
+          {beat === 'bop' && (
+            <>
+              <span aria-hidden className="tet-flash pointer-events-none absolute inset-0 bg-[#fff4dc]" />
+              {/* Vết nứt màn hình quanh chỗ trúng */}
+              <svg aria-hidden viewBox="-100 -100 200 200" className="tet-pop-in pointer-events-none absolute left-1/2 top-1/2 size-[300px] -translate-x-1/2 -translate-y-1/2" fill="none" stroke="#fff4dc" strokeOpacity=".75" strokeWidth="2" strokeLinejoin="bevel">
+                <CrackPaths />
+              </svg>
+              <div aria-hidden className="tet-spin pointer-events-none absolute left-1/2 top-1/2 size-0">
+                {[0, 120, 240].map((deg) => (
+                  <span key={deg} className="absolute" style={{transform: `rotate(${deg}deg) translate(150px) rotate(-${deg}deg) translate(-50%,-50%)`}}>
+                    <Pixels rows={STAR} className="block size-7" />
+                  </span>
+                ))}
+              </div>
+              <p aria-live="polite" className="tet-bop pointer-events-none absolute inset-x-0 top-[68%] text-center text-[72px] font-black tracking-tight text-[#ffd24d] [text-shadow:0_6px_0_#5a0c10,0_0_30px_rgba(0,0,0,0.5)]">
+                BỘP!
+              </p>
+            </>
+          )}
+          <p className="absolute inset-x-0 bottom-[max(20px,env(safe-area-inset-bottom))] text-center text-[12px] font-semibold text-[#f6c9c0]/80">Chạm để bỏ qua</p>
+        </>
+      )}
+
+      {beat === 'scroll' && (
+        <div className="flex min-h-full flex-col items-center justify-center px-4 pb-24 pt-8">
+          {/* Tờ giấy cuộn: thanh gỗ trên, giấy kem viền đỏ mở dần xuống, thanh gỗ dưới đi theo mép giấy */}
+          <div className="w-full max-w-[400px] [container-type:inline-size]">
+            <div aria-hidden className="relative z-10 mx-auto h-4 w-[104%] -translate-x-[2%] rounded-full bg-[#8a4b1c] shadow-[inset_0_3px_0_#b06a2c,0_4px_8px_rgba(0,0,0,0.5)] before:absolute before:-left-1 before:top-[-3px] before:size-[22px] before:rounded-full before:bg-[#e9a93a] after:absolute after:-right-1 after:top-[-3px] after:size-[22px] after:rounded-full after:bg-[#e9a93a]" />
+            <div className="tet-unroll overflow-hidden">
+              <div className="border-x-4 border-[#b3262c] bg-[#fff3da] px-[5cqw] pb-[5cqw] pt-[4cqw] text-[#7a1218]">
+                <h2 ref={head} tabIndex={-1} className="tet-line text-center text-[max(11px,3cqw)] font-extrabold uppercase tracking-[0.3em] text-[#b3262c] outline-none" style={{animationDelay: '0.35s'}}>
+                  Thầy Mướp phán
+                </h2>
+                {fortune ? (
+                  <div className="tet-line" style={{animationDelay: '0.5s'}}>
+                    <LaSo fortune={fortune} name={name} onForget={onForget} bare />
+                  </div>
+                ) : (
+                  <p className="tet-line mt-2 text-center text-[max(16px,4.6cqw)] font-black" style={{animationDelay: '0.5s'}}>
+                    Quẻ đầu năm của bạn
+                  </p>
+                )}
+                <div className="tet-line mt-[3cqw]" style={{animationDelay: '0.75s'}}>
+                  <LocSlip i={i} />
+                </div>
+              </div>
+            </div>
+            <div aria-hidden className="relative z-10 mx-auto h-4 w-[104%] -translate-x-[2%] rounded-full bg-[#8a4b1c] shadow-[inset_0_3px_0_#b06a2c,0_4px_8px_rgba(0,0,0,0.5)] before:absolute before:-left-1 before:top-[-3px] before:size-[22px] before:rounded-full before:bg-[#e9a93a] after:absolute after:-right-1 after:top-[-3px] after:size-[22px] after:rounded-full after:bg-[#e9a93a]" />
+            <button type="button" onClick={onDone} className={`tet-line mt-6 h-14 w-full rounded-2xl text-[17px] ${tetGoldBtn}`} style={{animationDelay: '1s'}}>
+              Cất vào thiệp
+            </button>
+          </div>
+          {/* Mướp ló góc dưới khoe công */}
+          <div aria-hidden className="tet-peek pointer-events-none fixed bottom-0 left-2 flex items-end gap-1">
+            <div className="relative w-[70px]" style={{aspectRatio: '57 / 96'}}>
+              <PoseImg n={3} />
+            </div>
+            <span className="mb-16 rounded-xl rounded-bl-none bg-[#fff4dc] px-2.5 py-1.5 text-[12px] font-extrabold text-[#7a1218] shadow-[0_3px_0_#d9a441]">Thầy phán rồi đó!</span>
+          </div>
         </div>
-      </div>
-      <p aria-live="polite" className={`text-[22px] font-black text-[#ffd24d] [text-shadow:0_3px_0_#5a0c10] ${phase === 'stick' ? 'tet-pop-in' : ''}`}>
-        {caption}
-      </p>
+      )}
     </div>
   )
 }
@@ -355,17 +608,41 @@ function KhoeLoc({src, color, label, onDone}: {src: string; color: string; label
 }
 
 const FORTUNE_CSS = `
-@keyframes tet-shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-10deg)}75%{transform:rotate(10deg)}}
 @keyframes tet-shine{0%{background-position:150% 0}55%,100%{background-position:-60% 0}}
-@keyframes tet-puff{0%{opacity:0;transform:scale(.4)}35%{opacity:1;transform:scale(1.1)}100%{opacity:.9;transform:scale(1.25)}}
 @keyframes tet-pop-in{0%{opacity:0;transform:scale(.6)}70%{opacity:1;transform:scale(1.08)}100%{transform:none}}
-@keyframes tet-stick{0%{transform:translate(-50%,10px);opacity:0}40%{opacity:1}100%{transform:translate(-50%,-46px) rotate(14deg)}}
-.tet-shake-long{animation:tet-shake .24s ease-in-out 7}
+@keyframes tet-shake-hard{0%,100%{transform:rotate(0)}8%{transform:rotate(-6deg)}16%{transform:rotate(6deg)}24%{transform:rotate(-8deg)}32%{transform:rotate(8deg)}40%{transform:rotate(-10deg)}48%{transform:rotate(10deg)}56%{transform:rotate(-13deg)}64%{transform:rotate(13deg)}72%{transform:rotate(-15deg)}80%{transform:rotate(15deg)}88%{transform:rotate(-17deg) translateY(-4px)}96%{transform:rotate(17deg) translateY(-4px)}}
+@keyframes tet-jiggle{0%,100%{transform:none}25%{transform:translateX(-2px) rotate(-1deg)}75%{transform:translateX(2px) rotate(1deg)}}
+@keyframes tet-glint{0%,40%{opacity:0;transform:translateX(-30%) skewX(-20deg)}55%{opacity:.95}75%,100%{opacity:0;transform:translateX(60%) skewX(-20deg)}}
+@keyframes tet-slide{0%{transform:translate(-50%,-50%) rotate(18deg) scale(4.2)}45%{transform:translate(-50%,-38%) rotate(22deg) scale(4.2)}100%{transform:translate(-30%,140vh) rotate(110deg) scale(4.2)}}
+@keyframes tet-laugh{0%,100%{transform:none}25%{transform:translateY(-6px) scale(.97,1.04)}50%{transform:translateY(0) scale(1.04,.95)}75%{transform:translateY(-4px) rotate(2deg)}}
+@keyframes tet-fly{0%{transform:translate(calc(var(--sx) - 50%),calc(var(--sy) - 50%)) rotate(40deg) scale(1)}100%{transform:translate(-50%,-50%) rotate(738deg) scale(4.2)}}
+@keyframes tet-quake{0%,100%{transform:none}15%{transform:translate(-9px,5px)}30%{transform:translate(8px,-6px)}45%{transform:translate(-6px,-3px)}60%{transform:translate(5px,4px)}80%{transform:translate(-2px,1px)}}
+@keyframes tet-flash{0%{opacity:.55}100%{opacity:0}}
+@keyframes tet-bop{0%{opacity:0;transform:scale(2.4) rotate(-14deg)}45%{opacity:1;transform:scale(.92) rotate(-8deg)}100%{transform:scale(1) rotate(-8deg)}}
+@keyframes tet-spin{to{transform:rotate(360deg)}}
+@keyframes tet-unroll{from{max-height:0}to{max-height:1600px}}
+@keyframes tet-line{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes tet-peek{0%,40%{transform:translateX(-120%)}100%{transform:none}}
 .tet-shine{background-image:linear-gradient(110deg,transparent 38%,rgba(255,222,130,.6) 50%,transparent 62%);background-size:250% 100%;animation:tet-shine 2.8s ease-in-out infinite}
-.tet-puff{animation:tet-puff .55s ease-out both}
-.tet-pop-in{animation:tet-pop-in .4s cubic-bezier(.3,.8,.3,1.2) both}
-.tet-stick{animation:tet-stick .5s cubic-bezier(.2,.9,.3,1.2) forwards}
-@media (prefers-reduced-motion:reduce){.tet-shake-long,.tet-shine,.tet-puff,.tet-pop-in,.tet-stick{animation:none}}
+.tet-pop-in{animation:tet-pop-in .35s cubic-bezier(.3,.8,.3,1.2) both}
+.tet-shake-hard{animation:tet-shake-hard .8s linear both}
+.tet-jiggle{animation:tet-jiggle .21s linear infinite}
+.tet-glint{background:linear-gradient(90deg,transparent,#fff 50%,transparent);animation:tet-glint .8s ease-out both}
+@keyframes tet-swap-out{0%,37%{visibility:visible}38%,100%{visibility:hidden}}
+@keyframes tet-swap-in{0%,37%{visibility:hidden}38%,100%{visibility:visible}}
+.tet-swap-out{animation:tet-swap-out .4s step-end forwards}
+.tet-swap-in{animation:tet-swap-in .4s step-end forwards}
+.tet-slide{animation:tet-slide .75s cubic-bezier(.5,0,.9,.6) forwards}
+.tet-laugh{animation:tet-laugh .32s ease-in-out 3}
+.tet-fly{animation:tet-fly .35s .15s cubic-bezier(.55,0,.85,.55) both,tet-swap-in .4s step-end both}
+.tet-quake{animation:tet-quake .4s linear}
+.tet-flash{animation:tet-flash .3s ease-out forwards}
+.tet-bop{animation:tet-bop .35s cubic-bezier(.3,.8,.3,1.2) both}
+.tet-spin{animation:tet-spin 1.1s linear infinite}
+.tet-unroll{animation:tet-unroll 1s cubic-bezier(.4,0,.6,1) both}
+.tet-line{animation:tet-line .4s ease-out both}
+.tet-peek{animation:tet-peek 1.4s cubic-bezier(.3,.8,.3,1.2) both}
+@media (prefers-reduced-motion:reduce){.tet-shine,.tet-pop-in,.tet-shake-hard,.tet-jiggle,.tet-glint,.tet-slide,.tet-laugh,.tet-fly,.tet-quake,.tet-flash,.tet-bop,.tet-spin,.tet-unroll,.tet-line,.tet-peek{animation:none}}
 `
 
 export function TetFortune({cardKey, fixedIndex, color, onEvent}: {cardKey: string; fixedIndex: number | null; color: string; onEvent: (e: FortuneEvent) => void}) {
@@ -442,36 +719,7 @@ export function TetFortune({cardKey, fixedIndex, color, onEvent}: {cardKey: stri
         </aside>
       ) : (
         <div className="tet-drop flex flex-col items-stretch gap-[2.4cqw]">
-          {showTuvi && (
-            <aside aria-label="Lá số đầu năm" className={`px-[4cqw] py-[3.5cqw] ${CREAM}`}>
-              <span className={LABEL}>Thầy Mướp phán</span>
-              <p className="mt-0.5 text-[max(17px,4.8cqw)] font-black leading-tight">{profile!.name ? `Cho ${profile!.name}` : 'Lá số đầu năm của bạn'}</p>
-              <p className="text-[max(12px,3.4cqw)] font-semibold text-[#a5524a]">
-                Tuổi {fortune.canChi} · mệnh {fortune.napAm}
-              </p>
-              <dl className="mt-[2.4cqw] flex flex-col gap-[1.8cqw] text-[max(13px,3.6cqw)] leading-snug">
-                {[
-                  ['Sao chiếu mệnh', fortune.saoText],
-                  [`Tuổi ${CHI[fortune.chi]}`, fortune.tuoi],
-                  ['Mệnh với năm', fortune.menh],
-                  ['Màu và số hợp', `${fortune.colors} · số ${fortune.numbers}`],
-                ]
-                  .filter((r): r is [string, string] => !!r[1])
-                  .map(([k, v]) => (
-                    <div key={k} className="border-t border-[#e8c99a] pt-[1.6cqw]">
-                      <dt className="text-[max(11px,3cqw)] font-extrabold uppercase tracking-[0.08em] text-[#b3262c]">{k}</dt>
-                      <dd className="font-semibold">{v}</dd>
-                    </div>
-                  ))}
-              </dl>
-              <p className="mt-[2.4cqw] text-[max(11px,3cqw)] font-medium text-[#a5524a]">
-                Mướp phán cho vui. Tuổi bạn nhập chỉ nằm trên máy này.{' '}
-                <button type="button" onClick={forget} className="font-bold underline underline-offset-2">
-                  Xoá thông tin của tôi
-                </button>
-              </p>
-            </aside>
-          )}
+          {showTuvi && <LaSo fortune={fortune} name={profile!.name} onForget={forget} />}
           <LocSlip i={saved.i} />
           <div className="flex flex-wrap items-center justify-end gap-2">
             {!showTuvi && (
@@ -484,11 +732,14 @@ export function TetFortune({cardKey, fixedIndex, color, onEvent}: {cardKey: stri
         </div>
       )}
 
-      {sheet &&
+      {sheet === 'ritual' &&
+        pending &&
+        createPortal(<Ritual i={pending.i} fortune={pending.tuvi ? fortune : null} name={profile?.name ?? ''} audio={audio} onDone={finish} onForget={forget} />, document.body)}
+      {sheet === 'form' &&
         createPortal(
           <div className={`${tetFont.className} fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center`}>
             <div role="dialog" aria-modal="true" aria-labelledby={titleId} className={`relative w-full max-w-[420px] rounded-t-[28px] px-6 pb-[max(24px,env(safe-area-inset-bottom))] pt-6 text-[#fff4dc] sm:rounded-[28px] ${tetPanel}`}>
-              {sheet === 'form' ? (
+              {
                 <>
                   <button type="button" aria-label="Đóng" onClick={() => setSheet(null)} className="absolute right-4 top-4 grid size-10 place-items-center rounded-full border border-[#f2c14e]/60 text-[20px] font-bold">
                     ×
@@ -504,14 +755,7 @@ export function TetFortune({cardKey, fixedIndex, color, onEvent}: {cardKey: stri
                   </div>
                   <FortuneForm initial={profile} onSubmit={submitProfile} onSkip={() => startRitual(false)} />
                 </>
-              ) : (
-                <>
-                  <h2 id={titleId} className="sr-only">
-                    Thầy Mướp đang gieo quẻ
-                  </h2>
-                  {pending && <Ritual i={pending.i} audio={audio} onDone={finish} />}
-                </>
-              )}
+              }
             </div>
           </div>,
           document.body,
