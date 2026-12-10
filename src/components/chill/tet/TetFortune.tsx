@@ -15,6 +15,7 @@ import {createPortal} from 'react-dom'
 import {cleanName, NAME_MAX} from './link'
 import {drawLocIndex, LOC_ICONS, LOC_TILE, LOCS, TIER_LABEL, type LocTier} from './loc'
 import {MuopThay, Pixels, tetFont, tetGoldBtn, tetPanel} from './TetFrame'
+import {chotOf, type Chot} from './chot'
 import {CHI, fortuneOf, validDate, XUAT_HANH, type Fortune, type Gender, type Profile} from './tuvi'
 
 const PROFILE_KEY = 'chill-tet-tuoi'
@@ -71,8 +72,7 @@ function LocSlip({i, className = '', trail}: {i: number; className?: string; tra
       </span>
       <p className="min-w-0 flex-1">
         <span className={`${LABEL} ${dai ? '!text-[#a8650a]' : ''}`}>
-          Quẻ số {i + 1}
-          {loc.tier !== 'binh-an' && ` · ${TIER_LABEL[loc.tier]}`}
+          Quẻ số {i + 1} · {TIER_LABEL[loc.tier]}
         </span>
         <span className="line-clamp-2 block text-pretty text-[max(14px,4cqw)] font-bold leading-snug">{loc.text}</span>
       </p>
@@ -82,6 +82,125 @@ function LocSlip({i, className = '', trail}: {i: number; className?: string; tra
 }
 
 // Lá số: tuổi + mệnh, sao, tuổi với năm Mùi, mệnh với năm, màu và số hợp. bare: nằm trong tờ giấy cuộn (không nền riêng)
+// Que xăm thật (10/12): thẻ tre dẹt, đầu sơn son có đai vàng, thớ tre, chuôi mòn tay; chữ mực dọc kiểu chùa
+// "第二十五籤" (quẻ thứ 25). Vẽ lưới pixel 24×160 cho hợp quán, chữ Hán để mượt cho dễ đọc
+const HAN_SO = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九']
+function hanNum(n: number) {
+  const t = Math.floor(n / 10)
+  const u = n % 10
+  return (t ? `${t > 1 ? HAN_SO[t] : ''}十` : '') + HAN_SO[u]
+}
+const HAN_FONT = '"Noto Serif TC","Noto Serif CJK TC","Songti TC","STSong","PMingLiU","SimSun",serif'
+
+function QueStick({i, className = '', style}: {i: number; className?: string; style?: CSSProperties}) {
+  const chars = [...`第${hanNum(i + 1)}籤`]
+  const step = 16
+  const y0 = 30 + (116 - chars.length * step) / 2 + 13
+  // Thớ tre: vệt dọc đứt quãng
+  const grain = [
+    [8, 30, 38],
+    [8, 84, 30],
+    [15, 36, 52],
+    [12, 100, 34],
+    [16, 104, 28],
+    [10, 60, 18],
+  ]
+  return (
+    <svg viewBox="0 0 24 160" aria-hidden className={className} style={style}>
+      <g shapeRendering="crispEdges">
+        <path fill="#4a1f08" d="M3 0h18v1h1v149h-1v4h-2v3h-3v3H8v-3H5v-3H3v-4H2V1h1z" />
+        <path fill="#e0b066" d="M3 1h18v149h-1v3h-2v3h-3v2H9v-2H6v-3H4v-3H3z" />
+        <rect x="4" y="2" width="2" height="146" fill="#f4d796" />
+        <rect x="18" y="2" width="3" height="147" fill="#c08a42" />
+        {grain.map(([x, y, h]) => (
+          <rect key={`${x}-${y}`} x={x} y={y} width="1" height={h} fill="#c99448" opacity="0.7" />
+        ))}
+        {/* Chuôi mòn tay */}
+        <path fill="#a8733a" opacity="0.55" d="M3 138h18v12h-1v3h-2v3h-3v2H9v-2H6v-3H4v-3H3z" />
+        {/* Đầu sơn son + đai vàng */}
+        <rect x="3" y="1" width="18" height="23" fill="#c4232b" />
+        <rect x="4" y="2" width="2" height="21" fill="#e85a5a" />
+        <rect x="18" y="2" width="3" height="22" fill="#8c1218" />
+        <rect x="3" y="24" width="18" height="2" fill="#e9b949" />
+        <rect x="3" y="26" width="18" height="1" fill="#9c6a1e" />
+      </g>
+      {chars.map((c, k) => (
+        <text key={k} x="12" y={y0 + k * step} textAnchor="middle" fontSize="13" fontWeight="700" fill="#2a1208" fontFamily={HAN_FONT}>
+          {c}
+        </text>
+      ))}
+    </svg>
+  )
+}
+
+// Dấu son đóng lên que: 平安 Bình an · 吉 Cát · 大吉 Đại cát. Mép răng cưa + loang màu như mực son thật
+const SEAL: Record<LocTier, string[]> = {'binh-an': ['平', '安'], cat: ['吉'], 'dai-cat': ['大', '吉']}
+function QueSeal({tier, className = ''}: {tier: LocTier; className?: string}) {
+  const t = SEAL[tier]
+  return (
+    <svg viewBox="0 0 40 40" aria-hidden className={className}>
+      <g shapeRendering="crispEdges">
+        <path fill="#c4232b" d="M2 1h7v1h9V1h12v1h8v7h1v12h-1v8h1v9h-8v1H20v-1H9v1H2v-8H1V18h1V9H1V2h1z" />
+        {[
+          [6, 5, 3],
+          [27, 8, 2],
+          [31, 26, 3],
+          [8, 30, 2],
+          [18, 34, 3],
+          [33, 14, 2],
+        ].map(([x, y, w]) => (
+          <rect key={`${x}-${y}`} x={x} y={y} width={w} height="1" fill="#e2585c" opacity="0.8" />
+        ))}
+        <rect x="4" y="4" width="32" height="32" fill="none" stroke="#fde7d4" strokeWidth="1.4" />
+      </g>
+      {t.length === 1 ? (
+        <text x="20" y="29" textAnchor="middle" fontSize="24" fontWeight="700" fill="#fde7d4" fontFamily={HAN_FONT}>
+          {t[0]}
+        </text>
+      ) : (
+        t.map((c, k) => (
+          <text key={c} x="20" y={19 + k * 13} textAnchor="middle" fontSize="13" fontWeight="700" fill="#fde7d4" fontFamily={HAN_FONT}>
+            {c}
+          </text>
+        ))
+      )}
+    </svg>
+  )
+}
+
+// Thầy nói khi lật que: Bình an (65% lượt) phải nghe như quẻ quý, không như rút trượt
+const REVEAL_LINE: Record<LocTier, string> = {
+  'binh-an': 'An lành cả năm mới là lộc lớn nhất đó!',
+  cat: 'Quẻ tốt! Năm nay thuận buồm xuôi gió nha.',
+  'dai-cat': 'Trời ơi, Đại cát! Cả năm thầy mới thấy một quẻ cỡ này.',
+}
+
+function ChotCard({chot, tier, className = ''}: {chot: Chot; tier: LocTier; className?: string}) {
+  return (
+    <section aria-label="Thầy chốt" className={`rounded-xl border border-[#d9a441] bg-[#fbe6bd] px-[3.2cqw] py-[2.4cqw] ${className}`}>
+      <p className="flex items-center justify-between gap-2">
+        <span className={LABEL}>Thầy chốt</span>
+        <span className="rounded-full bg-[#b3262c] px-2 py-px text-[max(10px,2.7cqw)] font-extrabold text-[#fff4dc]">Quẻ {TIER_LABEL[tier]}</span>
+      </p>
+      <p className="mt-0.5 text-pretty text-[max(14px,3.9cqw)] font-black leading-snug">{chot.head}</p>
+      <ul className="mt-[1.4cqw] flex flex-col gap-[0.8cqw] text-[max(12.5px,3.4cqw)] font-semibold leading-snug">
+        <li>
+          <b className="font-extrabold text-[#2f6b3a]">Được: </b>
+          {chot.duoc}
+        </li>
+        <li>
+          <b className="font-extrabold text-[#b3262c]">Tránh: </b>
+          {chot.tranh}
+        </li>
+        <li>
+          <b className="font-extrabold text-[#a8650a]">Mùng 1: </b>
+          {chot.mung1}
+        </li>
+      </ul>
+    </section>
+  )
+}
+
 // Lá số 3 tab (duyệt 09/12): Tổng quan · Bốn mặt · Bí kíp. Tên + tuổi luôn hiện; nội dung tab cuộn bên trong
 // để tờ giấy vẫn vừa một màn. Tab theo mẫu WAI-ARIA: mũi tên trái/phải đổi tab.
 const LASO_TABS = ['Tổng quan', 'Bốn mặt', 'Bí kíp'] as const
@@ -112,7 +231,7 @@ function Verdict({ok}: {ok: boolean}) {
   )
 }
 
-function LaSoTabs({fortune, name, onForget, className = '', style}: {fortune: Fortune; name: string; onForget: () => void; className?: string; style?: CSSProperties}) {
+function LaSoTabs({i, fortune, name, onForget, className = '', style}: {i: number; fortune: Fortune; name: string; onForget: () => void; className?: string; style?: CSSProperties}) {
   const [tab, setTab] = useState(0)
   const uid = useId()
   const panelRef = useRef<HTMLDivElement>(null)
@@ -166,6 +285,7 @@ function LaSoTabs({fortune, name, onForget, className = '', style}: {fortune: Fo
         tabIndex={0}
         className="tet-laso-panel -mr-[2.5cqw] mt-[2.4cqw] min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3 pr-[2.5cqw] text-[max(13px,3.6cqw)] leading-snug outline-none [mask-image:linear-gradient(to_bottom,black_calc(100%-14px),transparent)]"
       >
+        {tab === 0 && <ChotCard chot={chotOf(f, LOCS[i])} tier={LOCS[i].tier} className="mb-[2.4cqw]" />}
         <dl className="flex flex-col gap-[1.8cqw]">
           {tab === 0 && (
             <>
@@ -342,9 +462,49 @@ function playRitualSfx(ctx: AudioContext): GainNode {
   return out
 }
 
-// Kịch bản (ms): lắc → thầy vứt quẻ vào mặt → BỘP → que tuột khỏi kính, thầy cười đắc ý → tờ giấy cuộn
-const RITUAL = {throw: 800, bop: 1300, laugh: 1800, scroll: 2600}
-type Beat = 'shake' | 'throw' | 'bop' | 'laugh' | 'scroll'
+// Dấu son đóng "cộp" (gỗ trầm). Đại cát thêm ba tiếng ngân sáng (sóng sin, không phải nhạc cụ dân tộc)
+function playStamp(ctx: AudioContext, dai: boolean) {
+  const t = ctx.currentTime + 0.02
+  const out = ctx.createGain()
+  out.connect(ctx.destination)
+  const src = ctx.createBufferSource()
+  src.buffer = noiseBuf(ctx, 0.08, 4)
+  const bp = ctx.createBiquadFilter()
+  bp.type = 'bandpass'
+  bp.frequency.value = 320
+  bp.Q.value = 3
+  src.connect(bp).connect(out)
+  src.start(t)
+  const osc = ctx.createOscillator()
+  osc.frequency.setValueAtTime(110, t)
+  osc.frequency.exponentialRampToValueAtTime(60, t + 0.12)
+  const og = ctx.createGain()
+  og.gain.setValueAtTime(0.7, t)
+  og.gain.exponentialRampToValueAtTime(0.001, t + 0.16)
+  osc.connect(og).connect(out)
+  osc.start(t)
+  osc.stop(t + 0.2)
+  if (!dai) return
+  ;[1318.5, 1568, 2093].forEach((f, k) => {
+    const o = ctx.createOscillator()
+    o.type = 'sine'
+    o.frequency.value = f
+    const g = ctx.createGain()
+    const s0 = t + 0.18 + k * 0.11
+    g.gain.setValueAtTime(0, s0)
+    g.gain.linearRampToValueAtTime(0.16, s0 + 0.02)
+    g.gain.exponentialRampToValueAtTime(0.001, s0 + 0.9)
+    o.connect(g).connect(out)
+    o.start(s0)
+    o.stop(s0 + 1)
+  })
+}
+
+// Kịch bản (ms): lắc → thầy vứt quẻ vào mặt → BỘP → que tuột khỏi kính, thầy cười đắc ý → lật que (số + dấu son
+// theo bậc, chờ bấm "Mở lời phán", duyệt 1A 10/12) → tờ giấy cuộn
+const RITUAL = {throw: 800, bop: 1300, laugh: 1800, reveal: 2600}
+const STAMP_AT = 600
+type Beat = 'shake' | 'throw' | 'bop' | 'laugh' | 'reveal' | 'scroll'
 
 // Vết nứt màn hình quanh chỗ trúng (còn lại mờ mờ sau khi que tuột xuống)
 function CrackPaths() {
@@ -397,17 +557,18 @@ function Ritual({
     timers.current.forEach((t) => window.clearTimeout(t))
     timers.current = []
   }
-  const toScroll = () => {
+  // Chạm để bỏ qua: nhảy tới lúc lật que (không bỏ qua phần xem số quẻ)
+  const toReveal = () => {
     stop()
     if (sfx.current && audio) sfx.current.gain.setTargetAtTime(0, audio.currentTime, 0.02)
-    setBeat('scroll')
+    setBeat('reveal')
   }
 
   useEffect(() => {
     if (instant) return
     const fast = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (fast) {
-      timers.current = [window.setTimeout(() => setBeat('scroll'), 200)]
+      timers.current = [window.setTimeout(() => setBeat('reveal'), 200)]
       return stop
     }
     if (audio) sfx.current = playRitualSfx(audio)
@@ -424,7 +585,7 @@ function Ritual({
       navigator.vibrate?.(70)
     })
     at(RITUAL.laugh, () => setBeat('laugh'))
-    at(RITUAL.scroll, () => setBeat('scroll'))
+    at(RITUAL.reveal, () => setBeat('reveal'))
     return stop
     // Chạy một lần khi mở màn gieo
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -443,8 +604,23 @@ function Ritual({
     return () => window.removeEventListener('keydown', onKey)
   }, [beat])
 
-  const caption = {shake: 'Thầy đang lắc quẻ…', throw: 'Cầm lấy nè!', bop: '', laugh: '', scroll: ''}[beat]
-  const preScroll = beat !== 'scroll'
+  const tier = LOCS[i].tier
+  // Lật que: dấu son đóng xuống kèm tiếng "cộp" và rung; tiêu điểm vào nút mở
+  const openBtn = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (beat !== 'reveal') return
+    openBtn.current?.focus({preventScroll: true})
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const t = window.setTimeout(() => {
+      if (audio) playStamp(audio, tier === 'dai-cat')
+      navigator.vibrate?.(tier === 'dai-cat' ? [50, 60, 140] : 40)
+    }, STAMP_AT)
+    return () => window.clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [beat])
+
+  const caption = {shake: 'Thầy đang lắc quẻ…', throw: 'Cầm lấy nè!', bop: '', laugh: '', reveal: '', scroll: ''}[beat]
+  const preScroll = beat === 'shake' || beat === 'throw' || beat === 'bop' || beat === 'laugh'
 
   return (
     <div
@@ -452,7 +628,7 @@ function Ritual({
       role="dialog"
       aria-modal="true"
       aria-label="Thầy Mướp gieo quẻ"
-      onClick={preScroll ? toScroll : undefined}
+      onClick={preScroll ? toReveal : undefined}
       className={`${tetFont.className} fixed inset-0 z-50 overflow-x-hidden bg-[#3d070a] bg-[radial-gradient(60%_45%_at_50%_40%,rgba(255,200,90,0.22),transparent_70%),radial-gradient(130%_80%_at_50%_0%,#8a1419,#3d070a_72%)] text-[#fff4dc] ${
         beat === 'scroll' ? 'overflow-y-auto' : 'overflow-hidden'
       } ${beat === 'bop' ? 'tet-quake' : ''}`}
@@ -521,6 +697,43 @@ function Ritual({
         </>
       )}
 
+      {beat === 'reveal' && (
+        <div className="tet-reveal absolute inset-0 flex flex-col items-center justify-center gap-[3dvh] px-6 pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(16px,env(safe-area-inset-top))]">
+          {tier === 'dai-cat' && <span aria-hidden className="tet-rays pointer-events-none absolute left-1/2 top-[38%] size-[min(140vw,760px)]" />}
+          <div className="tet-r-fig relative">
+            <QueStick i={i} className="tet-stick-in block h-[min(46dvh,340px)] w-auto [filter:drop-shadow(0_14px_18px_rgba(0,0,0,0.55))]" />
+            <QueSeal tier={tier} className="tet-stamp absolute bottom-[6%] left-[78%] w-[min(14dvh,104px)] [filter:drop-shadow(0_4px_6px_rgba(0,0,0,0.4))]" />
+            {tier === 'dai-cat' && (
+              <div aria-hidden className="tet-spin pointer-events-none absolute left-1/2 top-1/2 size-0">
+                {[0, 120, 240].map((deg) => (
+                  <span key={deg} className="absolute" style={{transform: `rotate(${deg}deg) translate(min(24dvh,170px)) rotate(-${deg}deg) translate(-50%,-50%)`}}>
+                    <Pixels rows={STAR} className="block size-6" />
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="tet-r-side flex w-full max-w-[340px] flex-col items-center gap-[2dvh] text-center">
+            <div className="tet-line" style={{animationDelay: '0.8s'}} aria-live="polite">
+              <p className="text-[13px] font-extrabold uppercase tracking-[0.3em] text-[#f6c9c0]">Quẻ số {i + 1}</p>
+              <p className={`text-[34px] font-black leading-tight [text-shadow:0_3px_0_#5a0c10] ${tier === 'dai-cat' ? 'text-[#ffe08a]' : 'text-[#ffd24d]'}`}>{TIER_LABEL[tier]}</p>
+              <p className="mt-1 text-[15px] font-bold text-[#fff4dc]">
+                <span className="text-[#f6c9c0]">Thầy Mướp: </span>“{REVEAL_LINE[tier]}”
+              </p>
+            </div>
+            <button
+              ref={openBtn}
+              type="button"
+              onClick={() => setBeat('scroll')}
+              className={`tet-line h-14 w-full rounded-2xl text-[17px] [@media(max-height:620px)]:h-12 ${tetGoldBtn}`}
+              style={{animationDelay: '1s'}}
+            >
+              Mở lời phán
+            </button>
+          </div>
+        </div>
+      )}
+
       {beat === 'scroll' && (
         <div className={`flex ${fortune ? 'h-full' : 'min-h-full'} flex-col items-center justify-center px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[min(72px,9.5dvh)] [@media(max-height:620px)]:pb-3 [@media(max-height:620px)]:pt-2`}>
           {/* Tờ giấy cuộn: thanh gỗ trên, giấy kem viền đỏ mở dần xuống, thanh gỗ dưới đi theo mép giấy */}
@@ -540,11 +753,12 @@ function Ritual({
                   Thầy Mướp phán
                 </h2>
                 {fortune ? (
-                  <LaSoTabs fortune={fortune} name={name} onForget={onForget} className="tet-line tet-p-laso" style={{animationDelay: '0.5s'}} />
+                  <LaSoTabs i={i} fortune={fortune} name={name} onForget={onForget} className="tet-line tet-p-laso" style={{animationDelay: '0.5s'}} />
                 ) : (
-                  <p className="tet-line tet-p-laso mt-2 text-center text-[max(16px,4.6cqw)] font-black" style={{animationDelay: '0.5s'}}>
-                    Quẻ đầu năm của bạn
-                  </p>
+                  <div className="tet-line tet-p-laso" style={{animationDelay: '0.5s'}}>
+                    <p className="mt-2 text-center text-[max(16px,4.6cqw)] font-black">Quẻ đầu năm của bạn</p>
+                    <ChotCard chot={chotOf(null, LOCS[i])} tier={LOCS[i].tier} className="mt-[2.4cqw]" />
+                  </div>
                 )}
                 <div className="tet-line tet-p-slip mt-[3cqw] shrink-0" style={{animationDelay: '0.75s'}}>
                   <LocSlip i={i} />
@@ -761,14 +975,24 @@ const FORTUNE_CSS = `
 .tet-unroll{animation:tet-unroll 1s cubic-bezier(.4,0,.6,1) both}
 .tet-line{animation:tet-line .4s ease-out both}
 .tet-peek{animation:tet-peek 1.4s cubic-bezier(.3,.8,.3,1.2) both}
+@keyframes tet-stick-in{0%{opacity:0;transform:translateY(-38dvh) rotate(-220deg) scale(.45)}70%{opacity:1;transform:translateY(0) rotate(-2deg) scale(1.06)}100%{opacity:1;transform:rotate(-6deg)}}
+.tet-stick-in{transform:rotate(-6deg);transform-origin:50% 60%;animation:tet-stick-in .65s cubic-bezier(.2,.9,.3,1) both}
+@keyframes tet-stamp{0%{opacity:0;transform:scale(2.6) rotate(-26deg)}80%{opacity:1;transform:scale(.93) rotate(-9deg)}100%{opacity:1;transform:rotate(-10deg)}}
+.tet-stamp{transform:rotate(-10deg);animation:tet-stamp .26s cubic-bezier(.55,0,.9,.6) .6s both}
+@keyframes tet-rays{from{transform:translate(-50%,-50%) rotate(0)}to{transform:translate(-50%,-50%) rotate(360deg)}}
+.tet-rays{transform:translate(-50%,-50%);border-radius:50%;background:repeating-conic-gradient(rgba(255,216,119,.2) 0 7deg,transparent 7deg 20deg);-webkit-mask-image:radial-gradient(circle,#000 18%,transparent 66%);mask-image:radial-gradient(circle,#000 18%,transparent 66%);animation:tet-rays 22s linear infinite}
 @media (orientation:landscape) and (max-height:520px){
+.tet-reveal{flex-direction:row!important;gap:12vw!important}
+.tet-reveal .tet-stick-in{height:min(70dvh,260px)!important}
+.tet-reveal .tet-stamp{width:min(24dvh,96px)!important}
+.tet-reveal .tet-spin{display:none}
 .tet-scroll-wrap{max-width:min(780px,calc(100vw - 32px))!important}
 .tet-paper{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);border-radius:6px;border-top:4px solid #8a4b1c;border-bottom:4px solid #8a4b1c;column-gap:18px;align-items:start;padding:10px 18px 12px!important}
 .tet-paper>h2{grid-column:1/-1;font-size:12px!important;line-height:1.2!important}
 .tet-rod{display:none!important}
 .tet-p-laso{grid-column:1;grid-row:2/span 3;container-type:inline-size}
 .tet-p-slip{grid-column:2;grid-row:2;container-type:inline-size;margin-top:8px!important}
-.tet-p-ask{grid-column:2;grid-row:3}
+.tet-p-ask{grid-column:2;grid-row:3;font-size:13px!important;margin-top:6px!important}
 .tet-p-act{grid-column:2;grid-row:4;display:flex!important;flex-direction:column-reverse;align-items:stretch!important;gap:8px!important;margin-top:10px}
 .tet-p-act>*{width:100%;flex:none!important}
 .tet-p-act .rounded-full{color:#7a1218!important;border-color:#c98a3a!important;font-size:14px!important;justify-content:center}
@@ -777,7 +1001,7 @@ const FORTUNE_CSS = `
 .tet-laso-panel{font-size:13px!important;line-height:1.35!important}
 .tet-act-out{display:none!important}
 }
-@media (prefers-reduced-motion:reduce){.tet-shine,.tet-pop-in,.tet-shake-hard,.tet-jiggle,.tet-glint,.tet-slide,.tet-laugh,.tet-fly,.tet-quake,.tet-flash,.tet-bop,.tet-spin,.tet-unroll,.tet-line,.tet-peek{animation:none}}
+@media (prefers-reduced-motion:reduce){.tet-shine,.tet-pop-in,.tet-shake-hard,.tet-jiggle,.tet-glint,.tet-slide,.tet-laugh,.tet-fly,.tet-quake,.tet-flash,.tet-bop,.tet-spin,.tet-unroll,.tet-line,.tet-peek,.tet-stick-in,.tet-stamp,.tet-rays{animation:none}}
 `
 
 // entry: thay hàng "Xin quẻ" trên thiệp bằng lời mời riêng (cửa Xin quẻ). doneLabel: nút cuối tờ giấy lần gieo đầu

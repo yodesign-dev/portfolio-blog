@@ -131,7 +131,7 @@ function hoangOc(tuoiMu: number): number {
 }
 
 // Bốn mặt: mỗi mặt 4 mức (2–5 sao)
-type AspectKey = 'cong' | 'tai' | 'tinh' | 'khoe'
+export type AspectKey = 'cong' | 'tai' | 'tinh' | 'khoe'
 const ASPECT_LABEL: Record<AspectKey, string> = {cong: 'Công danh', tai: 'Tài lộc', tinh: 'Tình duyên', khoe: 'Sức khoẻ'}
 const ASPECT_TEXT: Record<AspectKey, [string, string, string, string]> = {
   cong: [
@@ -217,7 +217,7 @@ export type Fortune = {
   numbers: string
   tuoiMu: number
   han: string | null
-  aspects: {label: string; stars: number; text: string}[]
+  aspects: {key: AspectKey; label: string; stars: number; text: string}[]
   // Cưới hỏi, làm nhà theo lệ xem tuổi (Kim Lâu, Hoang Ốc, Tam Tai); null khi chưa tới tuổi
   cuoi: {ok: boolean; text: string} | null
   nha: {ok: boolean; text: string} | null
@@ -253,7 +253,7 @@ export function fortuneOf(p: Profile): Fortune {
     for (const [k, v] of Object.entries(bonus) as [AspectKey, number][]) base[k] += v
   const aspects = (Object.keys(base) as AspectKey[]).map((k) => {
     const stars = Math.min(5, Math.max(2, base[k]))
-    return {label: ASPECT_LABEL[k], stars, text: ASPECT_TEXT[k][stars - 2]}
+    return {key: k, label: ASPECT_LABEL[k], stars, text: ASPECT_TEXT[k][stars - 2]}
   })
   const kimLau = KIM_LAU[tuoiMu % 9] ?? null
   const tamTai = chi === 11 || chi === 3 || chi === 7
