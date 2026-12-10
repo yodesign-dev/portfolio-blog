@@ -3,6 +3,7 @@
 // Trang mở thiệp /chill/thiep (khung xám N1 → N2).
 // N1: phong bao "Bạn có thiệp Tết từ [tên]". Chạm "Mở thiệp" thì phát tiếng mở thiệp (bốp + ukulele):
 //     trình duyệt chỉ cho phát tiếng sau một cú chạm, nên phải có bước này.
+//     0,8 giây sau tiếng mở thiệp, nhạc nền (40 giây của bài Bicycle Basket, sound.ts) lên dần; nút loa ở góc cảnh thiệp.
 // N2: tấm thiệp, kèm mảnh giấy "Lộc của Mướp" rơi xuống dưới (lì xì tượng trưng, loc.ts). Nút chính "Gửi lại một thiệp" đưa vào quán và mở sẵn phần soạn thiệp
 //     (điều hướng phía trình duyệt, không tải lại trang). Hết mùa Tết (Studio tắt) thì nút thành "Vào quán".
 import dynamic from 'next/dynamic'
@@ -12,11 +13,14 @@ import {trackEvent} from '@/lib/analytics'
 import {TetButton, TetCard} from './TetCard'
 import {locIndexFor} from './loc'
 import {TetFortune} from './TetFortune'
+import {CARD_MUSIC, cardMusic, pauseWhenHidden, setSoundOff, soundOff} from './sound'
 import {TetBlossoms, TetGarland, tetFont, tetGoldBtn} from './TetFrame'
 import {themeById, type TetThemeId} from './themes'
 import {wishById} from './wishes'
 
 const SOUND = '/chill/tet/mo-thiep.mp3'
+// Nhạc nền vào sau tiếng mở thiệp (dài 1,8 giây) thêm 0,8 giây
+const MUSIC_DELAY = 2.6
 
 // Ngăn soạn thiệp chỉ tải khi bấm "Gửi thiệp ngay" (55 câu chúc + phần gửi), trang mở thiệp vẫn nhẹ
 const TetSheet = dynamic(() => import('./TetSheet').then((m) => m.TetSheet), {ssr: false})
@@ -141,6 +145,31 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
   const [loaded, setLoaded] = useState(false)
   const [replyOpen, setReplyOpen] = useState(false)
   const audio = useRef<HTMLAudioElement | null>(null)
+  // Nhạc nền (đoạn 40 giây của quán, sound.ts): musicOn = đang phát, để nút loa đổi hình
+  const [musicOn, setMusicOn] = useState(false)
+  const [music] = useState(() => cardMusic(setMusicOn))
+  // Tên bài chỉ hiện 6 giây đầu rồi nút thu về biểu tượng loa, đỡ che cảnh
+  const [showTitle, setShowTitle] = useState(false)
+  useEffect(() => {
+    /* eslint-disable-next-line react-hooks/set-state-in-effect -- hiện tên bài khi nhạc bắt đầu, ẩn sau 6 giây */
+    setShowTitle(musicOn)
+    if (!musicOn) return
+    const t = window.setTimeout(() => setShowTitle(false), 6000)
+    return () => window.clearTimeout(t)
+  }, [musicOn])
+
+  useEffect(() => {
+    if (!wish) return
+    // Tải nhạc sau khi trang đã hiện để không làm chậm lúc mở trong Zalo; người đã tắt tiếng thì không tải
+    const t = window.setTimeout(() => !soundOff() && music.prefetch(), 1500)
+    const off = pauseWhenHidden()
+    return () => {
+      window.clearTimeout(t)
+      off()
+      // Rời trang (vào quán) thì nhạc thiệp tắt dần, không phát chồng lên nhạc quán
+      music.stop(0.5)
+    }
+  }, [wish, music])
 
   useEffect(() => {
     if (!wish) return
@@ -167,6 +196,8 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
 
   // Phát tiếng ngay trong cú chạm (Safari chỉ cho phát trong lúc người dùng đang thao tác)
   const pop = () => {
+    if (soundOff()) return
+    music.start(MUSIC_DELAY)
     const a = audio.current
     if (!a) return
     a.currentTime = 0
@@ -182,7 +213,20 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
   const cardKey = `${wish.id}|${theme.id}|${name}`
   const locIdx = locIndexFor({wishId: wish.id, themeId: theme.id, name})
 
-  const enterCafe = () => router.push('/chill?ref=thiep')
+  const enterCafe = () => {
+    music.stop(0.5)
+    router.push('/chill?ref=thiep')
+  }
+  // Nút loa: tắt thì tắt cả nhạc lẫn tiếng hiệu ứng và nhớ trên máy; bật lại thì phát lại đoạn nhạc từ đầu
+  const toggleSound = () => {
+    if (music.playing()) {
+      music.stop(0.3)
+      setSoundOff(true)
+    } else {
+      setSoundOff(false)
+      music.start(0)
+    }
+  }
   const reply = () => {
     trackEvent({name: 'Chill Tet', props: {action: 'reply', group: wish.group, theme: theme.id}})
     // Hết mùa thiệp: chỉ mời vào quán
@@ -192,6 +236,28 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
     // Đợi một khung hình để ngăn trượt lên thay vì hiện ngay
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => setReplyOpen(true)))
   }
+
+  // Nút loa nằm ở góc trời của cảnh thiệp (không che câu chúc). Đang phát thì hiện tên bài
+  const soundBtn = (
+    <button
+      type="button"
+      onClick={toggleSound}
+      aria-pressed={musicOn}
+      aria-label={musicOn ? 'Tắt nhạc' : `Bật nhạc: ${CARD_MUSIC.title}, nhạc của quán Lofi Pixel Cafe`}
+      title={musicOn ? `Đang phát: ${CARD_MUSIC.title} · Lofi Pixel Cafe` : 'Bật nhạc'}
+      className="absolute right-3 top-3 z-10 flex h-10 items-center gap-1.5 rounded-full border border-white/25 bg-black/45 px-2.5 text-[11.5px] font-bold text-white backdrop-blur-sm transition before:absolute before:-inset-1 before:content-[''] hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd877]"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden className="size-[17px] shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
+        {musicOn ? <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}
+      </svg>
+      {showTitle && (
+        <span className="max-w-[8.5rem] truncate">
+          <span aria-hidden className="text-[#ffd877]">♪</span> {CARD_MUSIC.title}
+        </span>
+      )}
+    </button>
+  )
 
   return (
     <main className={`${tetFont.className} ${PAGE_BG} relative flex h-dvh justify-center overflow-hidden sm:items-center sm:py-6 [@media(orientation:landscape)_and_(max-height:520px)]:py-2.5`}>
@@ -266,6 +332,7 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
           className="tet-card-in h-dvh w-full max-w-[440px] sm:h-[min(820px,calc(100dvh-48px))] sm:rounded-[28px] sm:shadow-[0_40px_90px_-30px_rgba(0,0,0,0.9)]"
           reveal
           fit
+          corner={soundBtn}
           slip={
             <TetFortune
               cardKey={cardKey}

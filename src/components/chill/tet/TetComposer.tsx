@@ -12,6 +12,7 @@ import {trackEvent} from '@/lib/analytics'
 import {cardLink, cleanName, NAME_MAX} from './link'
 import {TetCard} from './TetCard'
 import {TetShare, type ShareChannel} from './TetShare'
+import {playSfx} from './sound'
 import {GroupIcon, tetFocus, tetFont, tetGhostBtn, tetGoldBtn} from './TetFrame'
 import {defaultThemeFor, TET_THEMES, type TetTheme} from './themes'
 import {TET_GROUPS, wishesOf, type TetGroup, type TetWish} from './wishes'
@@ -73,6 +74,7 @@ export function TetComposer({
     trackEvent({name: 'Chill Tet', props: {action, from, ...extra}})
 
   const chooseGroup = (g: TetGroup) => {
+    playSfx('tap')
     setGroup(g)
     setWish(pickWish(g))
     setTheme(defaultThemeFor(g))
@@ -93,6 +95,7 @@ export function TetComposer({
     if (!wish) return
     // Chưa có tên: mở sẵn ô ký tên ở bước gửi để thiệp không đi mà không biết ai gửi
     setEditName(!saveName())
+    playSfx('chime')
     setStep('send')
     track('send', {group: wish.group, theme: theme.id})
   }
@@ -193,6 +196,7 @@ export function TetComposer({
           <button
             type="button"
             onClick={() => {
+              playSfx('paper')
               setWish(pickWish(group, wish))
               track('shuffle', {group})
             }}
@@ -216,6 +220,7 @@ export function TetComposer({
                     role="radio"
                     aria-checked={on}
                     onClick={() => {
+                      if (!on) playSfx('tick')
                       setTheme(t)
                       track('theme', {theme: t.id})
                     }}

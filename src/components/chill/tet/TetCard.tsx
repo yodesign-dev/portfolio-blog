@@ -65,6 +65,7 @@ export function TetCard({
   slip,
   reveal = false,
   fit = false,
+  corner,
   className = '',
 }: {
   theme: TetTheme
@@ -79,6 +80,8 @@ export function TetCard({
   reveal?: boolean
   // Trang mở thiệp: thẻ cao đúng một màn hình, cảnh co giãn lấp chỗ còn lại, chữ co theo chiều cao màn
   fit?: boolean
+  // Góc trên bên phải của cảnh (trang mở thiệp: nút loa), nằm trên nền trời để không che chữ
+  corner?: ReactNode
   className?: string
 }) {
   // Cả câu hiện trong khoảng 1.6 s, mỗi chữ cách nhau tối đa 0.08 s
@@ -102,7 +105,9 @@ export function TetCard({
           {reveal ? <WishText text={`“${wish.text}”`} reveal step={step} /> : <>“<WishText text={wish.text} reveal={false} step={0} />”</>}
         </p>
       </div>
-      <TetScene theme={theme} still={still} className={`mx-[4cqw] flex-1 ${fit ? 'tet-fit-scene mt-[min(5cqw,2.5dvh)] min-h-[110px]' : 'mt-[5cqw] min-h-[52cqw]'}`} />
+      <TetScene theme={theme} still={still} className={`mx-[4cqw] flex-1 ${fit ? 'tet-fit-scene mt-[min(5cqw,2.5dvh)] min-h-[110px]' : 'mt-[5cqw] min-h-[52cqw]'}`}>
+        {corner}
+      </TetScene>
       <div className={`px-[6cqw] ${fit ? 'tet-fit-foot shrink-0 [container-type:inline-size] pb-[max(min(6cqw,3dvh),env(safe-area-inset-bottom))] pt-[min(4cqw,2dvh)]' : 'pb-[6cqw] pt-[4cqw]'}`}>
         <div className={`flex items-center justify-between gap-3 text-[max(12px,3.6cqw)] ${reveal ? 'tet-rise' : ''}`} style={reveal ? {animationDelay: `${after}s`} : undefined}>
           {/* Tên người gửi được ưu tiên: thẻ hẹp thì dòng thương hiệu bị cắt trước */}

@@ -3,7 +3,7 @@
 // (thiệp vừa một màn hình) thì Mướp thu nhỏ theo chiều cao để không bị cắt đầu.
 // Mọi kích thước tính theo khung (container query) nên cùng một cảnh dùng được ở thẻ nhỏ khi soạn
 // và thẻ to khi mở thiệp.
-import {useMemo} from 'react'
+import {useMemo, type ReactNode} from 'react'
 import {isGroup, type Node, type Particle, type TetTheme} from './themes'
 
 // Sàn của mọi cảnh bắt đầu ở hàng 90 → Mướp đứng cách đáy 15 ô
@@ -55,7 +55,8 @@ function Particles({list}: {list: Particle[]}) {
 
 const svgClass = 'absolute inset-0 h-full w-full overflow-hidden [shape-rendering:crispEdges]'
 
-export function TetScene({theme, still = false, className = ''}: {theme: TetTheme; still?: boolean; className?: string}) {
+// children: thứ đặt nổi trên cảnh (nút loa ở trang mở thiệp), tự định vị bằng absolute
+export function TetScene({theme, still = false, className = '', children}: {theme: TetTheme; still?: boolean; className?: string; children?: ReactNode}) {
   const scene = useMemo(() => theme.scene(), [theme])
   return (
     <div
@@ -83,6 +84,7 @@ export function TetScene({theme, still = false, className = ''}: {theme: TetThem
         <Nodes nodes={scene.front} />
         {!still && <Particles list={scene.particles} />}
       </svg>
+      {children}
     </div>
   )
 }

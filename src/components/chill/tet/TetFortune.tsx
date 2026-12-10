@@ -16,6 +16,7 @@ import {cleanName, NAME_MAX} from './link'
 import {drawLocIndex, LOC_ICONS, LOC_TILE, LOCS, TIER_LABEL, type LocTier} from './loc'
 import {MuopThay, Pixels, tetFont, tetGoldBtn, tetPanel} from './TetFrame'
 import {chotOf, type Chot} from './chot'
+import {soundOff} from './sound'
 import {CHI, fortuneOf, validDate, XUAT_HANH, type Fortune, type Gender, type Profile} from './tuvi'
 
 const PROFILE_KEY = 'chill-tet-tuoi'
@@ -1030,12 +1031,15 @@ export function TetFortune({
   const fortune = useMemo(() => (profile ? fortuneOf(profile) : null), [profile])
 
   const startRitual = (tuvi: boolean) => {
-    // Tạo AudioContext ngay trong cú bấm (Safari chỉ cho phát tiếng sau thao tác)
-    try {
-      const ctx = audio ?? new AudioContext()
-      void ctx.resume()
-      setAudio(ctx)
-    } catch {}
+    // Tạo AudioContext ngay trong cú bấm (Safari chỉ cho phát tiếng sau thao tác).
+    // Đã tắt tiếng bằng nút loa trên thiệp (sound.ts) thì lễ xin quẻ cũng im
+    if (soundOff()) setAudio(null)
+    else
+      try {
+        const ctx = audio ?? new AudioContext()
+        void ctx.resume()
+        setAudio(ctx)
+      } catch {}
     setPending({i: saved?.i ?? fixedIndex ?? drawLocIndex(), tuvi})
     setSheet('ritual')
   }
