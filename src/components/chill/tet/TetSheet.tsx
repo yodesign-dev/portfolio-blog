@@ -3,27 +3,60 @@
 // Ngăn "Mướp chúc Tết" trong quán (nút 🧧 trên thanh trên cùng, Thực đơn › Khác, link ?tet=1).
 // Cùng kiểu với Có gì mới (Changelog.tsx): điện thoại trượt từ dưới lên, máy tính là thẻ giữa màn.
 // Đóng ngăn là đang ngồi trong quán, nhạc quán vẫn chạy.
-import {useEffect, useRef} from 'react'
+import {useEffect, useLayoutEffect, useRef} from 'react'
 import {type TetFrom} from './TetComposer'
 import {TetHub, type TetDoor} from './TetHub'
-import {TetBlossoms, TetGarland, tetFocus, tetPanel} from './TetFrame'
+import {isTopModal, TetBlossoms, TetGarland, tetFocus, tetPanel} from './TetFrame'
 
 // Trang mở thiệp cũng dùng ngăn này (nút "Gửi thiệp ngay"): truyền replyTo + onEnterCafe, bọc trong lớp fixed
 // door: cửa mở sẵn (mặc định màn chọn hai cửa; /lixi → thiệp, /que → quẻ)
 export function TetSheet({open, onClose, from, door, replyTo, onEnterCafe}: {open: boolean; onClose: () => void; from: TetFrom; door?: TetDoor; replyTo?: string; onEnterCafe?: () => void}) {
   const closeRef = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (open) closeRef.current?.focus({preventScroll: true})
+  const rootRef = useRef<HTMLElement>(null)
+  // Đóng ngăn thì trả focus về nút đã mở nó. Nút đó biến mất (ô ở màn chào, mục trong Thực đơn) thì về
+  // nút 🧧 trên thanh (data-tet-entry). Không trả thì focus kẹt trong ngăn đã inert, rơi ra đầu trang
+  // Ghi nút mở ở layout effect: chạy trước effect của phần trong ngăn (tiêu đề tự lấy focus khi hiện)
+  const opener = useRef<HTMLElement | null>(null)
+  const wasOpen = useRef(false)
+  useLayoutEffect(() => {
+    if (!open) return
+    wasOpen.current = true
+    const a = document.activeElement
+    if (!rootRef.current?.contains(a)) opener.current = a instanceof HTMLElement ? a : null
   }, [open])
   useEffect(() => {
+    if (open) {
+      closeRef.current?.focus({preventScroll: true})
+      return
+    }
+    if (!wasOpen.current) return // mới tải trang, chưa từng mở
+    wasOpen.current = false
+    const from = opener.current
+    opener.current = null
+    const now = document.activeElement
+    // Khách đã tự bấm chỗ khác thì thôi
+    if (now && now !== document.body && !rootRef.current?.contains(now)) return
+    const usable = (el: HTMLElement | null) => !!el && el.isConnected && el.getClientRects().length > 0 && !el.closest('[inert]')
+    const target = usable(from) ? from : document.querySelector<HTMLElement>('[data-tet-entry]')
+    if (usable(target)) target?.focus({preventScroll: true})
+  }, [open])
+  // Esc: listener gắn 1 lần mỗi lần mở (onClose đọc qua ref). Gắn lại theo onClose (hàm mới mỗi lần
+  // quán vẽ lại) thì Esc đầu tiên sau lúc giao diện tự ẩn bị nuốt: phím đánh thức giao diện → quán vẽ
+  // lại ngay giữa lúc phát sự kiện → listener cũ bị gỡ trước khi tới lượt
+  const close = useRef(onClose)
+  useEffect(() => {
+    close.current = onClose
+  })
+  useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && isTopModal(rootRef.current) && close.current()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  }, [open])
 
   return (
     <section
+      ref={rootRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="chill-tet-title"

@@ -182,3 +182,12 @@ function RectIcon({rects, className}: {rects: [number, number, number, number, s
 }
 export const QueIcon = ({className = ''}: {className?: string}) => <RectIcon rects={QUE_RECTS} className={className} />
 export const ThiepIcon = ({className = ''}: {className?: string}) => <RectIcon rects={THIEP_RECTS} className={className} />
+
+// Các lớp Tết (ngăn, ô nhập tuổi, tờ giấy quẻ, ảnh khoe) đều nghe Esc trên window: chỉ lớp trên cùng
+// được đóng, để 1 lần Esc không đóng luôn lớp bên dưới. Lớp trên cùng = hộp thoại aria-modal đang mở
+// nằm cuối cùng trong DOM (các lớp sau ngăn đều portal ra cuối body); lớp đã đóng thì inert
+export function isTopModal(el: Element | null): boolean {
+  if (!el) return false
+  const open = [...document.querySelectorAll('[aria-modal="true"]')].filter((d) => !d.closest('[inert]'))
+  return open[open.length - 1] === el
+}

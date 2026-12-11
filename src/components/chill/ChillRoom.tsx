@@ -1703,6 +1703,9 @@ export function ChillRoom({
     setTetFrom(from)
     setTetDoor(door)
     setTetOpen(true)
+    // Mở từ màn chào: lớp quán (chứa ngăn) đang inert tới khi vào quán. Vào quán cùng lượt render với
+    // mở ngăn, để ngăn nhận được focus (nút Đóng) ngay khi hiện; đợi effect bên dưới thì focus rơi ra body
+    setEntered(true)
     trackEvent({name: 'Chill Tet', props: {action: 'open', from, ...(door === 'hub' ? {} : {door})}})
   }
   const openUpdates = (from: 'button' | 'toast' | 'banner') => {
@@ -5079,6 +5082,7 @@ export function ChillRoom({
             <button
               type="button"
               onClick={() => openTet('topbar')}
+              data-tet-entry
               aria-haspopup="dialog"
               aria-expanded={tetOpen}
               title="Mướp chúc Tết"

@@ -14,7 +14,7 @@ import {useEffect, useId, useMemo, useRef, useState, type CSSProperties, type Fo
 import {createPortal} from 'react-dom'
 import {cleanName, NAME_MAX} from './link'
 import {drawLocIndex, LOC_ICONS, LOC_TILE, LOCS, TIER_LABEL, type LocTier} from './loc'
-import {MuopThay, Pixels, tetFont, tetGoldBtn, tetPanel} from './TetFrame'
+import {isTopModal, MuopThay, Pixels, tetFont, tetGoldBtn, tetPanel} from './TetFrame'
 import {chotOf, type Chot} from './chot'
 import {soundOff} from './sound'
 import {CHI, fortuneOf, validDate, XUAT_HANH, type Fortune, type Gender, type Profile} from './tuvi'
@@ -600,7 +600,7 @@ function Ritual({
   useEffect(() => {
     if (beat !== 'scroll') return
     head.current?.focus({preventScroll: true})
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && done.current()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && isTopModal(stage.current) && done.current()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [beat])
@@ -872,6 +872,14 @@ const KHOE_TEXT = 'Quẻ đầu năm của mình do thầy Mướp phán 🧧 Xi
 function KhoeLoc({src, color, label, onDone}: {src: string; color: string; label: string; onDone: (channel: 'native' | 'preview') => void}) {
   const file = useRef<File | null>(null)
   const [preview, setPreview] = useState(false)
+  // Esc đóng ảnh (chỉ ảnh, tờ giấy bên dưới còn nguyên)
+  const previewRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!preview) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && isTopModal(previewRef.current) && setPreview(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [preview])
   const [touch] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches)
 
   useEffect(() => {
@@ -918,7 +926,7 @@ function KhoeLoc({src, color, label, onDone}: {src: string; color: string; label
       {/* Portal ra body: mảnh giấy đang xoay (transform) sẽ "nhốt" lớp fixed bên trong nó */}
       {preview &&
         createPortal(
-          <div role="dialog" aria-modal="true" aria-label="Ảnh quẻ của bạn" className={`${tetFont.className} fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/[0.88] p-5 text-center text-[#fff4dc]`}>
+          <div ref={previewRef} role="dialog" aria-modal="true" aria-label="Ảnh quẻ của bạn" className={`${tetFont.className} fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/[0.88] p-5 text-center text-[#fff4dc]`}>
             {/* eslint-disable-next-line @next/next/no-img-element -- ảnh PNG vẽ sẵn ở máy chủ, cần nhấn giữ để lưu */}
             <img src={src} alt="Quẻ của Mướp" width={1080} height={1350} className="max-h-[68dvh] w-auto rounded-2xl shadow-[0_20px_50px_-10px_rgba(0,0,0,0.8)]" />
             <p className="max-w-xs text-[14px] font-semibold text-[#f6c9c0]">
@@ -1025,6 +1033,7 @@ export function TetFortune({
   const [saved, setSaved] = useState<Saved | null>(() => readSaved(cardKey))
   const [profile, setProfile] = useState<Profile | null>(() => readProfile())
   const [sheet, setSheet] = useState<'form' | 'ritual' | 'review' | null>(null)
+  const formRef = useRef<HTMLDivElement>(null)
   const [pending, setPending] = useState<Saved | null>(null)
   const [audio, setAudio] = useState<AudioContext | null>(null)
   const titleId = useId()
@@ -1068,7 +1077,7 @@ export function TetFortune({
   // Esc đóng ô nhập (lúc đang gieo thì không)
   useEffect(() => {
     if (sheet !== 'form') return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setSheet(null)
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && isTopModal(formRef.current) && setSheet(null)
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [sheet])
@@ -1145,7 +1154,7 @@ export function TetFortune({
       {sheet === 'form' &&
         createPortal(
           <div className={`${tetFont.className} fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center`}>
-            <div role="dialog" aria-modal="true" aria-labelledby={titleId} className={`relative w-full max-w-[420px] rounded-t-[28px] px-6 pb-[max(24px,env(safe-area-inset-bottom))] pt-6 text-[#fff4dc] sm:rounded-[28px] ${tetPanel}`}>
+            <div ref={formRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className={`relative max-h-dvh w-full max-w-[420px] overflow-y-auto overscroll-contain rounded-t-[28px] px-6 pb-[max(24px,env(safe-area-inset-bottom))] pt-6 text-[#fff4dc] sm:rounded-[28px] ${tetPanel}`}>
               {
                 <>
                   <button type="button" aria-label="Đóng" onClick={() => setSheet(null)} className="absolute right-4 top-4 grid size-10 place-items-center rounded-full border border-[#f2c14e]/60 text-[20px] font-bold">
