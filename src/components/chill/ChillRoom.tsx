@@ -31,7 +31,7 @@ import {Focus} from './Focus'
 import {MIN_FULL_PHIN, type BrewControls, type BrewInfo} from './BrewDesk'
 import {Welcome} from './Welcome'
 import {type TetFrom} from './tet/TetComposer'
-import {TetHub, type TetDoor} from './tet/TetHub'
+import type {TetDoor} from './tet/TetHub'
 import {TetSheet} from './tet/TetSheet'
 import {SeatToggle} from './SeatToggle'
 import {onRadioKey} from './radio-keys'
@@ -831,7 +831,7 @@ export function ChillRoom({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- đọc URL sau khi hydrate
     setPixelFlag(param ? param === '1' : musicPixelOn)
   }, [musicPixelOn])
-  // Lấy luôn công tắc Studio từ máy chủ để tab Tết có ngay khi trang hiện (không nhảy bố cục); ?tet= đè sau
+  // Lấy luôn công tắc Studio từ máy chủ để 2 ô Tết trên màn chào có ngay khi trang hiện (không nhảy bố cục); ?tet= đè sau
   const [tetFlag, setTetFlag] = useState(tetCardOn)
   const [tetOpen, setTetOpen] = useState(false)
   const [tetFrom, setTetFrom] = useState<TetFrom>('topbar')
@@ -1691,8 +1691,9 @@ export function ChillRoom({
     trackEvent({name: 'Chill Update Banner', props: {act, action: bannerUpdate?.action ?? ''}})
   }
 
-  // Mướp chúc Tết: ngăn soạn thiệp đè lên quán, đóng các bảng khác
-  const openTet = (from: TetFrom) => {
+  // Mướp chúc Tết: ngăn soạn thiệp đè lên quán, đóng các bảng khác. `door`: mở sẵn cửa nào (2 ô Tết
+  // trên màn chào mở thẳng Xin quẻ / Gửi thiệp; mở ngăn là vào quán, không bật nhạc)
+  const openTet = (from: TetFrom, door: TetDoor = 'hub') => {
     setMenuOpen(false)
     setPanelOpen(false)
     setWishOpen(false)
@@ -1700,9 +1701,9 @@ export function ChillRoom({
     setUpdatesOpen(false)
     setChatOpen(false)
     setTetFrom(from)
-    setTetDoor('hub')
+    setTetDoor(door)
     setTetOpen(true)
-    trackEvent({name: 'Chill Tet', props: {action: 'open', from}})
+    trackEvent({name: 'Chill Tet', props: {action: 'open', from, ...(door === 'hub' ? {} : {door})}})
   }
   const openUpdates = (from: 'button' | 'toast' | 'banner') => {
     setTetOpen(false)
@@ -6317,16 +6318,14 @@ export function ChillRoom({
             enter(goal !== 'look')
             if (goal === 'focus') setFocusStart((n) => n + 1)
           }}
-          tet={tetFlag ? <TetHub from="welcome" onEnterCafe={() => enter(true)} /> : undefined}
+          onTet={tetFlag ? (door) => openTet('welcome', door) : undefined}
           top={
-            <>
-              <div className="flex items-center gap-2">
-                <WelcomeBack donate={donateFlag} />
-                {donateShown && <DonateButton thanks={myCup} onClick={openDonate} />}
-              </div>
-              <LangSwitch />
-            </>
+            <div className="flex items-center gap-2">
+              <WelcomeBack donate={donateFlag} />
+              {donateShown && <DonateButton thanks={myCup} onClick={openDonate} />}
+            </div>
           }
+          lang={<LangSwitch />}
           legal={
             <>
               <Link href="/chill/terms" className="underline-offset-2 transition hover:text-white hover:underline touch:-my-3.5 touch:inline-block touch:py-3.5">

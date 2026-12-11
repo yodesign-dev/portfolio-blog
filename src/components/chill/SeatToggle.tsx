@@ -30,7 +30,8 @@ export function SeatFace({seat, size}: {seat: Seat; size: number}) {
 }
 
 // variant: 'panel' = trong Cài đặt (36px, 44px trên màn chạm); 'touch' = màn chào dọc (44px);
-// 'bar' = thanh màn chào ngang (40px; màn thấp chỉ còn mặt 44px, tên đọc qua title / sr-only)
+// 'bar' = thanh màn chào ngang (40px; màn thấp chỉ còn mặt 44px, tên đọc qua title / sr-only);
+// 'top' = hàng trên cùng màn chào mùa Tết (36px, 44px màn chạm; điện thoại và màn thấp chỉ còn mặt)
 export function SeatToggle({
   seat,
   onSeat,
@@ -47,15 +48,17 @@ export function SeatToggle({
   // Tên nhóm cho trình đọc màn hình
   label: string
   names: Record<Seat, string>
-  variant?: 'panel' | 'touch' | 'bar'
+  variant?: 'panel' | 'touch' | 'bar' | 'top'
 }) {
-  const size = variant === 'panel' ? 28 : 32
+  const size = variant === 'panel' || variant === 'top' ? 28 : 32
   const height =
     variant === 'panel'
       ? 'min-h-9 touch:min-h-11'
       : variant === 'touch'
         ? 'h-11'
-        : 'h-10 touch:h-11 [@media(max-height:500px)]:size-11 [@media(max-height:500px)]:justify-center [@media(max-height:500px)]:p-0'
+        : variant === 'top'
+          ? 'h-9 touch:h-11 max-sm:w-9 max-sm:justify-center max-sm:p-0 touch:max-sm:w-11 [@media(max-height:500px)]:w-11 [@media(max-height:500px)]:justify-center [@media(max-height:500px)]:p-0'
+          : 'h-10 touch:h-11 [@media(max-height:500px)]:size-11 [@media(max-height:500px)]:justify-center [@media(max-height:500px)]:p-0'
   return (
     <div className="flex shrink-0 gap-1 rounded-full border border-white/10 bg-black/55 p-1 backdrop-blur" role="radiogroup" aria-label={label}>
       {SEATS.map((s) => {
@@ -84,7 +87,7 @@ export function SeatToggle({
                 <span aria-hidden className="absolute inset-0 animate-spin rounded-full border-2 border-[#f3cfa8]/25 border-t-[#f3cfa8] motion-reduce:animate-none" />
               )}
             </span>
-            <span className={variant === 'bar' ? '[@media(max-height:500px)]:sr-only' : ''}>{names[s]}</span>
+            <span className={variant === 'bar' ? '[@media(max-height:500px)]:sr-only' : variant === 'top' ? 'max-sm:sr-only [@media(max-height:500px)]:sr-only' : ''}>{names[s]}</span>
           </button>
         )
       })}

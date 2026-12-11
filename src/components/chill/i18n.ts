@@ -102,8 +102,9 @@ const en = {
       continueFocus: (m: number) => `Focus again ${m}′`,
       lookShort: 'Look around',
       lookSub: 'no music',
-      // Tab đầu của màn chào khi đang mùa Tết (tab kia là "Mướp chúc Tết")
-      tabCafe: 'Café',
+      // Tên ngắn cho lưới 4 ô màn dọc và hàng nút điện thoại xoay ngang mùa Tết (thêm 2 ô Xin quẻ, Gửi thiệp)
+      musicShort: 'Music',
+      focusShort: 'Focus',
       backNoName: 'Welcome back',
       day: (day: number, level: string) => `Visit day ${day} · ${level}`,
     },
@@ -961,7 +962,8 @@ const vi: typeof en = {
       continueFocus: (m) => `Tập trung tiếp ${m}′`,
       lookShort: 'Ngắm cảnh',
       lookSub: 'chưa bật nhạc',
-      tabCafe: 'Vào quán',
+      musicShort: 'Nghe nhạc',
+      focusShort: 'Tập trung',
       backNoName: 'Mừng bạn quay lại',
       day: (day, level) => `Ngày ghé thứ ${day} · ${level}`,
     },

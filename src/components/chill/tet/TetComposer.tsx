@@ -4,7 +4,7 @@
 // G1 chọn 1 trong 5 nhóm → G2 một màn: câu ngẫu nhiên + "Đổi câu", 6 theme, ô tên, "Gửi thiệp"
 // → G3 gửi đi (phương án A, 09/12/2026): thiệp lớn + dòng ký tên, một nút "Gửi thiệp" (bảng chia sẻ
 //   của máy) trên điện thoại; máy tính là Zalo / Messenger / Facebook + "Chép link" (xem TetShare).
-// Dùng ở 2 chỗ: tab "Mướp chúc Tết" trên màn chào và ngăn 🧧 trong quán (TetSheet), qua cửa "Gửi thiệp Tết" của TetHub.
+// Dùng trong ngăn 🧧 (TetSheet: nút trên thanh, ô "Gửi thiệp" của màn chào, trang mở thiệp), qua cửa "Gửi thiệp Tết" của TetHub.
 // onBack: nút quay về màn chọn hai cửa. after: thẻ mời sang cửa "Xin quẻ" ở bước gửi.
 import Image from 'next/image'
 import {useEffect, useRef, useState, type ReactNode} from 'react'

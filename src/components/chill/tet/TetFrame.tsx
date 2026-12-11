@@ -1,4 +1,4 @@
-// Khung "sơn mài đỏ, vàng kim" của Mướp chúc Tết (hướng A, duyệt 08/12/2026): dùng cho tab trên màn
+// Khung "sơn mài đỏ, vàng kim" của Mướp chúc Tết (hướng A, duyệt 08/12/2026): dùng cho 2 ô Tết trên màn
 // chào, ngăn 🧧 trong quán và trang mở thiệp. Tấm thiệp (TetCard) giữ màu theo theme, không đổi ở đây.
 // Đã so 3 hướng (A đỏ-vàng kim, B đêm giao thừa, C hoa đào sáng) trên mock, chọn A.
 import {Be_Vietnam_Pro} from 'next/font/google'
@@ -156,3 +156,29 @@ export function MuopThay({className = ''}: {className?: string}) {
     </div>
   )
 }
+
+// Biểu tượng 2 ô Tết trên màn chào (Welcome.tsx): ống quẻ tre 3 que, phong bao lì xì. Lưới 16×16
+const QUE_RECTS: [number, number, number, number, string][] = [
+  [5, 1, 1, 7, '#e2b04a'], [5, 1, 1, 1, '#b3262c'],
+  [8, 0, 1, 8, '#e9c46a'], [8, 0, 1, 1, '#b3262c'],
+  [10, 2, 1, 6, '#e2b04a'], [10, 2, 1, 1, '#b3262c'],
+  [3, 6, 10, 9, '#a8733a'], [3, 6, 10, 1, '#c98c4a'],
+  [3, 9, 10, 2, '#b3262c'], [12, 6, 1, 9, '#7a4d22'],
+  [3, 14, 10, 1, '#6b421d'],
+]
+const THIEP_RECTS: [number, number, number, number, string][] = [
+  [1, 3, 14, 11, '#d22b32'], [1, 13, 14, 1, '#a01e24'],
+  [2, 4, 12, 1, '#b8232a'], [4, 5, 8, 1, '#b8232a'], [6, 6, 4, 1, '#b8232a'],
+  [1, 8, 14, 2, '#f2c14e'], [6, 7, 4, 4, '#ffe7a3'], [7, 8, 2, 2, '#e9b949'],
+]
+function RectIcon({rects, className}: {rects: [number, number, number, number, string][]; className: string}) {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden className={`[shape-rendering:crispEdges] ${className}`}>
+      {rects.map(([x, y, w, h, fill], i) => (
+        <rect key={i} x={x} y={y} width={w} height={h} fill={fill} />
+      ))}
+    </svg>
+  )
+}
+export const QueIcon = ({className = ''}: {className?: string}) => <RectIcon rects={QUE_RECTS} className={className} />
+export const ThiepIcon = ({className = ''}: {className?: string}) => <RectIcon rects={THIEP_RECTS} className={className} />
