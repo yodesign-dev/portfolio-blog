@@ -6,7 +6,7 @@
 //
 // Tham số trên link (đều tuỳ chọn):
 //   place=<id điểm đến>          mặc định điểm đến đầu tiên trong Studio
-//   theme=cafe|balcony|desk      căn phòng
+//   theme=cafe|balcony|desk|tet  căn phòng
 //   seat=girl                    người ngồi nữ (phòng chưa có bản nữ thì vẫn là nam)
 //   time=morning|afternoon|night bỏ trống = giờ thật của điểm đến
 //   weather=clear|rain|mist
@@ -31,7 +31,7 @@ import {readSeasonPreview, TREE_MAX} from './season'
 
 const TIMES: TimeOfDay[] = ['morning', 'afternoon', 'night']
 const WEATHERS: Weather[] = ['clear', 'rain', 'mist']
-const THEMES: ThemeId[] = ['cafe', 'balcony', 'desk']
+const THEMES: ThemeId[] = ['cafe', 'balcony', 'desk', 'tet']
 const TIME_LABEL: Record<TimeOfDay, string> = {morning: 'Morning', afternoon: 'Afternoon', night: 'Night'}
 
 // Giờ ngoài cửa sổ theo đồng hồ của điểm đến (giống /chill/embed)

@@ -20,7 +20,7 @@ import type {PageQuad} from './sketch'
 import type {Bulb} from './string-lights'
 import type {ToySpot} from './wand'
 
-export type ThemeId = 'cafe' | 'balcony' | 'desk'
+export type ThemeId = 'cafe' | 'balcony' | 'desk' | 'tet'
 export type Seat = 'boy' | 'girl'
 export const SEATS: Seat[] = ['boy', 'girl']
 
@@ -83,7 +83,7 @@ export type Theme = {
   // Café: người ngồi là sprite sheet từ video + màn hình laptop vẽ bằng code
   character: CharacterVideo | CharacterFrames
   // Bản người ngồi nữ: ảnh nội thất + video riêng, cùng vị trí với bản nam
-  girl?: {interior: string; thumb: string; character: CharacterVideo}
+  girl?: {interior: string; thumb: string; character: CharacterVideo | CharacterFrames}
   // Bản chị ký hoạ (công tắc Studio sketchOpen, ?sketch=1): giá vẽ + sketchbook thay laptop, trang
   // giấy (px đệm 1280×720) do code vẽ dưới ảnh nội thất (sketch.ts). Có bản này thì không vẽ màn
   // laptop / quầng sáng laptop
@@ -116,10 +116,21 @@ export type Theme = {
   lampAlways: boolean
   // Quầng sáng màn laptop (null = không có laptop)
   laptop: Pt | null
-  headphones: Pt
+  // Nốt nhạc bay lên từ tai nghe khi phát nhạc (null = người ngồi không đeo tai nghe)
+  headphones: Pt | null
   // Bóng đèn dây vẽ sẵn trong ảnh (tâm lõi sáng, px ảnh 1280×720): thở, chớp, đổi màu nhẹ
   // (string-lights.ts, công tắc Studio stringLightsOpen). Ảnh anh và chị chung toạ độ
   stringLights?: Bulb[]
+  // Phòng vẽ sẵn ban đêm (Phòng Tết): không phủ màu theo giờ / thời tiết lên ảnh, không vẽ phố ngoài
+  // cửa (`view` rỗng), không tia nắng / đèn thả, đèn dây luôn sáng. Giờ và thời tiết vẫn đổi nhạc nền
+  fixedNight?: boolean
+  // Mèo và đồ bày (lọ tip, ly mời, món kệ, đồ mèo đi chơi) vẽ nhỏ lại quanh điểm đặt (phòng nhìn xa,
+  // người trong tranh nhỏ hơn quán). Có tỉ lệ này thì không có cần câu trêu mèo (cần câu và mèo đuổi
+  // theo tính theo cỡ thật)
+  spriteScale?: number
+  // Màn dọc (cảnh phóng to, kéo ngang được): vừa vào phòng thì lia tới điểm này (px gốc, giữa khung).
+  // Không có thì mở sát mép phải như mọi phòng (người ngồi ở bên phải)
+  focusX?: number
 }
 
 export const THEMES: Theme[] = [
@@ -339,6 +350,67 @@ export const THEMES: Theme[] = [
     headphones: {x: 265, y: 89},
     // Dây trên kệ sách (trái → phải) rồi dây buông dọc mép kệ xuống góc trái
     stringLights: [[240, 107], [287, 103], [335, 91], [374, 72], [408, 44], [229, 150], [232, 206], [226, 261], [196, 312], [158, 332], [112, 350], [65, 360], [22, 360]],
+  },
+  {
+    // Về quê ăn Tết (scripts/chill-tet-room-art.py): nhà sàn miền Tây đêm Tết, mâm cỗ thay bàn làm việc,
+    // người ngồi quay lưng nhìn ra bến sông. Tranh AI 1280×720 đã chỉnh màu W4 và viết câu đối; sông,
+    // đèn lồng, nến, khói nhang, ghe, hoa mai và ông bà động bằng code (tet-room.ts). Người ngồi chỉ có
+    // 2 tư thế (ngồi yên / nâng chén trà), vùng che ôm sát nên không thở, không gõ phím
+    id: 'tet',
+    name: 'Tết at home',
+    interior: '/chill/scenes/room-tet.webp',
+    interiorScale: 2,
+    thumb: '/chill/scenes/room-tet-thumb.webp',
+    view: {x: 0, y: 0, w: 0, h: 0},
+    panes: [],
+    streetDy: 0,
+    character: {
+      kind: 'frames',
+      src: '/chill/scenes/room-tet-pose.webp',
+      at: {x: 435, y: 227, w: 71, h: 94},
+      cells: {base: [0, 0], typing: [142, 0], sip: [284, 0], mask: [426, 0]},
+      hands: {x: 0, y: 0, w: 0, h: 0},
+      shoulders: 0,
+    },
+    girl: {
+      interior: '/chill/scenes/room-tet-girl.webp',
+      thumb: '/chill/scenes/room-tet-girl-thumb.webp',
+      character: {
+        kind: 'frames',
+        src: '/chill/scenes/room-tet-girl-pose.webp',
+        at: {x: 435, y: 215, w: 109, h: 126},
+        cells: {base: [0, 0], typing: [218, 0], sip: [436, 0], mask: [654, 0]},
+        hands: {x: 0, y: 0, w: 0, h: 0},
+        shoulders: 0,
+      },
+    },
+    screen: null,
+    screenBehind: false,
+    // Mướp nằm trên băng ghế tre sát chân ông, nhỏ một nửa cho hợp cỡ người trong tranh (sàn sát đáy
+    // tranh bị cắt mất khi màn rộng hơn 16:9, vd điện thoại xoay ngang)
+    cat: {x: 101, y: 298},
+    catRoom: [96, 108],
+    spriteScale: 0.5,
+    // Màn dọc: mâm cỗ ở giữa, bé và người ngồi hai bên; ông bà kéo sang trái là thấy (sát phải như
+    // phòng khác thì mất hết cảnh sum vầy)
+    focusX: 355,
+    // Không dùng làm cần câu (spriteScale); vẫn là chỗ để túi đồ / bưu thiếp khi mèo đi chơi xa (đầu ghế)
+    toy: {base: {x: 104, y: 298}, tip: {x: 110, y: 280}, hideY: 310},
+    notebook: null,
+    // Góc trái mặt bàn, trước nồi kho
+    tipJar: {x: 252, y: 306, cupDx: 16},
+    // Ghế đẩu tre góc phải (không bày lên bàn thờ; băng ghế là chỗ mèo nằm)
+    shelf: [614, 628].map((x) => ({x, y: 302})),
+    // Tô canh giữa mâm (lưới 320×180)
+    steam: {x: 197, y: 128},
+    drink: null,
+    lamp: {x: 0, y: 0},
+    lampAlways: false,
+    laptop: null,
+    headphones: null,
+    fixedNight: true,
+    // Dây đèn dưới mái hiên và trên bàn thờ (tâm bóng tìm tự động trong script)
+    stringLights: [[0, 78], [30, 83], [68, 73], [252, 80], [276, 98], [309, 109], [343, 108], [369, 94], [386, 110], [413, 119], [438, 121], [466, 115], [486, 114], [517, 128], [550, 129], [577, 122], [602, 108], [624, 99], [650, 108], [682, 115], [708, 114], [736, 106], [764, 91], [805, 88], [826, 97], [859, 100], [899, 92], [929, 75], [966, 62], [1001, 80], [1041, 87]],
   },
 ]
 

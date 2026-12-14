@@ -288,6 +288,7 @@ export function ChillRoom({
   stationGridOn = false,
   phinMoodOn = false,
   tetCardOn = false,
+  tetRoomOn = false,
   brewDeskOn = false,
   welcomeObOn = false,
   compactOn = false,
@@ -354,6 +355,9 @@ export function ChillRoom({
   // Mướp chúc Tết (thiệp Tết, xem tet/): Studio "Chill · Cài đặt" › Sự kiện, mặc định tắt.
   // ?tet=1 bật thử và mở sẵn phần soạn thiệp (nút "Gửi lại một thiệp" ở trang mở thiệp dẫn về đây), ?tet=0 tắt
   tetCardOn?: boolean
+  // Phòng "Về quê ăn Tết" (Studio "Chill · Cài đặt" tetRoomOpen, máy dev CHILL_DEV_TETROOM=1): tắt thì
+  // không có trong bảng chọn phòng, khách đã chọn từ trước quay về Cửa sổ quán
+  tetRoomOn?: boolean
   brewDeskOn?: boolean
   // Màn chào kiểu onboarding: khách mới 2 bước, khách quay lại 1 chạm (Studio "Chill · Cài đặt"),
   // mặc định tắt. ?ob=1 / ?ob=0 trên URL ghi đè. Xem Welcome.tsx
@@ -647,6 +651,8 @@ export function ChillRoom({
   const placeNow = useRef<string | null>(null)
   const [travel, setTravel] = useState(5)
   const [theme, setTheme] = useState<ThemeId>('cafe')
+  // Phòng khách chọn được: Phòng Tết chỉ có khi công tắc tetRoomOn bật
+  const rooms = useMemo(() => THEMES.filter((th) => th.id !== 'tet' || tetRoomOn), [tetRoomOn])
   // Người ngồi khách chọn (lưu trong prefs); Studio tắt thì cảnh luôn là nam
   const [seat, setSeat] = useState<Seat>('boy')
   // Chị hiện chỉ có ở phòng có bản nữ. Chọn người ngồi KHÔNG BAO GIỜ đổi phòng: ở phòng chưa có
@@ -937,7 +943,7 @@ export function ChillRoom({
     }
     savedPlace.current = prefs.destination ?? null
     if (TRAVEL_OPTIONS.some((o) => o.value === prefs.travel)) setTravel(prefs.travel!)
-    if (THEMES.some((t) => t.id === prefs.theme)) setTheme(prefs.theme!)
+    if (rooms.some((t) => t.id === prefs.theme)) setTheme(prefs.theme!)
     if (SEATS.includes(prefs.seat!)) setSeat(prefs.seat!)
     if (PANEL_TABS.some((t) => t.id === prefs.panelTab)) setPanelTab(prefs.panelTab!)
     if (prefs.zen === true) setZen(true)
@@ -990,7 +996,7 @@ export function ChillRoom({
       const ready = hardLoad ? secBucket(readyAt.current / 1000, [2, 4, 8, 15]) : 'nav'
       trackEvent({name: 'Chill Visit', props: {visitor, ref: visitRef(), ready, ...(tripVisit.current ? {trip: tripModeNow()} : {})}})
     }
-  }, [tracks, allDestinations])
+  }, [tracks, allDestinations, rooms])
 
   // Khách rời trang khi chưa nghe đủ 1 phút → Chill Leave, để biết họ rơi ở bước nào (xem analytics.ts).
   // Chỉ pagehide (đóng tab, tải lại, sang trang khác), không dùng visibilitychange vì quán nhạc hay
@@ -1392,10 +1398,20 @@ export function ChillRoom({
   }, [seasonId])
 
   // Màn dọc: vào quán rồi thì phóng to cảnh; bàn nhóm cần thấy đủ 4 ghế nên thu về như cũ
+  // Phòng có focusX (Phòng Tết) mở khung ở đó; phòng khác mở sát mép phải như cũ. Đổi phòng thì về
+  // khung mặc định của phòng mới (khung đã kéo ở phòng cũ có thể làm mất người ngồi của phòng mới)
   useEffect(() => {
     zoomRef.current = entered && !groupView
+    panRef.current = 1
     fitRef.current()
-  }, [entered, groupView])
+    const focusX = themeById(theme).focusX
+    const maxTx = panMaxRef.current
+    const wrap = wrapRef.current
+    if (focusX === undefined || !maxTx || !wrap) return
+    const f = focusX / (SCENE_W * 2) - 0.5
+    panRef.current = Math.min(1, Math.max(0, 0.5 + (f * (2 * maxTx + wrap.clientWidth)) / (2 * maxTx)))
+    fitRef.current()
+  }, [entered, groupView, theme])
 
   const markPanSeen = () => {
     setPanHint(false)
@@ -1812,7 +1828,8 @@ export function ChillRoom({
 
   // Bày cần câu khi đang ở quầy, cảnh không tạm dừng — kể cả lúc chạy phin (khách vào quán
   // chủ yếu để làm việc, ẩn lúc Focus thì gần như không ai thấy)
-  const toyAvailable = catToyOn && !groupView && !scenePaused && catTrip === 'home'
+  // Phòng vẽ mèo thu nhỏ (spriteScale, Phòng Tết) không có cần câu: cần câu và mèo đuổi tính theo cỡ thật
+  const toyAvailable = catToyOn && !groupView && !scenePaused && catTrip === 'home' && !themeById(theme).spriteScale
   const toyOut = toyAvailable && toyIn === theme
   // Màn thấp nằm ngang: lề để né mèo và món dựng cạnh mèo (xem LOW_DOCK_TOP).
   // dockDodge: cho thanh nhạc và thanh Ngắm cảnh (thấp, mèo ở cao hơn mép trên thanh thì khỏi né).
@@ -2764,7 +2781,7 @@ export function ChillRoom({
     setUpdatesOpen(false)
     trackEvent({name: 'Chill Update Try', props: {action}})
     const [kind, id] = action.split(':')
-    if (kind === 'room' && THEMES.some((t) => t.id === id)) {
+    if (kind === 'room' && rooms.some((t) => t.id === id)) {
       setTheme(id as ThemeId)
       setPanelTab('scene')
     } else if (kind === 'station' && STATIONS.some((st) => st.id === id)) {
@@ -4456,7 +4473,9 @@ export function ChillRoom({
         aria-label={
           groupView && table
             ? t.room.canvasTable(table.seated.map((f) => `${f.name} ${t.room.status[f.status] ?? ''}`).join(', '), table.rest.length)
-            : t.room.canvasCounter(dest.name, timeLabel.toLowerCase(), weatherLabel.toLowerCase(), shownSeat === 'girl')
+            : theme === 'tet'
+              ? t.room.canvasTet(shownSeat === 'girl')
+              : t.room.canvasCounter(dest.name, timeLabel.toLowerCase(), weatherLabel.toLowerCase(), shownSeat === 'girl')
         }
       />
       </div>
@@ -6003,8 +6022,8 @@ export function ChillRoom({
               {/* Căn phòng người xem ngồi — phố, giờ, thời tiết bên ngoài giữ nguyên */}
               <section>
                 <SectionTitle index="01" title={t.room.roomTitle} />
-                <div className="mt-3 grid grid-cols-3 gap-2" role="radiogroup" aria-label={t.room.roomTitle}>
-                  {THEMES.map((th) => {
+                <div className={`mt-3 grid gap-2 ${rooms.length === 4 ? 'grid-cols-2' : 'grid-cols-3'}`} role="radiogroup" aria-label={t.room.roomTitle}>
+                  {rooms.map((th) => {
                     const active = th.id === theme
                     // Đang ngồi là Chị: phòng chưa có bản nữ ghi rõ "chỉ có anh" (vào đó cảnh là anh)
                     const heOnly = shownSeat === 'girl' && !th.girl

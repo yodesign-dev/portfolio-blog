@@ -42,6 +42,7 @@ import type {Drink} from './drink'
 import {CHARACTERS, type SeatedFriend} from './table-view'
 import type {StreetSound} from './audio'
 import {StringLights} from './string-lights'
+import {TetRoom} from './tet-room'
 import {SketchPage, idleProgress, type PageQuad} from './sketch'
 
 export type TimeOfDay = 'morning' | 'afternoon' | 'night'
@@ -528,6 +529,8 @@ export class ChillScene {
   // Xem trước một mức vẽ cố định (?page=0.8), null = theo phin / đồng hồ
   private sketchFixed: number | null = null
   private stringLights = new StringLights()
+  // Phòng Tết: sông, ghe, nến, lồng đèn, khói nhang, hoa mai, ông bà gật gù (tet-room.ts)
+  private tetRoom: TetRoom | null = null
   private musicOn = false
   private tint: string | null = null
 
@@ -808,11 +811,18 @@ export class ChillScene {
       panes.map((p) => ({x: px(p.x), w: px(p.w)})),
       {top: px(SIDEWALK_Y + streetDy), bottom: px(Math.min(view.y + view.h, NEAR_LANE + streetDy + 1))},
     )
-    rain.onThunder = () => this.onSound?.('thunder', 0, 1)
+    rain.onThunder = () => this.sound('thunder', 0, 1)
     return rain
   }
 
   // Đổi "căn phòng" (quán cà phê / ban công / góc học đêm) — phố bên ngoài giữ nguyên
+  // Tiếng ngoài phố (xe, còi, tàu, ghe, chó sủa, chuông nhà thờ, sấm). Phòng không nhìn ra phố
+  // (Phòng Tết: ảnh vẽ sẵn bến sông) thì im, dù xe cộ vẫn chạy ngầm cho lúc đổi phòng
+  private sound(kind: StreetSound, pan: number, dir: 1 | -1, len?: number) {
+    if (this.theme.fixedNight) return
+    this.onSound?.(kind, pan, dir, len)
+  }
+
   setTheme(id: ThemeId) {
     if (id === this.theme.id) return
     this.theme = themeById(id)
@@ -1039,7 +1049,7 @@ export class ChillScene {
     else if (this.noel) this.noel.configure(cfg)
     else {
       this.noel = new Noel(cfg)
-      this.noel.onBell = () => this.onSound?.('church-bell', 0, 1)
+      this.noel.onBell = () => this.sound('church-bell', 0, 1)
     }
     const catOn = !!cfg?.layers.catHat
     if (catOn !== this.noelCatOn) {
@@ -1366,7 +1376,17 @@ export class ChillScene {
   }
 
   // Phủ màu theo giờ/thời tiết lên phần không trong suốt
-  private wash(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  // sprite: mèo (tô cùng màu nội thất). Phòng fixedNight: ảnh đã vẽ sẵn ban đêm nên không phủ gì lên
+  // tranh; mèo phủ một lớp nâu ấm nhẹ cho hợp ánh đèn trong nhà
+  private wash(ctx: CanvasRenderingContext2D, w: number, h: number, sprite = false) {
+    if (this.theme.fixedNight) {
+      if (!sprite) return
+      ctx.globalCompositeOperation = 'source-atop'
+      ctx.fillStyle = 'rgba(70,34,16,0.22)'
+      ctx.fillRect(0, 0, w, h)
+      ctx.globalCompositeOperation = 'source-over'
+      return
+    }
     ctx.globalCompositeOperation = 'source-atop'
     const wash = INTERIOR_WASH[this.time]
     if (wash) {
@@ -1386,7 +1406,7 @@ export class ChillScene {
     out.height = src.naturalHeight
     const c = out.getContext('2d')!
     c.drawImage(src, 0, 0)
-    this.wash(c, out.width, out.height)
+    this.wash(c, out.width, out.height, true)
   }
 
   // Ô thứ i trong sheet người ngồi (px của sheet)
@@ -1521,8 +1541,8 @@ export class ChillScene {
     if (!this.trainHorned && this.nextTrain <= TRAIN.horn) {
       this.trainHorned = true
       const dir = this.trainDir
-      this.onSound?.('train-horn', -0.8 * dir, dir)
-      this.onSound?.('train', 0, dir, Math.max(0, this.nextTrain) + (SCENE_W + this.trainLength) / TRAIN.speed)
+      this.sound('train-horn', -0.8 * dir, dir)
+      this.sound('train', 0, dir, Math.max(0, this.nextTrain) + (SCENE_W + this.trainLength) / TRAIN.speed)
     }
     if (this.nextTrain > 0) return
     const dir = this.trainDir
@@ -2003,7 +2023,7 @@ export class ChillScene {
         m.crossed = true
         if (this.clock - this.lastWhoosh > 0.9 && m.speed > 12) {
           this.lastWhoosh = this.clock
-          this.onSound?.(CARS.has(m.sprite) ? 'whoosh-big' : 'whoosh', 0, m.dir)
+          this.sound(CARS.has(m.sprite) ? 'whoosh-big' : 'whoosh', 0, m.dir)
         }
       }
     }
@@ -2014,7 +2034,7 @@ export class ChillScene {
     if (this.nextHorn <= 0) {
       const bikes = this.movers.filter((m) => m.road && m.sprite.startsWith('bike') && m.x > 30 && m.x < SCENE_W - 30)
       const b = bikes[Math.floor(this.rng() * bikes.length)]
-      if (b) this.onSound?.('horn', (b.x / SCENE_W) * 2 - 1, b.dir)
+      if (b) this.sound('horn', (b.x / SCENE_W) * 2 - 1, b.dir)
       this.nextHorn = (18 + this.rng() * 24) * (this.time === 'night' ? 1.8 : 1)
     }
 
@@ -2040,8 +2060,9 @@ export class ChillScene {
 
     // Nốt nhạc bay lên từ tai nghe khi đang phát nhạc
     this.nextNote -= dt
-    if (this.musicOn && this.nextNote <= 0) {
-      this.notes.push({x: this.theme.headphones.x, y: this.theme.headphones.y, age: 0, drift: this.rng() < 0.5 ? -1 : 1})
+    const ears = this.theme.headphones
+    if (this.musicOn && ears && this.nextNote <= 0) {
+      this.notes.push({x: ears.x, y: ears.y, age: 0, drift: this.rng() < 0.5 ? -1 : 1})
       this.nextNote = 1.6 + this.rng() * 1.4
     }
     for (const n of this.notes) {
@@ -2065,7 +2086,7 @@ export class ChillScene {
     this.highland.set(this.highlandOn ? this.destination.id : '', this.time, this.weather)
     this.highland.update(dt, this.windDir)
     this.river.set(artOf(this.destination), this.time, this.weather)
-    this.river.update(dt, (dir, len) => this.onSound?.('boat', 0, dir, len))
+    this.river.update(dt, (dir, len) => this.sound('boat', 0, dir, len))
     if (this.noel) {
       const id = this.destination.id
       this.noel.update(dt, {
@@ -2139,7 +2160,7 @@ export class ChillScene {
         m.chase = 0
         m.pause = 1.2 + this.rng()
         m.pose = 'dog-stand'
-        this.onSound?.('bark', (m.x / SCENE_W) * 2 - 1, m.dir)
+        this.sound('bark', (m.x / SCENE_W) * 2 - 1, m.dir)
       }
       return
     }
@@ -2311,8 +2332,37 @@ export class ChillScene {
     return {x: Math.round(at.x + at.w * 0.45) - 1, y: at.y + 6, w: 2, h: 2}
   }
 
+  // Phòng vẽ mèo và đồ bày nhỏ lại (spriteScale, Phòng Tết): vẽ `draw` co quanh điểm neo (ax, ay)
+  private atScale(ctx: CanvasRenderingContext2D, ax: number, ay: number, draw: () => void) {
+    const k = this.theme.spriteScale
+    if (!k) return draw()
+    ctx.save()
+    ctx.translate(ax, ay)
+    ctx.scale(k, k)
+    ctx.translate(-ax, -ay)
+    draw()
+    ctx.restore()
+  }
+  // Vùng bấm (px gốc) co theo cùng cách quanh điểm neo
+  private boxAt<B extends {x: number; y: number; w: number; h: number}>(b: B, ax: number, ay: number): B {
+    const k = this.theme.spriteScale
+    if (!k) return b
+    return {...b, x: ax + (b.x - ax) * k, y: ay + (b.y - ay) * k, w: b.w * k, h: b.h * k}
+  }
+  // Khoảng lệch giữa các món đặt cạnh nhau (theo cỡ quán) co theo phòng
+  private gap(d: number) {
+    return d * (this.theme.spriteScale ?? 1)
+  }
+
+  // Mèo co quanh chân sau, đúng chỗ nằm của phòng
+  private drawCat(ctx: CanvasRenderingContext2D) {
+    const {x, y} = this.theme.cat
+    this.atScale(ctx, x, y, () => this.cat.draw(ctx, this.catTinted))
+  }
+
   get catHitBox() {
-    return this.cat.hitBox
+    const {x, y} = this.theme.cat
+    return this.boxAt(this.cat.hitBox, x, y)
   }
 
   // Cần câu lông vũ (wand.ts, công tắc Studio catToyOpen): dựng chờ cạnh mèo
@@ -2327,29 +2377,29 @@ export class ChillScene {
   get tripHitBox() {
     if (this.trip === 'away') {
       const {x, y} = this.notePos
-      return {x: x - 13, y: y - 22, w: 26, h: 24}
+      return this.boxAt({x: x - 13, y: y - 22, w: 26, h: 24}, x, y)
     }
     if (this.trip === 'back') {
       const {x, y} = this.postcardPos
-      return {x: x - 16, y: y - 20, w: 32, h: 22}
+      return this.boxAt({x: x - 16, y: y - 20, w: 32, h: 22}, x, y)
     }
     return null
   }
 
   private get cushionPos() {
     const c = this.theme.cat
-    return {x: c.x + 42, y: c.y}
+    return {x: c.x + this.gap(42), y: c.y}
   }
   private get notePos() {
     const p = this.cushionPos
-    return {x: p.x + 20, y: p.y - 9}
+    return {x: p.x + this.gap(20), y: p.y - this.gap(9)}
   }
   private get packPos() {
     return this.theme.toy.base
   }
   private get postcardPos() {
     const p = this.packPos
-    return {x: p.x + 12, y: p.y + 1}
+    return {x: p.x + this.gap(12), y: p.y + 1}
   }
 
   // Lấp lánh quanh bưu thiếp chờ nhận
@@ -2527,19 +2577,19 @@ export class ChillScene {
 
   // Món trên kệ → mở sổ sưu tầm, theo px gốc 640×360
   get shelfHitBoxes() {
-    return this.shelfSlots().map(({item, x, y}) => ({id: item.id, box: itemHitBox(item, x, y)}))
+    return this.shelfSlots().map(({item, x, y}) => ({id: item.id, box: this.boxAt(itemHitBox(item, x, y), x, y)}))
   }
 
   // Ô đầu của kệ (chỗ dễ thấy nhất) — kệ còn trống thì ChillRoom đặt lối vào kệ ở đây
   get shelfFirstSlotBox() {
     const slot = this.theme.shelf[0]
-    return slot ? {x: slot.x - 13, y: slot.y - 20, w: 26, h: 22} : null
+    return slot ? this.boxAt({x: slot.x - 13, y: slot.y - 20, w: 26, h: 22}, slot.x, slot.y) : null
   }
 
   // Lọ tip → mở bảng cảm ơn, theo px gốc 640×360 (như cuốn sổ)
   get tipJarHitBox() {
     const {x, y} = this.theme.tipJar
-    return jarHitBox(x, y)
+    return this.boxAt(jarHitBox(x, y), x, y)
   }
 
   // Món khách chọn cho ly dưới phin (null / "sua" = như tranh gốc)
@@ -3185,85 +3235,88 @@ export class ChillScene {
 
     const {view, panes, streetDy} = this.theme
     const street = {...STREET_IMG, y: STREET_IMG.y + streetDy}
-    ctx.save()
-    ctx.beginPath()
-    ctx.rect(view.x, view.y, view.w, view.h)
-    ctx.clip()
+    // Phòng không nhìn ra phố (view rỗng): khỏi vẽ phố, mưa, kính
+    if (view.w > 0) {
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(view.x, view.y, view.w, view.h)
+      ctx.clip()
 
-    if (ready(this.prevStreet) && this.fade < 1) this.drawStreet(this.prevStreet, street, view)
-    if (ready(this.street)) {
-      ctx.globalAlpha = this.prevStreet ? this.fade : 1
-      this.drawStreet(this.street, street, view)
-      if (this.facadeOn) this.facade.draw(ctx, street, this.windDir)
-      this.highland.draw(ctx, street)
-      this.river.draw(ctx, street)
-      // Xóm đạo đêm Noel: đèn, hang đá, vũng sáng — sau ảnh, trước người đi bộ
-      this.noel?.drawStreetBack(ctx)
-      ctx.globalAlpha = 1
-    }
-    if (this.birds) this.drawBirds(this.birds)
-    this.drawKids()
-    this.drawFisher()
-    // Vỉa hè → làn xa → làn gần (gần hơn vẽ sau, đè lên trên)
-    // Mượt: trong cùng vỉa hè / làn, ai đứng gần hơn (dy lớn) vẽ sau
-    const order = (m: Mover) => (m.road ? m.lane : 0) + (this.smooth ? m.dy / 8 : 0)
-    for (const m of [...this.movers].sort((a, b) => order(a) - order(b))) this.drawMover(m, t)
-    // Tàu chạy trên ray, che người đi bộ trên vỉa hè bên kia
-    this.drawTrain()
-    this.drawLeaves()
-
-    if (this.weather === 'rain') {
-      ctx.globalCompositeOperation = 'multiply'
-      ctx.fillStyle = this.time === 'night' ? '#8a90a8' : '#9ea6b2'
-      ctx.fillRect(view.x, view.y, view.w, view.h)
-      ctx.globalCompositeOperation = 'source-over'
-      // Mặt đường ướt phản chiếu mờ dãy nhà (lật ngược quanh mép vỉa hè)
+      if (ready(this.prevStreet) && this.fade < 1) this.drawStreet(this.prevStreet, street, view)
       if (ready(this.street)) {
-        const edge = SIDEWALK_Y + streetDy + 1
+        ctx.globalAlpha = this.prevStreet ? this.fade : 1
+        this.drawStreet(this.street, street, view)
+        if (this.facadeOn) this.facade.draw(ctx, street, this.windDir)
+        this.highland.draw(ctx, street)
+        this.river.draw(ctx, street)
+        // Xóm đạo đêm Noel: đèn, hang đá, vũng sáng — sau ảnh, trước người đi bộ
+        this.noel?.drawStreetBack(ctx)
+        ctx.globalAlpha = 1
+      }
+      if (this.birds) this.drawBirds(this.birds)
+      this.drawKids()
+      this.drawFisher()
+      // Vỉa hè → làn xa → làn gần (gần hơn vẽ sau, đè lên trên)
+      // Mượt: trong cùng vỉa hè / làn, ai đứng gần hơn (dy lớn) vẽ sau
+      const order = (m: Mover) => (m.road ? m.lane : 0) + (this.smooth ? m.dy / 8 : 0)
+      for (const m of [...this.movers].sort((a, b) => order(a) - order(b))) this.drawMover(m, t)
+      // Tàu chạy trên ray, che người đi bộ trên vỉa hè bên kia
+      this.drawTrain()
+      this.drawLeaves()
+
+      if (this.weather === 'rain') {
+        ctx.globalCompositeOperation = 'multiply'
+        ctx.fillStyle = this.time === 'night' ? '#8a90a8' : '#9ea6b2'
+        ctx.fillRect(view.x, view.y, view.w, view.h)
+        ctx.globalCompositeOperation = 'source-over'
+        // Mặt đường ướt phản chiếu mờ dãy nhà (lật ngược quanh mép vỉa hè)
+        if (ready(this.street)) {
+          const edge = SIDEWALK_Y + streetDy + 1
+          ctx.save()
+          ctx.beginPath()
+          ctx.rect(view.x, edge, view.w, Math.max(0, street.y + street.h - edge))
+          ctx.clip()
+          ctx.globalAlpha = 0.16
+          ctx.translate(0, edge * 2)
+          ctx.scale(1, -1)
+          ctx.drawImage(this.street, street.x, street.y, street.w, street.h)
+          ctx.restore()
+        }
         ctx.save()
+        ctx.setTransform(RES, 0, 0, RES, 0, 0)
+        this.rain.drawOutside(ctx, this.time === 'night')
+        ctx.restore()
+      } else if (this.weather === 'mist') {
+        // Đà Lạt có màn sương riêng (xa dày, gần mỏng) thay cho lớp phủ đều
+        if (this.highland.active) this.highland.drawMistWash(ctx, view, street)
+        else {
+          ctx.fillStyle = this.time === 'night' ? 'rgba(150,160,190,0.35)' : 'rgba(236,238,240,0.5)'
+          ctx.fillRect(view.x, view.y, view.w, view.h)
+        }
+      }
+
+      this.noel?.drawStreet(ctx)
+      // Đà Lạt: mép kính mờ hơi nước (ban công không có kính)
+      if (panes.length) this.highland.drawGlass(ctx, view)
+      // Kính cửa: vệt phản chiếu chéo + giọt nước khi mưa (ban công không có kính)
+      ctx.fillStyle = 'rgba(255,255,255,0.05)'
+      for (const pane of panes) {
         ctx.beginPath()
-        ctx.rect(view.x, edge, view.w, Math.max(0, street.y + street.h - edge))
-        ctx.clip()
-        ctx.globalAlpha = 0.16
-        ctx.translate(0, edge * 2)
-        ctx.scale(1, -1)
-        ctx.drawImage(this.street, street.x, street.y, street.w, street.h)
+        ctx.moveTo(pane.x + 20, view.y)
+        ctx.lineTo(pane.x + 34, view.y)
+        ctx.lineTo(pane.x + 4, view.y + view.h)
+        ctx.lineTo(pane.x - 10, view.y + view.h)
+        ctx.fill()
+      }
+      if (this.weather === 'rain' && panes.length) {
+        ctx.save()
+        ctx.setTransform(RES, 0, 0, RES, 0, 0)
+        this.rain.drawGlass(ctx, this.buffer, this.time === 'night')
         ctx.restore()
       }
-      ctx.save()
-      ctx.setTransform(RES, 0, 0, RES, 0, 0)
-      this.rain.drawOutside(ctx, this.time === 'night')
-      ctx.restore()
-    } else if (this.weather === 'mist') {
-      // Đà Lạt có màn sương riêng (xa dày, gần mỏng) thay cho lớp phủ đều
-      if (this.highland.active) this.highland.drawMistWash(ctx, view, street)
-      else {
-        ctx.fillStyle = this.time === 'night' ? 'rgba(150,160,190,0.35)' : 'rgba(236,238,240,0.5)'
-        ctx.fillRect(view.x, view.y, view.w, view.h)
-      }
-    }
-
-    this.noel?.drawStreet(ctx)
-    // Đà Lạt: mép kính mờ hơi nước (ban công không có kính)
-    if (panes.length) this.highland.drawGlass(ctx, view)
-    // Kính cửa: vệt phản chiếu chéo + giọt nước khi mưa (ban công không có kính)
-    ctx.fillStyle = 'rgba(255,255,255,0.05)'
-    for (const pane of panes) {
-      ctx.beginPath()
-      ctx.moveTo(pane.x + 20, view.y)
-      ctx.lineTo(pane.x + 34, view.y)
-      ctx.lineTo(pane.x + 4, view.y + view.h)
-      ctx.lineTo(pane.x - 10, view.y + view.h)
-      ctx.fill()
-    }
-    if (this.weather === 'rain' && panes.length) {
-      ctx.save()
-      ctx.setTransform(RES, 0, 0, RES, 0, 0)
-      this.rain.drawGlass(ctx, this.buffer, this.time === 'night')
+      this.noel?.drawGlass(ctx)
       ctx.restore()
     }
-    this.noel?.drawGlass(ctx)
-    ctx.restore()
 
     const {screenBehind} = this.theme
     // Bản ký hoạ: trang sketchbook thay màn laptop, vẽ dưới ảnh nội thất như màn của Bàn đêm
@@ -3277,13 +3330,23 @@ export class ChillScene {
       ctx.restore()
     }
     ctx.drawImage(this.interiorLayer, 0, 0, SCENE_W, SCENE_H)
-    const bulbs = this.lightsOn ? this.theme.stringLights : undefined
+    const fixed = !!this.theme.fixedNight
+    // Phòng vẽ sẵn ban đêm (Phòng Tết) không bày đồ Noel
+    const noel = fixed ? null : this.noel
+    // Phòng ban đêm: đèn dây luôn sáng, sáng hết mức
+    const bulbs = this.lightsOn || fixed ? this.theme.stringLights : undefined
     // Noel có lớp riêng cho bóng vẽ sẵn: lớp đèn dây bật thì Noel nhường, đèn chuyển màu Noel
-    if (this.noel) this.noel.bakedByScene = !!bulbs
+    if (noel) noel.bakedByScene = !!bulbs
     if (bulbs && ready(this.interior)) {
       this.stringLights.setSource(this.interior, bulbs)
-      const glow = this.time === 'night' ? 1 : this.time === 'afternoon' || this.weather === 'rain' ? 0.6 : 0.35
-      this.stringLights.draw(ctx, {t: this.noel?.quiet ? 0 : t, glow, noel: !!this.noel?.roomLights})
+      const glow = fixed || this.time === 'night' ? 1 : this.time === 'afternoon' || this.weather === 'rain' ? 0.6 : 0.35
+      this.stringLights.draw(ctx, {t: this.noel?.quiet ? 0 : t, glow, noel: !!noel?.roomLights})
+    }
+    if (this.theme.id === 'tet' && ready(this.interior)) {
+      this.tetRoom ??= new TetRoom()
+      this.tetRoom.setSource(this.interior)
+      // Dừng cảnh / giảm chuyển động / Yên tĩnh: giữ ánh đèn, tắt mọi thứ di chuyển
+      this.tetRoom.draw(ctx, t, this.paused || !!this.noel?.quiet)
     }
     ctx.save()
     // Lớp vẽ theo px gốc 640×360
@@ -3302,16 +3365,16 @@ export class ChillScene {
       this.drawPose(character)
     }
     this.drawSeatFade(ctx)
-    if (ready(this.interior)) this.noel?.drawRoomBack(ctx, (c, w, h) => this.wash(c, w, h))
+    if (ready(this.interior)) noel?.drawRoomBack(ctx, (c, w, h) => this.wash(c, w, h))
     if (ready(this.interior)) this.drawTip(ctx, t)
     if (ready(this.interior)) this.drawBrewDrip(ctx, t)
     if (this.toyProp && !this.wand && ready(this.interior)) drawWandProp(ctx, this.theme.toy, t, this.time === 'night')
-    if (this.trip !== 'away') this.cat.draw(ctx, this.catTinted)
+    if (this.trip !== 'away') this.drawCat(ctx)
     this.drawTripSparkle(ctx, t)
     this.wand?.draw(ctx, t, this.time === 'night')
-    if (ready(this.interior)) this.noel?.drawRoomFront(ctx)
+    if (ready(this.interior)) noel?.drawRoomFront(ctx)
     if (this.friendLights !== null && this.theme.id === 'cafe') this.drawFriendLights(ctx, t)
-    if (this.weather === 'rain') this.rain.drawRoomFlash(ctx, SCENE_W * SCALE, SCENE_H * SCALE)
+    if (this.weather === 'rain' && !fixed) this.rain.drawRoomFlash(ctx, SCENE_W * SCALE, SCENE_H * SCALE)
     ctx.restore()
     this.drawSteam(t)
     this.drawNotes()
@@ -3367,21 +3430,26 @@ export class ChillScene {
       c.setTransform(1, 0, 0, 1, 0, 0)
       c.clearRect(0, 0, layer.width, layer.height)
       c.setTransform(RES, 0, 0, RES, 0, 0)
-      drawTipJar(c, jar.x, jar.y, this.tip.cups)
-      if (this.tip.cup) drawIcedCoffee(c, jar.x + jar.cupDx, jar.y)
-      this.shelfSlots().forEach(({item, x, y}) => drawItem(c, item, x, y))
+      // Phòng có spriteScale: mỗi món co quanh chân đế của nó
+      const put = (x: number, y: number, draw: () => void) => this.atScale(c, x, y, draw)
+      put(jar.x, jar.y, () => drawTipJar(c, jar.x, jar.y, this.tip.cups))
+      if (this.tip.cup) put(jar.x + jar.cupDx, jar.y, () => drawIcedCoffee(c, jar.x + jar.cupDx, jar.y))
+      this.shelfSlots().forEach(({item, x, y}) => put(x, y, () => drawItem(c, item, x, y)))
+      const trip = (item: Parameters<typeof drawItem>[1], p: {x: number; y: number}) => put(p.x, p.y, () => drawItem(c, item, p.x, p.y, TRIP_ART))
       if (this.trip === 'away') {
-        drawItem(c, CUSHION, this.cushionPos.x, this.cushionPos.y, TRIP_ART)
-        drawItem(c, NOTE, this.notePos.x, this.notePos.y, TRIP_ART)
+        trip(CUSHION, this.cushionPos)
+        trip(NOTE, this.notePos)
       } else if (this.trip === 'back') {
-        drawItem(c, BACKPACK, this.packPos.x, this.packPos.y, TRIP_ART)
-        drawItem(c, POSTCARD, this.postcardPos.x, this.postcardPos.y, TRIP_ART)
+        trip(BACKPACK, this.packPos)
+        trip(POSTCARD, this.postcardPos)
       }
       c.setTransform(1, 0, 0, 1, 0, 0)
-      this.wash(c, layer.width, layer.height)
+      this.wash(c, layer.width, layer.height, true)
     }
     ctx.drawImage(this.propsLayer, 0, 0, SCENE_W * SCALE, SCENE_H * SCALE)
-    if (this.coinAt >= 0 && !drawCoinDrop(ctx, jar.x, jar.y, t - this.coinAt)) this.coinAt = -1
+    if (this.coinAt >= 0) this.atScale(ctx, jar.x, jar.y, () => {
+      if (!drawCoinDrop(ctx, jar.x, jar.y, t - this.coinAt)) this.coinAt = -1
+    })
   }
 
   // Ảnh phố + kéo dài hàng pixel trên cùng (trời) / dưới cùng (mặt đường) khi vùng
@@ -3412,12 +3480,12 @@ export class ChillScene {
       ctx.globalAlpha = 1 - sip
       ctx.drawImage(base, at.x, at.y, at.w, at.h)
       // Thở: ~4s một nhịp, hít vào 1.6s
-      if (this.clock % 4.2 < 1.6) {
-        const h = Math.round(at.h * c.shoulders)
+      const h = Math.round(at.h * c.shoulders)
+      if (h > 0 && this.clock % 4.2 < 1.6) {
         ctx.drawImage(base, 0, 0, base.width, h * 2, at.x, at.y - half, at.w, h)
       }
       // Gõ phím: vùng bàn tay nhún lên 1px
-      if (this.tap && sip === 0) {
+      if (this.tap && sip === 0 && hands.w > 0) {
         ctx.drawImage(base, (hands.x - at.x) * 2, (hands.y - at.y) * 2, hands.w * 2, hands.h * 2, hands.x, hands.y - half, hands.w, hands.h)
       }
     }
@@ -3431,7 +3499,8 @@ export class ChillScene {
   // Ô tư thế trong atlas, đã tô màu theo giờ/thời tiết (giữ lại tới khi đổi)
   private poseCanvases = new Map<string, HTMLCanvasElement>()
   private poseCanvas(c: Extract<Theme['character'], {kind: 'frames'}>, pose: 'base' | 'sip') {
-    const key = `${this.theme.id}:${pose}:${this.time}:${this.weather}`
+    // Khoá theo atlas chứ không theo phòng: anh và chị cùng phòng có atlas khác cỡ
+    const key = `${c.src}:${pose}:${this.time}:${this.weather}`
     let canvas = this.poseCanvases.get(key)
     if (!canvas && this.poseSheet) {
       // Giờ / thời tiết đổi thì bỏ các bản tô màu cũ
@@ -3782,7 +3851,8 @@ export class ChillScene {
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
 
-    if (this.time === 'morning' && this.weather === 'clear') {
+    const fixed = !!this.theme.fixedNight
+    if (this.time === 'morning' && this.weather === 'clear' && !fixed) {
       ctx.fillStyle = 'rgba(255,236,200,0.05)'
       for (const [x, w] of [
         [30, 40],
@@ -3798,7 +3868,7 @@ export class ChillScene {
     }
 
     const {lamp, lampAlways, laptop} = this.theme
-    const lampOn = lampAlways || this.time !== 'morning' || this.weather === 'rain'
+    const lampOn = !fixed && (lampAlways || this.time !== 'morning' || this.weather === 'rain')
     if (lampOn) {
       const g = ctx.createRadialGradient(lamp.x, lamp.y, 1, lamp.x, lamp.y, 110)
       g.addColorStop(0, 'rgba(255,190,110,0.38)')

@@ -112,6 +112,9 @@ const en = {
   room: {
     canvasCounter: (place: string, time: string, weather: string, girl = false) =>
       `Pixel art: ${girl ? 'a girl with a ponytail and headphones' : 'a person with headphones'} sipping phin coffee by a café window, ${place} street outside, ${time}, ${weather}`,
+    // Phòng Tết: ảnh vẽ sẵn, không theo phố / giờ / thời tiết
+    canvasTet: (girl = false) =>
+      `Pixel art: Tết night in a Mekong stilt house, the family around the festive meal, grandparents giving lucky money, ${girl ? 'a girl with a ponytail' : 'a young man'} lifting a cup of tea, the river and lanterns outside`,
     canvasTable: (who: string, more: number) =>
       `Pixel art: friends at a long table inside the café — ${who || 'empty chairs'}${more ? `, and ${more} more` : ''}`,
     tabs: {music: 'Music', scene: 'Scene', atmosphere: 'Atmosphere'},
@@ -123,7 +126,7 @@ const en = {
     weathersShort: {clear: 'Clear', rain: 'Rain', mist: 'Mist'},
     walls: {brick: 'Brick', glass: 'Glass'},
     ambience: {street: 'Street sounds', rain: 'Rain on the awning', quiet: 'Quiet room'},
-    themes: {cafe: 'Café window', balcony: 'Balcony', desk: 'Night desk'},
+    themes: {cafe: 'Café window', balcony: 'Balcony', desk: 'Night desk', tet: 'Tết at home'},
     status: {work: 'working', coffee: 'having coffee', sleep: 'dozing off', away: 'away'} as Record<string, string>,
     stationAria: 'Music station',
     prev: 'Previous track (P)',
@@ -971,6 +974,8 @@ const vi: typeof en = {
   room: {
     canvasCounter: (place, time, weather, girl = false) =>
       `Tranh pixel: ${girl ? 'một cô gái buộc tóc đuôi ngựa, đeo tai nghe' : 'một người đeo tai nghe'} nhâm nhi cà phê phin bên cửa sổ quán, ngoài kia là phố ${place}, ${time}, ${weather}`,
+    canvasTet: (girl = false) =>
+      `Tranh pixel: đêm Tết trong nhà sàn miền Tây, cả nhà quây quần bên mâm cỗ, ông bà lì xì cho cháu, ${girl ? 'một cô gái buộc tóc đuôi ngựa' : 'một chàng trai'} nâng chén trà, ngoài kia là bến sông và đèn lồng`,
     canvasTable: (who, more) =>
       `Tranh pixel: bạn bè ngồi quanh bàn dài trong quán — ${who || 'ghế còn trống'}${more ? `, và ${more} người nữa` : ''}`,
     tabs: {music: 'Nhạc', scene: 'Cảnh', atmosphere: 'Không khí'},
@@ -981,7 +986,7 @@ const vi: typeof en = {
     weathersShort: {clear: 'Quang', rain: 'Mưa', mist: 'Sương'},
     walls: {brick: 'Tường gạch', glass: 'Vách kính'},
     ambience: {street: 'Tiếng phố', rain: 'Mưa trên mái hiên', quiet: 'Phòng yên tĩnh'},
-    themes: {cafe: 'Cửa sổ quán', balcony: 'Ban công', desk: 'Bàn đêm'},
+    themes: {cafe: 'Cửa sổ quán', balcony: 'Ban công', desk: 'Bàn đêm', tet: 'Về quê ăn Tết'},
     status: {work: 'đang làm', coffee: 'uống cà phê', sleep: 'ngủ gật', away: 'đi vắng'},
     stationAria: 'Trạm nhạc',
     prev: 'Bài trước (P)',

@@ -146,6 +146,8 @@ const ROOMS: Record<ThemeId, RoomSpec> = {
     garland: [sag(226, 900, 4, 18), ...[100, 240, 380, 520, 660, 800].map((x) => sag(x, x + 140, 392, 14))],
     baked: [],
   },
+  // Phòng Tết không bày đồ Noel (scene không gọi lớp Noel ở phòng fixedNight)
+  tet: {panes: [], paneY: null, cotton: 0, cottonTo: 0, tree: [-100, -100], garland: [], baked: []},
 }
 
 function rng(seed: number) {
