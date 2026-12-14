@@ -42,7 +42,7 @@ import type {Drink} from './drink'
 import {CHARACTERS, type SeatedFriend} from './table-view'
 import type {StreetSound} from './audio'
 import {StringLights} from './string-lights'
-import {TetRoom} from './tet-room'
+import {TetRoom, type Fireworks} from './tet-room'
 import {SketchPage, idleProgress, type PageQuad} from './sketch'
 
 export type TimeOfDay = 'morning' | 'afternoon' | 'night'
@@ -531,6 +531,9 @@ export class ChillScene {
   private stringLights = new StringLights()
   // Phòng Tết: sông, ghe, nến, lồng đèn, khói nhang, hoa mai, ông bà gật gù (tet-room.ts)
   private tetRoom: TetRoom | null = null
+  // Mùa Tết (season.ts): pháo hoa, số bao lì xì trên cây mai — chỉ hiện ở Phòng Tết
+  private tetFireworks: Fireworks = null
+  private tetLixi = 0
   private musicOn = false
   private tint: string | null = null
 
@@ -1066,6 +1069,23 @@ export class ChillScene {
 
   setNoelBrewing(on: boolean) {
     this.noel?.setBrewing(on)
+  }
+
+  // Mùa Tết: pháo hoa (dày / thưa / không) ngoài sông của Phòng Tết
+  setTetFireworks(mode: Fireworks) {
+    this.tetFireworks = mode
+  }
+
+  // Bao lì xì trên cây mai (Phòng Tết); `animate`: bao vừa treo sau một phin
+  setTetLixi(count: number, animate = false) {
+    this.tetLixi = count
+    this.tetRoom?.setLixi(count, animate)
+    this.dirty = true
+  }
+
+  // Cây mai của Phòng Tết (bấm để xin quẻ), px gốc 640×360
+  get maiHitBox() {
+    return this.theme.id === 'tet' ? TetRoom.maiBox : null
   }
 
   setNoelTree(count: number, animate = false) {
@@ -3343,8 +3363,15 @@ export class ChillScene {
       this.stringLights.draw(ctx, {t: this.noel?.quiet ? 0 : t, glow, noel: !!noel?.roomLights})
     }
     if (this.theme.id === 'tet' && ready(this.interior)) {
-      this.tetRoom ??= new TetRoom()
+      if (!this.tetRoom) {
+        this.tetRoom = new TetRoom()
+        this.tetRoom.setLixi(this.tetLixi)
+        // Tiếng pháo đi theo kênh tiếng phố (thanh "Tiếng phố" / Bộ trộn), không qua sound(): phòng
+        // ban đêm cố định tắt tiếng xe cộ nhưng vẫn nghe pháo
+        this.tetRoom.onBurst = (x) => this.onSound?.('firework', x * 2 - 1, 1)
+      }
       this.tetRoom.setSource(this.interior)
+      this.tetRoom.setFireworks(this.tetFireworks)
       // Dừng cảnh / giảm chuyển động / Yên tĩnh: giữ ánh đèn, tắt mọi thứ di chuyển
       this.tetRoom.draw(ctx, t, this.paused || !!this.noel?.quiet)
     }

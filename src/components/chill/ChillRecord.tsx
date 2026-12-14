@@ -18,6 +18,8 @@
 //   season=noel                  trang trí Noel. Trang quay không theo lịch: video thường quay
 //                                tháng 12 không bị dính Noel, muốn có phải ghi rõ trên link
 //   tree=0–8                     số món trên cây thông · foam=1 tuyết bọt · fx=fast sao băng dày
+//   season=tet&theme=tet         Phòng Tết mùa Tết: fireworks=dense|sparse|0 (mặc định dense), lixi=0–8
+//                                bao lì xì trên cây mai
 //   xomfx=1                      Xóm đạo đêm Noel (đèn hiệu ứng, tuyết bọt hẻm) · at=2026-12-24T23:59:40
 //                                giờ giả cho mốc chuông 0h 25/12
 // Khi cảnh đã vẽ xong, thẻ ngoài cùng có data-ready="1" (để biết lúc bắt đầu quay).
@@ -161,7 +163,8 @@ export function ChillRecord({
     void import('./scene').then(({ChillScene}) => {
       if (cancelled) return
       // Người ngồi truyền ngay lúc tạo: khỏi vẽ bản nam trong lúc chờ ảnh bản nữ
-      scene = new ChillScene(canvas, {noelSeat: !!readSeasonPreview(window.location.search).season?.layers.seat, seat: setup.seat})
+      const noelAtStart = readSeasonPreview(window.location.search).season
+      scene = new ChillScene(canvas, {noelSeat: noelAtStart?.pack === 'noel' && noelAtStart.layers.seat, seat: setup.seat})
       sceneRef.current = scene
       if (new URLSearchParams(window.location.search).get('train') === 'now') scene.callTrain()
       if (new URLSearchParams(window.location.search).get('santa') === 'now') scene.callSanta()
@@ -183,7 +186,11 @@ export function ChillRecord({
       scene.setHighland(highland ? highland === '1' : highlandOn)
       const search = new URLSearchParams(window.location.search)
       const preview = readSeasonPreview(window.location.search)
-      if (preview.season) {
+      if (preview.season?.pack === 'tet') {
+        const fw = search.get('fireworks')
+        scene.setTetFireworks(fw === '0' ? null : fw === 'sparse' ? 'sparse' : 'dense')
+        scene.setTetLixi(Math.min(TREE_MAX, Math.max(0, Number(search.get('lixi')) || 0)))
+      } else if (preview.season) {
         const xomfx = search.get('xomfx')
         scene.setNoel({
           layers: preview.season.layers,

@@ -20,7 +20,7 @@ import {TET_GROUPS, wishesOf, type TetGroup, type TetWish} from './wishes'
 const NAME_KEY = 'chill:tet-name'
 // link: đến từ nút "Gửi thiệp ngay" của thiệp nhận được (?ref=thiep&tet=1) · lixi: link ngắn /lixi
 // que: link ngắn /que (ảnh Khoe quẻ) vào thẳng cửa Xin quẻ
-export type TetFrom = 'welcome' | 'topbar' | 'menu' | 'link' | 'lixi' | 'que'
+export type TetFrom = 'welcome' | 'topbar' | 'menu' | 'link' | 'lixi' | 'que' | 'mai'
 
 type Step = 'group' | 'compose' | 'send'
 

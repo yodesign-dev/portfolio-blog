@@ -8,6 +8,13 @@
 // Toạ độ theo px ảnh 1280×720 (= px đệm của canvas). Dời 1 px ảnh = nửa px gốc: đủ thấy, mép cắt
 // gần như không lộ. Anh và chị chung toạ độ (hai tranh chỉ khác người ngồi).
 // `still` (Yên tĩnh / giảm chuyển động / dừng cảnh): giữ ánh đèn, nến, tắt mọi thứ di chuyển.
+//
+// Mùa Tết (season.ts, pack tet):
+// - Pháo hoa: nở trên khoảng trời ngoài mái hiên (điểm ảnh trời lấy theo màu, nên nở sau mái, sau
+//   tán dừa), loé sáng mặt sông. Dày lúc giao thừa, thưa (từng đợt 4–7 chùm, 2–3 phút một đợt) tối
+//   mùng 1–3. `still` thì không có pháo.
+// - Lì xì: mỗi phin xong treo một bao lên cây mai (viền vàng, khác bao vẽ sẵn trong tranh), bao
+//   mới lấp lánh vài giây.
 
 type Box = [x: number, y: number, w: number, h: number]
 
@@ -46,6 +53,13 @@ const INCENSE: [number, number][] = [[186, 193], [196, 183], [207, 203]]
 const LANTERNS: [number, number, number][] = [[1131, 112, 58], [1233, 103, 56]]
 // Tán mai (hoa rụng từ điểm ảnh vàng trong khung này)
 const MAI: Box = [0, 225, 225, 340]
+// Khoảng trời ngoài mái hiên (lọc tiếp theo màu) và vùng tâm pháo nở
+const SKY: Box = [486, 96, 614, 140]
+const BURST: Box = [540, 120, 500, 66]
+// Chỗ treo bao lì xì (điểm treo trên cành), bao thứ nhất ở chỗ dễ thấy nhất
+const LIXI: [number, number][] = [[200, 338], [150, 418], [60, 298], [206, 452], [112, 468], [80, 428], [40, 446], [98, 502]]
+const LIXI_MAX = LIXI.length
+const FIREWORK_COLORS = ['#ffd36b', '#ff6b5a', '#ff9ad5', '#8fe3ff', '#b6ff8a', '#fff4d6']
 
 const hash = (i: number, k: number) => {
   const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453
@@ -69,6 +83,8 @@ function canvas(w: number, h: number) {
 }
 
 type Glint = {i: number; age: number; life: number; big: boolean}
+type Burst = {x: number; y: number; r: number; color: string; age: number; rise: number; n: number; seed: number; ring: boolean}
+export type Fireworks = 'dense' | 'sparse' | null
 type Petal = {x: number; y: number; vy: number; sway: number; land: number; age: number; down: number}
 
 export class TetRoom {
@@ -81,6 +97,39 @@ export class TetRoom {
   private petals: Petal[] = []
   private nextPetal = 1
   private last = 0
+  private sky: HTMLCanvasElement | null = null
+  private fx: HTMLCanvasElement | null = null
+  private bursts: Burst[] = []
+  private fireworks: Fireworks = null
+  private nextBurst = 2
+  private volley = 0
+  private flash = 0
+  private lixi = 0
+  private lixiNew = -1
+  private lixiAt = 0
+  private seq = 0
+  // Tiếng pháo nổ: x trong khung (0–1) để đặt loa trái / phải
+  onBurst: ((x: number) => void) | null = null
+
+  setFireworks(mode: Fireworks) {
+    if (mode === this.fireworks) return
+    this.fireworks = mode
+    this.nextBurst = mode === 'dense' ? 0.8 : 6
+    this.volley = 0
+  }
+
+  // Số bao lì xì đã treo; `animate`: bao mới vừa treo (lấp lánh)
+  setLixi(n: number, animate = false) {
+    const next = Math.max(0, Math.min(LIXI_MAX, n))
+    if (animate && next > this.lixi) {
+      this.lixiNew = next - 1
+      this.lixiAt = this.last
+    }
+    this.lixi = next
+  }
+
+  // Vùng bấm cây mai (px gốc 640×360)
+  static readonly maiBox = {x: MAI[0] / 2, y: MAI[1] / 2, w: MAI[2] / 2, h: MAI[3] / 2}
 
   // Cắt sprite và lấy điểm ảnh nước / hoa từ tranh (một lần cho mỗi tranh)
   setSource(img: HTMLImageElement) {
@@ -141,8 +190,26 @@ export class TetRoom {
       sg.drawImage(c, x, y, w, h, 0, 0, w, h)
       return s
     })
+    // Trời: điểm ảnh tối, ngả lam / tím (không phải lá dừa, mái lá, đèn)
+    const [sx, sy, sw, sh] = SKY
+    const sky = canvas(sw, sh)
+    const sg = sky.getContext('2d')!
+    const sd = sg.createImageData(sw, sh)
+    for (let y = 0; y < sh; y++) {
+      for (let x = 0; x < sw; x++) {
+        const i = ((sy + y) * W + sx + x) * 4
+        const r = px[i]
+        const gr = px[i + 1]
+        const b = px[i + 2]
+        if (b >= r + 8 && b >= gr + 10 && r + gr + b < 330) sd.data[(y * sw + x) * 4 + 3] = 255
+      }
+    }
+    sg.putImageData(sd, 0, 0)
+    this.sky = sky
+    this.fx = canvas(sw, sh)
     this.glints = []
     this.petals = []
+    this.bursts = []
   }
 
   // Vẽ ngay sau tranh nội thất (trước người ngồi), t = đồng hồ cảnh (giây)
@@ -196,7 +263,160 @@ export class TetRoom {
     ctx.globalCompositeOperation = 'source-over'
 
     if (!still) this.drawIncense(ctx, t)
+    if (!still && this.fireworks) this.drawFireworks(ctx, dt)
+    else this.bursts = []
+    this.drawLixi(ctx, t, still)
     ctx.restore()
+  }
+
+  private spawnBurst() {
+    const n = ++this.seq
+    const [bx, by, bw, bh] = BURST
+    const big = hash(n, 11) > 0.55
+    this.bursts.push({
+      x: bx + hash(n, 12) * bw,
+      y: by + hash(n, 13) * bh,
+      r: big ? 34 + hash(n, 14) * 14 : 20 + hash(n, 14) * 10,
+      color: FIREWORK_COLORS[Math.floor(hash(n, 15) * FIREWORK_COLORS.length)],
+      age: 0,
+      rise: 0.7 + hash(n, 16) * 0.4,
+      n: big ? 30 : 20,
+      seed: n,
+      ring: hash(n, 17) > 0.6,
+    })
+  }
+
+  private drawFireworks(ctx: CanvasRenderingContext2D, dt: number) {
+    if (!this.sky || !this.fx) return
+    // Nhịp bắn: dày = 0,5–1,5 s một chùm; thưa = từng đợt 4–7 chùm cách nhau ~0,8 s, đợt sau 2–3 phút
+    this.nextBurst -= dt
+    if (this.nextBurst <= 0 && this.bursts.length < 7) {
+      const n = this.seq + 1
+      this.spawnBurst()
+      if (this.fireworks === 'dense') this.nextBurst = 0.5 + hash(n, 18) * 1
+      else if (this.volley > 1) {
+        this.volley--
+        this.nextBurst = 0.5 + hash(n, 18) * 0.7
+      } else if (this.volley === 1) {
+        this.volley = 0
+        this.nextBurst = 120 + hash(n, 19) * 60
+      } else {
+        this.volley = 3 + Math.floor(hash(n, 20) * 4)
+        this.nextBurst = 0.6
+      }
+    }
+
+    const [sx, sy, sw, sh] = SKY
+    const g = this.fx.getContext('2d')!
+    g.clearRect(0, 0, sw, sh)
+    g.imageSmoothingEnabled = false
+    let flash = 0
+    for (const b of this.bursts) {
+      b.age += dt
+      const x0 = Math.round(b.x - sx)
+      const y0 = Math.round(b.y - sy)
+      if (b.age < b.rise) {
+        // Đuôi pháo bay lên từ sau rặng dừa
+        const k = b.age / b.rise
+        const y = Math.round(y0 + (1 - k) * 70)
+        g.fillStyle = '#ffe2a8'
+        g.globalAlpha = 0.9
+        g.fillRect(x0, y, 1, 2)
+        g.globalAlpha = 0.4
+        g.fillRect(x0, y + 3, 1, 3)
+        continue
+      }
+      const a = b.age - b.rise
+      if (a < dt + 0.001) this.onBurst?.(b.x / W)
+      const life = 2.2
+      const k = Math.min(1, a / life)
+      const spread = b.r * (1 - Math.pow(1 - Math.min(1, a / 0.9), 3))
+      const drop = a * a * 6
+      const fade = 1 - k
+      if (a < 0.25) flash = Math.max(flash, (0.25 - a) / 0.25)
+      g.fillStyle = b.color
+      for (let i = 0; i < b.n; i++) {
+        const ang = (i / b.n) * Math.PI * 2 + hash(b.seed, i) * 0.2
+        const d = spread * (b.ring ? 1 : 0.55 + hash(b.seed, i + 40) * 0.45)
+        const x = Math.round(x0 + Math.cos(ang) * d)
+        const y = Math.round(y0 + Math.sin(ang) * d * 0.9 + drop)
+        // Lấp lánh lúc tàn
+        if (k > 0.55 && hash(b.seed + Math.floor(a * 12), i) > 0.6) continue
+        g.globalAlpha = fade
+        g.fillRect(x, y, 2, 2)
+        // Vệt sáng mờ phía sau hạt
+        g.globalAlpha = fade * 0.35
+        g.fillRect(Math.round(x0 + Math.cos(ang) * d * 0.8), Math.round(y0 + Math.sin(ang) * d * 0.72 + drop), 1, 1)
+      }
+      // Lõi chớp lúc vừa nở
+      if (a < 0.18) {
+        g.globalAlpha = 1 - a / 0.18
+        g.fillStyle = '#fffbe8'
+        g.fillRect(x0 - 2, y0 - 2, 5, 5)
+      }
+    }
+    g.globalAlpha = 1
+    this.bursts = this.bursts.filter((b) => b.age < b.rise + 2.2)
+    // Chỉ giữ phần nằm trên trời (sau mái, sau tán dừa)
+    g.globalCompositeOperation = 'destination-in'
+    g.drawImage(this.sky, 0, 0)
+    g.globalCompositeOperation = 'source-over'
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.drawImage(this.fx, sx, sy)
+    // Loé sáng nhẹ cả trời và mặt sông lúc pháo nở
+    this.flash = Math.max(flash, this.flash - dt * 3)
+    if (this.flash > 0.02) {
+      ctx.globalAlpha = this.flash * 0.08
+      ctx.drawImage(this.sky, sx, sy)
+      ctx.globalAlpha = this.flash * 0.1
+      ctx.fillStyle = '#ffd9a0'
+      const [rx, ry, rw, rh] = RIVER
+      ctx.fillRect(rx, ry, rw, rh)
+      ctx.globalAlpha = 1
+    }
+    ctx.globalCompositeOperation = 'source-over'
+  }
+
+  // Bao lì xì treo trên cây mai: dây vàng, bao đỏ viền vàng, chữ Lộc vàng nhỏ
+  private drawLixi(ctx: CanvasRenderingContext2D, t: number, still: boolean) {
+    for (let i = 0; i < this.lixi; i++) {
+      const [x, y] = LIXI[i]
+      // Đung đưa 1 px theo gió (bao mới đung đưa mạnh hơn lúc vừa treo)
+      const fresh = i === this.lixiNew ? Math.max(0, 1 - (t - this.lixiAt) / 4) : 0
+      const sway = still ? 0 : Math.round(Math.sin(t * 1.6 + i * 1.3) * (0.6 + fresh * 2))
+      ctx.fillStyle = '#f2c14e'
+      ctx.fillRect(x, y, 1, 7)
+      const bx = x - 6 + sway
+      const by = y + 7
+      ctx.fillStyle = '#7a1410'
+      ctx.fillRect(bx - 1, by - 1, 14, 20)
+      ctx.fillStyle = '#e8b94a'
+      ctx.fillRect(bx, by, 12, 18)
+      ctx.fillStyle = '#d4281f'
+      ctx.fillRect(bx + 1, by + 1, 10, 16)
+      ctx.fillStyle = '#b81d17'
+      ctx.fillRect(bx + 1, by + 1, 10, 4)
+      ctx.fillStyle = '#ffd86b'
+      ctx.fillRect(bx + 4, by + 8, 4, 4)
+      ctx.fillStyle = '#d4281f'
+      ctx.fillRect(bx + 5, by + 9, 2, 2)
+      // Bao mới: lấp lánh quanh bao vài giây
+      if (fresh > 0 && !still) {
+        ctx.globalCompositeOperation = 'lighter'
+        for (let s = 0; s < 6; s++) {
+          const ph = t * 5 + s * 1.7
+          if (Math.sin(ph) < 0.3) continue
+          ctx.globalAlpha = fresh * 0.9
+          ctx.fillStyle = '#fff2b0'
+          const ox = bx + 6 + Math.round(Math.cos(s * 1.05) * 12)
+          const oy = by + 9 + Math.round(Math.sin(s * 1.05) * 14)
+          ctx.fillRect(ox, oy - 1, 1, 3)
+          ctx.fillRect(ox - 1, oy, 3, 1)
+        }
+        ctx.globalAlpha = 1
+        ctx.globalCompositeOperation = 'source-over'
+      }
+    }
   }
 
   private drawRiver(ctx: CanvasRenderingContext2D, dt: number) {

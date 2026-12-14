@@ -42,7 +42,7 @@ export type AnalyticsEvent =
   // gieo: chỉ gieo quẻ (không xem tuổi) · phan: nhờ thầy Mướp phán (có xem tuổi), tier = binh-an · cat · dai-cat.
   //   Không bao giờ gửi tuổi, giới tính, tên người xem quẻ
   // view: mở link thiệp (thấy phong bao) · unwrap: mở thiệp, channel = tap (nút) · tear (vuốt xé bao) · reply: bấm "Gửi thiệp ngay"
-  | {name: 'Chill Tet'; props: {action: 'open' | 'group' | 'shuffle' | 'theme' | 'send' | 'copy' | 'share' | 'facebook' | 'view' | 'unwrap' | 'reply' | 'khoe' | 'gieo' | 'phan' | 'door' | 'cross'; from?: 'welcome' | 'topbar' | 'menu' | 'link' | 'lixi' | 'que'; door?: 'thiep' | 'que' | 'hub'; group?: string; theme?: string; channel?: string; tier?: string}}
+  | {name: 'Chill Tet'; props: {action: 'open' | 'group' | 'shuffle' | 'theme' | 'send' | 'copy' | 'share' | 'facebook' | 'view' | 'unwrap' | 'reply' | 'khoe' | 'gieo' | 'phan' | 'door' | 'cross'; from?: 'welcome' | 'topbar' | 'menu' | 'link' | 'lixi' | 'que' | 'mai'; door?: 'thiep' | 'que' | 'hub'; group?: string; theme?: string; channel?: string; tier?: string}}
   | {name: 'Chill Lang'; props: {lang: 'en' | 'vi'}}
   // Đồng hồ phin: bắt đầu / làm xong / dừng giữa chừng
   | {name: 'Chill Focus'; props: {action: 'open' | 'start' | 'done' | 'stop' | 'break-start' | 'break-done' | 'break-skip' | 'auto-on' | 'auto-off' | 'pause' | 'resume' | 'compact' | 'music-start' | 'music-reroll' | 'music-save'; break?: 'short' | 'long'; minutes?: number; music?: 'suggest' | 'list' | 'current'; mood?: string; ui?: 'lite' | 'full'; quick?: boolean}}
@@ -95,7 +95,7 @@ export type AnalyticsEvent =
   // Hẹn giờ tắt nhạc: số phút chọn
   | {name: 'Chill Sleep Timer'; props: {minutes: number}}
   // Mùa (Noel…): view = lần đầu thấy trong lần mở trang · on / quiet / off = khách chọn · tree = treo thêm món
-  | {name: 'Chill Season'; props: {season: string; action: 'view' | 'on' | 'quiet' | 'off' | 'tree'}}
+  | {name: 'Chill Season'; props: {season: string; action: 'view' | 'on' | 'quiet' | 'off' | 'tree' | 'lixi' | 'invite-go'}}
   // Huy hiệu LIVE: view = lần đầu thấy trong lần mở trang · click = bấm sang YouTube
   | {name: 'Chill Live'; props: {id: string; state: 'on' | 'soon'; action: 'view' | 'click'}}
   // Lời mời mở bằng trình duyệt ngoài khi khách vào từ trình duyệt trong app (Facebook, Zalo…)

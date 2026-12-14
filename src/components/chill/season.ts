@@ -7,9 +7,13 @@
 //
 // Xem trước trên link (cả /chill lẫn /chill/record): ?season=noel bật, ?season=0 tắt,
 // &at=2026-12-24T20:00 giả giờ (giờ Việt Nam) để thử khoảnh khắc, &fx=fast sao băng dày để soi.
+// Tết: ?season=tet&at=2027-02-05T23:58 (lời mời về quê), &at=2027-02-06T00:05 (chúc mừng năm mới).
+//
+// Mỗi gói (pack) chỉ dùng lớp của mình: Noel bỏ qua các lớp Tết và ngược lại.
 
-export type SeasonPack = 'noel'
-export type SeasonMomentKind = 'foam' | 'meteors'
+export type SeasonPack = 'noel' | 'tet'
+// giaothua: pháo hoa dày, qua 00:00 (giờ Việt Nam) hiện chúc mừng năm mới · fireworks: pháo hoa thưa
+export type SeasonMomentKind = 'foam' | 'meteors' | 'giaothua' | 'fireworks'
 export type SeasonMoment = {kind: SeasonMomentKind; start: string; end: string}
 
 export type SeasonLayers = {
@@ -23,6 +27,10 @@ export type SeasonLayers = {
   santa: boolean
   trainLights: boolean
   shelf: boolean
+  // Tết
+  tetRoom: boolean // Phòng "Về quê ăn Tết" có trong bảng chọn phòng + lời mời về quê đêm giao thừa
+  fireworks: boolean // Pháo hoa ngoài sông (Phòng Tết) + chúc mừng năm mới lúc 00:00
+  lixi: boolean // Mỗi phin xong treo một bao lì xì lên cây mai
 }
 
 export type Season = {
@@ -34,7 +42,7 @@ export type Season = {
   moments: SeasonMoment[]
 }
 
-export const ALL_LAYERS: SeasonLayers = {lights: true, roomLights: true, snow: true, meteors: true, tree: true, catHat: true, seat: true, santa: true, trainLights: true, shelf: true}
+export const ALL_LAYERS: SeasonLayers = {lights: true, roomLights: true, snow: true, meteors: true, tree: true, catHat: true, seat: true, santa: true, trainLights: true, shelf: true, tetRoom: true, fireworks: true, lixi: true}
 
 // Bật sau Lễ Tạ ơn của Mỹ, cùng ngày video Noel 2 giờ lên YouTube, tắt sau Noel 1 tuần:
 // 27/11/2026 00:00 → hết 1/1/2027 (giờ Việt Nam).
@@ -53,8 +61,24 @@ export const NOEL_2026: Season = {
   ],
 }
 
-// Bộ art có trong code. Mùa mới (Tết) cần deploy một lần cho bộ art, sau đó chỉ đổi ở Studio
-const PREVIEW: Record<string, Season> = {noel: NOEL_2026}
+// Tết Đinh Mùi: mùng 1 là thứ Bảy 6/2/2027. Mở từ 30/1 (cận Tết), tắt hết 15/2 (qua rằm tháng Giêng
+// còn xa, nhưng sau mùng 10 là đã đi làm lại). Giao thừa 23:30 → 00:30, tối mùng 1–3 pháo hoa thưa
+export const TET_2027: Season = {
+  id: 'tet-2027',
+  pack: 'tet',
+  start: '2027-01-30T00:00:00+07:00',
+  end: '2027-02-16T00:00:00+07:00',
+  layers: ALL_LAYERS,
+  moments: [
+    {kind: 'giaothua', start: '2027-02-05T23:30:00+07:00', end: '2027-02-06T00:30:00+07:00'},
+    {kind: 'fireworks', start: '2027-02-06T19:00:00+07:00', end: '2027-02-06T22:00:00+07:00'},
+    {kind: 'fireworks', start: '2027-02-07T19:00:00+07:00', end: '2027-02-07T22:00:00+07:00'},
+    {kind: 'fireworks', start: '2027-02-08T19:00:00+07:00', end: '2027-02-08T22:00:00+07:00'},
+  ],
+}
+
+// Bộ art có trong code. Mùa mới cần deploy một lần cho bộ art, sau đó chỉ đổi ở Studio
+const PREVIEW: Record<string, Season> = {noel: NOEL_2026, tet: TET_2027}
 
 export function activeSeason(seasons: Season[], now: number) {
   return seasons.find((s) => Date.parse(s.start) <= now && now < Date.parse(s.end)) ?? null
@@ -62,6 +86,23 @@ export function activeSeason(seasons: Season[], now: number) {
 
 export const momentOn = (season: Season, kind: SeasonMomentKind, now: number) =>
   season.moments.some((m) => m.kind === kind && Date.parse(m.start) <= now && now < Date.parse(m.end))
+
+// 00:00 giờ Việt Nam ngay trước `t`
+const vnMidnight = (t: number) => t - ((t + 7 * 3_600_000) % 86_400_000)
+
+export type TetMoment = {fireworks: 'dense' | 'sparse' | null; invite: boolean; greeting: boolean}
+
+// Khoảnh khắc Tết lúc `now`: pháo hoa (dày lúc giao thừa, thưa tối mùng 1–3), lời mời về quê
+// (10 phút cuối năm cũ → hết giao thừa), chúc mừng năm mới (từ 00:00 tới hết giao thừa)
+export function tetMoment(season: Season, now: number): TetMoment {
+  const eve = season.moments.find((m) => m.kind === 'giaothua' && Date.parse(m.start) <= now && now < Date.parse(m.end))
+  const midnight = eve ? vnMidnight(Date.parse(eve.end)) : 0
+  return {
+    fireworks: eve ? 'dense' : momentOn(season, 'fireworks', now) ? 'sparse' : null,
+    invite: !!eve && now >= midnight - 10 * 60_000,
+    greeting: !!eve && now >= midnight,
+  }
+}
 
 export type SeasonPreview = {season: Season | null | undefined; at: number | null; fast: boolean}
 

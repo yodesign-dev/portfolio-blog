@@ -4,9 +4,13 @@ import {defineField, defineType} from 'sanity'
 // tự so giờ nên đúng giờ là đổi, kể cả tab đang mở (src/components/chill/season.ts).
 // Cần bật thêm công tắc tổng "Theme theo mùa" ở Chill · Cài đặt.
 //
+// Tết 2027 nhập tay: Bộ trang trí Tết, 30/1 → 16/2/2027 00:00, khoảnh khắc Giao thừa 5/2 23:30 → 6/2
+// 00:30 và Pháo hoa thưa 19:00–22:00 tối 6, 7, 8/2 (giống TET_2027 trong season.ts).
+//
 // Ngày mặc định theo Noel 2026: bật trước 2 tuần, tắt sau 1 tuần. Studio hiện theo giờ máy
 // đang mở (ở Việt Nam là GMT+7).
-const LAYERS = [
+// Mỗi bộ chỉ hiện lớp của mình (pack: noel / tet)
+const LAYERS: {name: string; title: string; pack: 'noel' | 'tet'}[] = [
   {name: 'lights', title: 'Đèn nháy ngoài phố'},
   {name: 'roomLights', title: 'Đèn trong phòng, tuyết xịt kính, bông gòn'},
   {name: 'snow', title: 'Tuyết bọt (khoảnh khắc + sau mỗi phin)'},
@@ -17,7 +21,10 @@ const LAYERS = [
   {name: 'santa', title: 'Ông già Noel đi giao quà'},
   {name: 'trainLights', title: 'Tàu mang đèn (phố đường tàu)'},
   {name: 'shelf', title: 'Món kệ theo mùa'},
-]
+  {name: 'tetRoom', title: 'Phòng "Về quê ăn Tết" trong bảng chọn phòng + lời mời về quê đêm giao thừa', pack: 'tet' as const},
+  {name: 'fireworks', title: 'Pháo hoa ngoài sông (Phòng Tết) + chúc mừng năm mới lúc 00:00', pack: 'tet' as const},
+  {name: 'lixi', title: 'Lì xì treo lên cây mai sau mỗi phin', pack: 'tet' as const},
+].map((l) => ({pack: 'noel' as const, ...l}))
 
 export default defineType({
   name: 'chillSeason',
@@ -45,7 +52,7 @@ export default defineType({
       title: 'Bộ trang trí',
       type: 'string',
       description: 'Bộ art có sẵn trong code.',
-      options: {list: [{title: 'Noel', value: 'noel'}], layout: 'radio'},
+      options: {list: [{title: 'Noel', value: 'noel'}, {title: 'Tết', value: 'tet'}], layout: 'radio'},
       initialValue: 'noel',
       validation: (rule) => rule.required(),
     }),
@@ -61,7 +68,7 @@ export default defineType({
       title: 'Các lớp',
       description: 'Bỏ chọn để tắt riêng một lớp.',
       type: 'object',
-      fields: LAYERS.map((l) => defineField({...l, type: 'boolean', initialValue: true})),
+      fields: LAYERS.map(({pack, ...l}) => defineField({...l, type: 'boolean', initialValue: true, hidden: ({document}) => (document?.pack ?? 'noel') !== pack})),
     }),
     defineField({
       name: 'moments',
@@ -79,13 +86,13 @@ export default defineType({
           type: 'object',
           name: 'moment',
           fields: [
-            defineField({name: 'kind', title: 'Loại', type: 'string', options: {list: [{title: 'Tuyết bọt', value: 'foam'}, {title: 'Mưa sao băng', value: 'meteors'}], layout: 'radio'}, validation: (rule) => rule.required()}),
+            defineField({name: 'kind', title: 'Loại', type: 'string', options: {list: [{title: 'Tuyết bọt (Noel)', value: 'foam'}, {title: 'Mưa sao băng (Noel)', value: 'meteors'}, {title: 'Giao thừa (Tết): pháo hoa dày, qua 00:00 hiện chúc mừng năm mới. "Đến" phải sau 00:00', value: 'giaothua'}, {title: 'Pháo hoa thưa (Tết)', value: 'fireworks'}], layout: 'radio'}, validation: (rule) => rule.required()}),
             defineField({name: 'start', title: 'Từ', type: 'datetime', validation: (rule) => rule.required()}),
             defineField({name: 'end', title: 'Đến', type: 'datetime', validation: (rule) => rule.required()}),
           ],
           preview: {
             select: {kind: 'kind', start: 'start'},
-            prepare: ({kind, start}) => ({title: kind === 'foam' ? 'Tuyết bọt' : 'Mưa sao băng', subtitle: start ? new Date(start).toLocaleString('vi-VN') : ''}),
+            prepare: ({kind, start}) => ({title: {foam: 'Tuyết bọt', meteors: 'Mưa sao băng', giaothua: 'Giao thừa', fireworks: 'Pháo hoa thưa'}[kind as string] ?? kind, subtitle: start ? new Date(start).toLocaleString('vi-VN') : ''}),
           },
         },
       ],

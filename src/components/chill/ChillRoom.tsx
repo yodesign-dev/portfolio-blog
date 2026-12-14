@@ -26,7 +26,7 @@ import {Shelf} from './ShelfBook'
 import {useChillApp, useInstall} from './install'
 import {MIX_CHANNELS, MIX_PRESETS, SILENT, parseMix, presetOf, sceneMix, type Mix, type MixChannel, type MixPreset} from './mix'
 import {addItem, loadShelf, markSeen, pickGift, toggleShown, type ShelfState} from './shelf'
-import {TREE_MAX, activeSeason, loadSeasonPref, loadTree, momentOn, readSeasonPreview, saveSeasonPref, saveTree, type Season, type SeasonPref} from './season'
+import {TREE_MAX, activeSeason, loadSeasonPref, loadTree, momentOn, readSeasonPreview, saveSeasonPref, saveTree, tetMoment, type Season, type SeasonPref} from './season'
 import {Focus} from './Focus'
 import {MIN_FULL_PHIN, type BrewControls, type BrewInfo} from './BrewDesk'
 import {Welcome} from './Welcome'
@@ -651,8 +651,8 @@ export function ChillRoom({
   const placeNow = useRef<string | null>(null)
   const [travel, setTravel] = useState(5)
   const [theme, setTheme] = useState<ThemeId>('cafe')
-  // Phòng khách chọn được: Phòng Tết chỉ có khi công tắc tetRoomOn bật
-  const rooms = useMemo(() => THEMES.filter((th) => th.id !== 'tet' || tetRoomOn), [tetRoomOn])
+  // Tiếng nền theo thời tiết; Phòng Tết luôn là đêm quang (không mưa), tiếng phố thành tiếng sông
+  const ambWeather: Weather = theme === 'tet' ? 'clear' : weather
   // Người ngồi khách chọn (lưu trong prefs); Studio tắt thì cảnh luôn là nam
   const [seat, setSeat] = useState<Seat>('boy')
   // Chị hiện chỉ có ở phòng có bản nữ. Chọn người ngồi KHÔNG BAO GIỜ đổi phòng: ở phòng chưa có
@@ -717,6 +717,8 @@ export function ChillRoom({
   const [headBox, setHeadBox] = useState<Box | null>(null)
   const [bookBox, setBookBox] = useState<Box | null>(null)
   const [jarBox, setJarBox] = useState<Box | null>(null)
+  // Cây mai của Phòng Tết: bấm để xin quẻ (cần thiệp Tết đang bật)
+  const [maiBox, setMaiBox] = useState<Box | null>(null)
   // Phin + ly trên quầy: bấm để chọn món, nước trong ly đổi theo (xem drink.ts)
   const [drinkBox, setDrinkBox] = useState<Box | null>(null)
   const [drinkOpen, setDrinkOpen] = useState(false)
@@ -943,7 +945,13 @@ export function ChillRoom({
     }
     savedPlace.current = prefs.destination ?? null
     if (TRAVEL_OPTIONS.some((o) => o.value === prefs.travel)) setTravel(prefs.travel!)
-    if (rooms.some((t) => t.id === prefs.theme)) setTheme(prefs.theme!)
+    // Phòng Tết: có khi bật công tắc tetRoomOn hoặc đang mùa Tết (tính ngay ở đây, mùa trong state chưa có)
+    const tetAtMount = (() => {
+      const p = readSeasonPreview(window.location.search)
+      const s = p.season !== undefined ? p.season : activeSeason(initialSeasons.current, p.at ?? Date.now())
+      return s?.pack === 'tet' && s.layers.tetRoom
+    })()
+    if (THEMES.some((t) => t.id === prefs.theme) && (prefs.theme !== 'tet' || tetRoomOn || tetAtMount)) setTheme(prefs.theme!)
     if (SEATS.includes(prefs.seat!)) setSeat(prefs.seat!)
     if (PANEL_TABS.some((t) => t.id === prefs.panelTab)) setPanelTab(prefs.panelTab!)
     if (prefs.zen === true) setZen(true)
@@ -996,7 +1004,7 @@ export function ChillRoom({
       const ready = hardLoad ? secBucket(readyAt.current / 1000, [2, 4, 8, 15]) : 'nav'
       trackEvent({name: 'Chill Visit', props: {visitor, ref: visitRef(), ready, ...(tripVisit.current ? {trip: tripModeNow()} : {})}})
     }
-  }, [tracks, allDestinations, rooms])
+  }, [tracks, allDestinations, tetRoomOn])
 
   // Khách rời trang khi chưa nghe đủ 1 phút → Chill Leave, để biết họ rơi ở bước nào (xem analytics.ts).
   // Chỉ pagehide (đóng tab, tải lại, sang trang khác), không dùng visibilitychange vì quán nhạc hay
@@ -1071,7 +1079,7 @@ export function ChillRoom({
     // gõ laptop (~1,5 MB) rồi mới đổi
     const sketchParam = new URLSearchParams(window.location.search).get('sketch')
     const sketch = sketchParam ? sketchParam === '1' : initialSketch.current
-    const scene = new ChillScene(canvasRef.current!, {noelSeat: !!nowSeason?.layers.seat && loadSeasonPref(nowSeason.id) !== 'off', seat, sketch})
+    const scene = new ChillScene(canvasRef.current!, {noelSeat: nowSeason?.pack === 'noel' && nowSeason.layers.seat && loadSeasonPref(nowSeason.id) !== 'off', seat, sketch})
     sceneRef.current = scene
     scene.setBrew(brewState.current.level, brewState.current.paused)
     // Tiếng xe chạy qua, còi, chó sủa ngoài phố → phát qua bộ âm thanh (theo thanh Ambience)
@@ -1151,6 +1159,8 @@ export function ChillRoom({
       const book = scene.notebookHitBox
       setBookBox(book ? toBox(book) : null)
       setJarBox(hasDonate() ? toBox(scene.tipJarHitBox) : null)
+      const mai = scene.maiHitBox
+      setMaiBox(mai ? toBox(mai) : null)
       setShelfBoxes(scene.shelfHitBoxes.flatMap(({id, box}) => {
         const b = toBox(box)
         return b ? [{id, box: b}] : []
@@ -1294,6 +1304,21 @@ export function ChillRoom({
   }, [seasonId])
 
   const seasonOn = !!season && seasonPref !== 'off'
+  // Mỗi gói chỉ bật lớp của mình: Noel (tuyết, cây thông…) / Tết (pháo hoa, lì xì, Phòng Tết)
+  const noelSeason = season?.pack === 'noel' ? season : null
+  const tetSeason = season?.pack === 'tet' ? season : null
+  const tetNow = tetSeason ? tetMoment(tetSeason, seasonNow) : null
+  const tetFx = seasonOn && seasonPref !== 'quiet' && tetSeason?.layers.fireworks ? (tetNow?.fireworks ?? null) : null
+
+  // Phòng khách chọn được: Phòng Tết có khi công tắc tetRoomOn bật, hoặc trong mùa Tết
+  const tetRoomHere = tetRoomOn || !!tetSeason?.layers.tetRoom
+  const rooms = useMemo(() => THEMES.filter((th) => th.id !== 'tet' || tetRoomHere), [tetRoomHere])
+  // Hết mùa Tết khi tab còn mở (hoặc Studio tắt) mà khách đang ở Phòng Tết → về quán
+  useEffect(() => {
+    if (!seasonNow || !loaded || rooms.some((r) => r.id === theme)) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- phòng không còn trong danh sách
+    setTheme('cafe')
+  }, [rooms, theme, seasonNow, loaded])
   // ?xomfx=1 / ?xomfx=0 ghi đè công tắc Studio (đọc sau khi gắn, tránh lệch lúc hydrate)
   const [xomFx, setXomFx] = useState<boolean | undefined>(undefined)
   useEffect(() => {
@@ -1306,21 +1331,42 @@ export function ChillRoom({
     // Chưa tính mùa (lần vẽ đầu, season còn null mặc định): đừng tắt Noel. Cảnh đã tạo đúng bản
     // quàng khăn; tắt rồi bật lại là tải thừa cả sheet người ngồi bản thường (~1,2 MB)
     if (!scene || !seasonNow) return
-    if (!season || seasonPref === 'off') {
+    if (!noelSeason || seasonPref === 'off') {
       scene.setNoel(null)
       return
     }
     scene.setNoel({
-      layers: season.layers,
+      layers: noelSeason.layers,
       quiet: seasonPref === 'quiet',
-      foam: momentOn(season, 'foam', seasonNow),
-      shower: momentOn(season, 'meteors', seasonNow),
+      foam: momentOn(noelSeason, 'foam', seasonNow),
+      shower: momentOn(noelSeason, 'meteors', seasonNow),
       fast: seasonFast.current,
       xomFx: xomFx ?? xomFxOn,
       now: seasonNow,
     })
     scene.setNoelTree(treeCount)
-  }, [season, seasonPref, seasonNow, treeCount, xomFx, xomFxOn])
+  }, [noelSeason, seasonPref, seasonNow, treeCount, xomFx, xomFxOn])
+
+  // Mùa Tết: pháo hoa ngoài sông (Yên tĩnh thì không bắn), bao lì xì trên cây mai (Phòng Tết)
+  const tetLixi = seasonOn && tetSeason?.layers.lixi ? treeCount : 0
+  useEffect(() => {
+    sceneRef.current?.setTetFireworks(tetFx)
+  }, [tetFx])
+  useEffect(() => {
+    sceneRef.current?.setTetLixi(tetLixi)
+  }, [tetLixi])
+
+  // Đêm giao thừa: mời về quê xem pháo hoa (khách đang ở phòng khác), qua 00:00 chúc mừng năm mới
+  const [tetInviteClosed, setTetInviteClosed] = useState(false)
+  const [newYearClosed, setNewYearClosed] = useState(false)
+  const tetGreeting = seasonOn && !!tetSeason?.layers.fireworks && !!tetNow?.greeting
+  // Chỉ hiện sau màn chào; 90 giây tính từ lúc khách thấy
+  const tetOverlayOk = entered && (!obFlag || welcomeGone)
+  useEffect(() => {
+    if (!tetGreeting || newYearClosed || !tetOverlayOk) return
+    const id = setTimeout(() => setNewYearClosed(true), 90_000)
+    return () => clearTimeout(id)
+  }, [tetGreeting, newYearClosed, tetOverlayOk])
 
   // Đang pha phin: đèn đứng yên, không sao băng, tuyết thưa (giờ nghỉ hiện "☕")
   useEffect(() => {
@@ -1358,9 +1404,9 @@ export function ChillRoom({
     const choice = brewMusicApi.prefs.mix
     const base = choice === 'scene' ? mix : MIX_PRESETS[choice]
     if (brewPhase !== 'break' || brewMusicApi.prefs.breakMode === 'keep') return base
-    const from = base ?? sceneMix(ambience, AMBIENCE_FOR[weather].kind)
+    const from = base ?? sceneMix(ambience, AMBIENCE_FOR[ambWeather].kind)
     return {...from, street: Math.min(1, from.street + 0.3)}
-  }, [brewPhase, mix, ambience, weather, brewMusicApi.prefs.mix, brewMusicApi.prefs.breakMode])
+  }, [brewPhase, mix, ambience, ambWeather, brewMusicApi.prefs.mix, brewMusicApi.prefs.breakMode])
   const effectiveVolume = brewPhase === 'break' ? (brewMusicApi.prefs.breakMode === 'duck' ? volume * 0.6 : brewMusicApi.prefs.breakMode === 'ambient' ? 0 : volume) : volume
   useEffect(() => {
     if (!brewFlag && !favFlag) return
@@ -2268,7 +2314,7 @@ export function ChillRoom({
     setBookNudge(true)
     void onQuestDone()
     // Mùa: tuyết rơi 20 giây đúng lúc nghỉ, treo thêm một món lên cây
-    if (seasonOn && seasonId && season) {
+    if (seasonOn && seasonId && season?.pack === 'noel') {
       if (season.layers.snow) sceneRef.current?.celebrateNoel()
       if (season.layers.tree && treeCount < TREE_MAX) {
         const n = treeCount + 1
@@ -2277,6 +2323,15 @@ export function ChillRoom({
         saveTree(seasonId, n)
         trackEvent({name: 'Chill Season', props: {season: seasonId, action: 'tree'}})
       }
+    }
+    // Tết: Mướp treo một bao lì xì lên cây mai ở quê (thấy ở Phòng Tết)
+    if (seasonOn && seasonId && season?.pack === 'tet' && season.layers.lixi && treeCount < TREE_MAX) {
+      const n = treeCount + 1
+      sceneRef.current?.setTetLixi(n, true)
+      setTreeCount(n)
+      saveTree(seasonId, n)
+      if (rooms.some((r) => r.id === 'tet')) sayCat(t.room.lixiHung(theme === 'tet'))
+      trackEvent({name: 'Chill Season', props: {season: seasonId, action: 'lixi'}})
     }
     // Đủ phin trong ngày → mời tiễn mèo đi chơi xa (hiện trong tổng kết phin)
     if (tripActive && canOffer(trip, todayOf(regular).phins + 1, tripPhins)) {
@@ -2295,7 +2350,7 @@ export function ChillRoom({
     setShelf(addItem(shelf, item.id, new Date(), {place: destId, weather, time, phin: regular.phins + 1}))
     setGift(item.id)
     trackEvent({name: 'Chill Shelf', props: {action: 'gift'}})
-  }, [sayCat, t, shelfOn, shelf, regular, destId, weather, time, onQuestDone, seasonOn, seasonId, season, treeCount, catTrip, tripActive, trip, tripPhins, destinations])
+  }, [sayCat, t, shelfOn, shelf, regular, destId, weather, time, onQuestDone, seasonOn, seasonId, season, treeCount, catTrip, tripActive, trip, tripPhins, destinations, rooms, theme])
 
   // Hết giờ nghỉ giữa 2 phin: chuông khác + mèo gọi pha tiếp (không tính gì thêm)
   const onBreakDone = useCallback(() => {
@@ -2418,8 +2473,9 @@ export function ChillRoom({
   // Phố đường tàu: tải sẵn file còi + tiếng tàu để chuyến đầu đã có tiếng thật
   useEffect(() => {
     if (dest.scenery === 'railway') audioRef.current?.preloadTrain()
-    audioRef.current?.setOldtown(dest.scenery === 'oldtown')
-  }, [dest.scenery])
+    // Phòng Tết (nhà sàn bên sông): tiếng sông nước thay tiếng phố
+    audioRef.current?.setOldtown(dest.scenery === 'oldtown' || theme === 'tet')
+  }, [dest.scenery, theme])
 
   useEffect(() => {
     // Vào / ra giờ nghỉ thì nhạc nhỏ dần; khách kéo thanh thì theo tay ngay
@@ -2429,8 +2485,8 @@ export function ChillRoom({
   }, [volume, effectiveVolume])
 
   useEffect(() => {
-    audioRef.current?.setAmbience(ambience, AMBIENCE_FOR[weather].kind)
-  }, [ambience, weather])
+    audioRef.current?.setAmbience(ambience, AMBIENCE_FOR[ambWeather].kind)
+  }, [ambience, ambWeather])
 
   useEffect(() => {
     audioRef.current?.setMix(effectiveMix)
@@ -3095,7 +3151,7 @@ export function ChillRoom({
   // Kéo 1 thanh trong bộ trộn: bắt đầu từ mức đang nghe (theo cảnh hoặc bản trộn cũ), từ
   // đó là bản trộn riêng. Kéo thanh / bấm nút là thao tác người dùng → được phép bật âm thanh
   const changeChannel = (channel: MixChannel, value: number) => {
-    const next = {...(mix ?? sceneMix(ambience, AMBIENCE_FOR[weather].kind)), [channel]: value}
+    const next = {...(mix ?? sceneMix(ambience, AMBIENCE_FOR[ambWeather].kind)), [channel]: value}
     if (!mix) trackEvent({name: 'Chill Mix', props: {preset: 'custom'}})
     setMix(next)
     if (brewing) brewMusicApi.setMix('scene')
@@ -3966,8 +4022,8 @@ export function ChillRoom({
 
   const timeLabel = t.room.times[time]
   const weatherLabel = t.room.weathers[weather]
-  const ambienceLabel = t.room.ambience[AMBIENCE_FOR[weather].kind]
-  const mixShown = effectiveMix ?? sceneMix(ambience, AMBIENCE_FOR[weather].kind)
+  const ambienceLabel = t.room.ambience[AMBIENCE_FOR[ambWeather].kind]
+  const mixShown = effectiveMix ?? sceneMix(ambience, AMBIENCE_FOR[ambWeather].kind)
   const mixPreset = presetOf(effectiveMix)
   const progress = duration ? Math.min(1, position / duration) : 0
   const stationLabel = queueLabel ?? stationNameOf(playingStation, lang)
@@ -5059,6 +5115,24 @@ export function ChillRoom({
         </button>
       )}
 
+      {/* Cây mai ở Phòng Tết: xin quẻ đầu năm (mở thẳng cửa Xin quẻ của ngăn Tết) */}
+      {maiBox && tetFlag && !groupView && (
+        <button
+          type="button"
+          aria-label={t.room.maiQue}
+          onClick={() => openTet('mai', 'que')}
+          className="group absolute cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#e8b27d]/80"
+          style={maiBox}
+        >
+          <span
+            aria-hidden
+            className="pointer-events-none absolute left-1/2 top-1/3 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#e8b27d]/40 bg-black/60 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.18em] text-[#f3cfa8] opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 sm:text-[11px]"
+          >
+            🧧 {t.room.maiQueShort}
+          </span>
+        </button>
+      )}
+
       {/* Lọ tip trên bàn: mở bảng cảm ơn (tên người đã mời Bin cà phê) */}
       {jarBox && !groupView && (
         <button
@@ -5077,6 +5151,48 @@ export function ChillRoom({
             🫙 {t.room.board}{board?.cups ? ` · ${board.cups}` : ''}
           </span>
         </button>
+      )}
+
+      {/* Đêm giao thừa: mời khách đang ở phòng khác về quê xem pháo hoa (sau màn chào) */}
+      {tetOverlayOk && tetNow?.invite && seasonOn && tetSeason?.layers.tetRoom && theme !== 'tet' && !tetInviteClosed && (
+        <div
+          role="region"
+          aria-label={t.room.tetInvite.title}
+          className="absolute left-1/2 top-16 z-40 flex w-[min(360px,calc(100vw-24px))] -translate-x-1/2 items-center gap-3 rounded-2xl border border-[#e8b27d]/30 bg-[#1b1a21]/90 p-3 text-sm text-[#f3ece4] shadow-[0_16px_40px_-12px_rgba(0,0,0,0.8)] backdrop-blur-md motion-safe:animate-[chill-pop_0.25s_ease-out] sm:top-20"
+        >
+          <span aria-hidden className="text-2xl leading-none">🎆</span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold text-[#f3cfa8]">{t.room.tetInvite.title}</span>
+            <span className="block text-xs leading-snug text-[#d9cfc4]">{t.room.tetInvite.body}</span>
+          </span>
+          <span className="flex shrink-0 flex-col gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setTheme('tet')
+                setTetInviteClosed(true)
+                trackEvent({name: 'Chill Season', props: {season: seasonId ?? '', action: 'invite-go'}})
+              }}
+              className="rounded-full bg-[#e8b27d] px-3 py-1.5 text-xs font-semibold text-[#1a1410] transition hover:bg-[#f0c494] touch:min-h-9"
+            >
+              {t.room.tetInvite.go}
+            </button>
+            <button type="button" onClick={() => setTetInviteClosed(true)} className="rounded-full px-3 py-1 text-xs text-[#a79e94] transition hover:text-[#ede6dd] touch:min-h-9">
+              {t.room.tetInvite.later}
+            </button>
+          </span>
+        </div>
+      )}
+
+      {/* Giao thừa qua 00:00: chúc mừng năm mới (90 giây, không chặn bấm). Nằm giữa cảnh, không nền:
+          khoảng trời phía trên là chỗ pháo hoa nở */}
+      {tetOverlayOk && tetGreeting && !newYearClosed && (
+        <div role="status" className="pointer-events-none absolute inset-x-0 top-[42%] z-30 flex justify-center px-4 text-center motion-safe:animate-[chill-pop_0.6s_ease-out] sm:top-[30%]">
+          <div className="[text-shadow:0_2px_0_#5a0f0c,0_0_18px_rgba(0,0,0,0.85)]">
+            <p className="font-serif text-3xl font-semibold text-[#ffd86b] sm:text-5xl lowland:text-2xl">{t.room.newYear.title}</p>
+            <p className="mt-1 text-sm font-medium text-[#fff1dc] sm:text-lg lowland:text-xs">{t.room.newYear.body}</p>
+          </div>
+        </div>
       )}
 
       {/* Thanh trên: về trang chủ + điểm đến, giờ + nút cảnh */}
@@ -6057,6 +6173,11 @@ export function ChillRoom({
                           )}
                           {/* Nhãn nằm đè lên ảnh: hiện / ẩn không đổi chiều cao thẻ, nên hàng thẻ và
                               nút chọn người ngồi bên dưới không nhảy khi đổi Anh ↔ Chị */}
+                          {th.id === 'tet' && tetSeason && (
+                            <span className="absolute left-1 top-1 rounded bg-[#c8352e] px-1.5 py-0.5 text-[10px] font-semibold leading-tight text-[#fff4e0]">
+                              🧧 {t.room.tetTag}
+                            </span>
+                          )}
                           {heOnly && (
                             <span className="absolute bottom-1 left-1 max-w-[calc(100%-0.5rem)] truncate rounded bg-[#14110f]/80 px-1.5 py-0.5 text-[10px] leading-tight text-[#ede6dd]">
                               {t.room.heOnly}
@@ -6078,90 +6199,99 @@ export function ChillRoom({
               </section>
 
               <section>
-                <SectionTitle index="02" title={t.room.destination} />
-                {/* Chọn điểm đến bằng thẻ có ảnh phố (đúng giờ đang chọn) thay cho <select> gốc */}
-                <div className="mt-3 grid grid-cols-3 gap-2" role="radiogroup" aria-label={t.room.destination}>
-                  {destinations.map((d, i) => {
-                    const active = i === destIndex
-                    return (
-                      <button
-                        key={d.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        tabIndex={active ? 0 : -1}
-                        onClick={() => {
-                          if (!active) trackEvent({name: 'Chill Place', props: {place: d.id, how: 'pick'}})
-                          goTo(i)
+                {theme === 'tet' ? (
+                  <>
+                    <SectionTitle index="02" title={t.room.destination} />
+                    <p className="mt-3 text-xs leading-snug text-[#a79e94]">{t.room.tetNoDest}</p>
+                  </>
+                ) : (
+                  <>
+                    <SectionTitle index="02" title={t.room.destination} />
+                    {/* Chọn điểm đến bằng thẻ có ảnh phố (đúng giờ đang chọn) thay cho <select> gốc */}
+                    <div className="mt-3 grid grid-cols-3 gap-2" role="radiogroup" aria-label={t.room.destination}>
+                      {destinations.map((d, i) => {
+                        const active = i === destIndex
+                        return (
+                          <button
+                            key={d.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            tabIndex={active ? 0 : -1}
+                            onClick={() => {
+                              if (!active) trackEvent({name: 'Chill Place', props: {place: d.id, how: 'pick'}})
+                              goTo(i)
+                            }}
+                            className={`group relative overflow-hidden rounded-xl border text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8b27d] ${
+                              active ? 'border-[#e8b27d]/70 ring-1 ring-[#e8b27d]/40' : 'border-white/10 hover:border-white/25'
+                            }`}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element -- ảnh phố đã tải sẵn cho canvas, dùng lại cho nhanh */}
+                            <img
+                              src={d.streets[time]}
+                              alt=""
+                              loading="lazy"
+                              className={`aspect-video w-full object-cover [image-rendering:pixelated] transition duration-300 ${active ? '' : 'opacity-70 group-hover:opacity-100'}`}
+                            />
+                            {d.badge === 'noel' && (
+                              <span className="absolute left-1.5 top-1.5 flex items-center gap-0.5 rounded bg-[#be2c28] px-1 font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-[#fff4dc]">
+                                <svg aria-hidden viewBox="0 0 10 10" className="h-2 w-2 fill-current">
+                                  <path d="M5 0l1.4 3.3L10 3.6 7.3 6l.8 3.6L5 7.7 1.9 9.6 2.7 6 0 3.6l3.6-.3z" />
+                                </svg>
+                                {t.room.noelTag}
+                              </span>
+                            )}
+                            {active && (
+                              <span aria-hidden className="absolute right-1.5 top-1.5 rounded bg-[#e8b27d] px-1 font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-[#2a1a10]">
+                                {t.room.now}
+                              </span>
+                            )}
+                            <span className="block truncate px-2 py-1.5 text-xs font-semibold text-[#ede6dd]">{d.name}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                      <span id="chill-travel" className="whitespace-nowrap text-sm text-[#a79e94]">
+                        {t.room.autoTravel}
+                      </span>
+                      <div role="radiogroup" aria-labelledby="chill-travel" className="flex rounded-full border border-white/10 bg-black/20 p-0.5">
+                        {TRAVEL_OPTIONS.map((o) => (
+                          <button
+                            key={o.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={travel === o.value}
+                            tabIndex={travel === o.value ? 0 : -1}
+                            onClick={() => {
+                              // Tắt chuyển ga khi đang ở cảnh này = muốn dừng lại ở đây
+                              if (!o.value && travel) trackEvent({name: 'Chill Place', props: {place: dest.id, how: 'stop'}})
+                              setTravel(o.value)
+                              travelRef.current = 0
+                              setTravelElapsed(0)
+                            }}
+                            className={`whitespace-nowrap rounded-full px-3 py-1 text-xs transition focus-visible:outline-2 focus-visible:outline-[#e8b27d] touch:min-h-11 touch:min-w-11 ${
+                              travel === o.value ? 'bg-[#e8b27d] font-semibold text-[#2a1a10]' : 'text-[#c9c0b6] hover:text-[#ede6dd]'
+                            }`}
+                          >
+                            {o.value ? t.room.travelMin(o.value) : t.room.travelOff}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="mt-4 h-1 overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className="h-full rounded-full bg-[#e8b27d] transition-[width] duration-1000 ease-linear"
+                        style={{
+                          width: travel ? `${Math.min(100, (travelElapsed / (travel * 60)) * 100)}%` : '0%',
                         }}
-                        className={`group relative overflow-hidden rounded-xl border text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8b27d] ${
-                          active ? 'border-[#e8b27d]/70 ring-1 ring-[#e8b27d]/40' : 'border-white/10 hover:border-white/25'
-                        }`}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element -- ảnh phố đã tải sẵn cho canvas, dùng lại cho nhanh */}
-                        <img
-                          src={d.streets[time]}
-                          alt=""
-                          loading="lazy"
-                          className={`aspect-video w-full object-cover [image-rendering:pixelated] transition duration-300 ${active ? '' : 'opacity-70 group-hover:opacity-100'}`}
-                        />
-                        {d.badge === 'noel' && (
-                          <span className="absolute left-1.5 top-1.5 flex items-center gap-0.5 rounded bg-[#be2c28] px-1 font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-[#fff4dc]">
-                            <svg aria-hidden viewBox="0 0 10 10" className="h-2 w-2 fill-current">
-                              <path d="M5 0l1.4 3.3L10 3.6 7.3 6l.8 3.6L5 7.7 1.9 9.6 2.7 6 0 3.6l3.6-.3z" />
-                            </svg>
-                            {t.room.noelTag}
-                          </span>
-                        )}
-                        {active && (
-                          <span aria-hidden className="absolute right-1.5 top-1.5 rounded bg-[#e8b27d] px-1 font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-[#2a1a10]">
-                            {t.room.now}
-                          </span>
-                        )}
-                        <span className="block truncate px-2 py-1.5 text-xs font-semibold text-[#ede6dd]">{d.name}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                  <span id="chill-travel" className="whitespace-nowrap text-sm text-[#a79e94]">
-                    {t.room.autoTravel}
-                  </span>
-                  <div role="radiogroup" aria-labelledby="chill-travel" className="flex rounded-full border border-white/10 bg-black/20 p-0.5">
-                    {TRAVEL_OPTIONS.map((o) => (
-                      <button
-                        key={o.value}
-                        type="button"
-                        role="radio"
-                        aria-checked={travel === o.value}
-                        tabIndex={travel === o.value ? 0 : -1}
-                        onClick={() => {
-                          // Tắt chuyển ga khi đang ở cảnh này = muốn dừng lại ở đây
-                          if (!o.value && travel) trackEvent({name: 'Chill Place', props: {place: dest.id, how: 'stop'}})
-                          setTravel(o.value)
-                          travelRef.current = 0
-                          setTravelElapsed(0)
-                        }}
-                        className={`whitespace-nowrap rounded-full px-3 py-1 text-xs transition focus-visible:outline-2 focus-visible:outline-[#e8b27d] touch:min-h-11 touch:min-w-11 ${
-                          travel === o.value ? 'bg-[#e8b27d] font-semibold text-[#2a1a10]' : 'text-[#c9c0b6] hover:text-[#ede6dd]'
-                        }`}
-                      >
-                        {o.value ? t.room.travelMin(o.value) : t.room.travelOff}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="mt-4 h-1 overflow-hidden rounded-full bg-white/10">
-                  <div
-                    className="h-full rounded-full bg-[#e8b27d] transition-[width] duration-1000 ease-linear"
-                    style={{
-                      width: travel ? `${Math.min(100, (travelElapsed / (travel * 60)) * 100)}%` : '0%',
-                    }}
-                  />
-                </div>
-                <p className="mt-2 font-mono text-[11px] tabular-nums text-[#a79e94]">
-                  {String(destIndex + 1).padStart(2, '0')} / {String(destinations.length).padStart(2, '0')} · {t.room.nextStop(nextDest.name)}
-                </p>
+                      />
+                    </div>
+                    <p className="mt-2 font-mono text-[11px] tabular-nums text-[#a79e94]">
+                      {String(destIndex + 1).padStart(2, '0')} / {String(destinations.length).padStart(2, '0')} · {t.room.nextStop(nextDest.name)}
+                    </p>
+                  </>
+                )}
               </section>
             </div>
           )}
@@ -6169,12 +6299,19 @@ export function ChillRoom({
           {panelTab === 'atmosphere' && (
             <div className="space-y-4">
               <SwitchRow title={t.zen.name} desc={zen ? t.zen.descOn : t.zen.desc} on={zen} onToggle={toggleZen} />
-              <Field id="chill-f-time" label={t.room.time}>
-                <Segmented labelledBy="chill-f-time" options={TIMES.map((o) => ({...o, label: t.room.times[o.value]}))} value={time} onChange={setTime} />
-              </Field>
-              <Field id="chill-f-weather" label={t.room.weather}>
-                <Segmented labelledBy="chill-f-weather" options={WEATHERS.map((o) => ({...o, label: t.room.weathersShort[o.value]}))} value={weather} onChange={setWeather} />
-              </Field>
+              {/* Phòng Tết luôn là đêm quang: giờ / thời tiết không đổi gì nên ẩn đi */}
+              {theme === 'tet' ? (
+                <p className="text-xs leading-snug text-[#a79e94]">{t.room.tetFixed}</p>
+              ) : (
+                <>
+                  <Field id="chill-f-time" label={t.room.time}>
+                    <Segmented labelledBy="chill-f-time" options={TIMES.map((o) => ({...o, label: t.room.times[o.value]}))} value={time} onChange={setTime} />
+                  </Field>
+                  <Field id="chill-f-weather" label={t.room.weather}>
+                    <Segmented labelledBy="chill-f-weather" options={WEATHERS.map((o) => ({...o, label: t.room.weathersShort[o.value]}))} value={weather} onChange={setWeather} />
+                  </Field>
+                </>
+              )}
               {theme === 'cafe' && (
                 <Field
                   id="chill-f-wall"
@@ -6215,7 +6352,7 @@ export function ChillRoom({
               <SwitchRow title={t.room.pauseScene} desc={t.room.pauseSceneDesc} on={scenePaused} onToggle={() => setScenePaused((p) => !p)} />
               {catTalkFlag && <SwitchRow title={t.catTalk.setting} desc={t.catTalk.settingDesc} on={!catMuted} onToggle={toggleCatMuted} />}
               {season && (
-                <Field id="chill-f-season" label={t.room.seasonLabel}>
+                <Field id="chill-f-season" label={season.pack === 'tet' ? t.room.seasonLabelTet : t.room.seasonLabel}>
                   <Segmented labelledBy="chill-f-season" options={(['on', 'quiet', 'off'] as const).map((value) => ({value, label: t.room.seasonOptions[value], icon: null}))} value={seasonPref} onChange={chooseSeasonPref} />
                   <p className="mt-1.5 text-xs text-[#a79e94]">{t.room.seasonDesc}</p>
                 </Field>

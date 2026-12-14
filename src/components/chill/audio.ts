@@ -12,7 +12,7 @@ import type {SynthSpec, Track} from './tracks'
 import type {Mix} from './mix'
 
 export type Ambience = 'street' | 'rain' | 'quiet'
-export type StreetSound = 'whoosh' | 'whoosh-big' | 'horn' | 'bark' | 'thunder' | 'train-horn' | 'train' | 'boat' | 'church-bell'
+export type StreetSound = 'whoosh' | 'whoosh-big' | 'horn' | 'bark' | 'thunder' | 'train-horn' | 'train' | 'boat' | 'church-bell' | 'firework'
 
 // Tiếng tàu thu sẵn (CassetteAI qua Figma Weave, đã cắt + cân âm lượng, mono):
 // còi vọng xa và cả đoàn chạy qua (~30 giây: nhỏ lúc tới, to nhất khi đầu máy ngang
@@ -628,6 +628,43 @@ export class ChillAudio {
           hit.start(now + at + dt, Math.random())
           hit.stop(now + at + dt + 0.1)
         }
+      }
+      return
+    }
+
+    if (kind === 'firework') {
+      // Pháo hoa bên kia sông: tiếng "bùm" trầm, ngắn rồi lách tách lúc tàn, lọc bớt cho nghe như ở xa
+      panner.pan.value = Math.max(-0.8, Math.min(0.8, pan * 0.8))
+      const boom = ctx.createBufferSource()
+      boom.buffer = this.white
+      const lp = ctx.createBiquadFilter()
+      lp.type = 'lowpass'
+      lp.frequency.setValueAtTime(700, now)
+      lp.frequency.exponentialRampToValueAtTime(110, now + 0.5)
+      const env = ctx.createGain()
+      env.gain.setValueAtTime(0, now)
+      env.gain.linearRampToValueAtTime(0.55, now + 0.012)
+      env.gain.exponentialRampToValueAtTime(0.001, now + 0.9)
+      boom.connect(lp).connect(env).connect(panner)
+      boom.start(now, Math.random())
+      boom.stop(now + 1)
+      const hp = ctx.createBiquadFilter()
+      hp.type = 'bandpass'
+      hp.frequency.value = 2600
+      hp.Q.value = 0.8
+      hp.connect(panner)
+      const n = 10 + Math.floor(Math.random() * 12)
+      for (let i = 0; i < n; i++) {
+        const at = now + 0.25 + Math.random() * 0.9
+        const c = ctx.createBufferSource()
+        c.buffer = this.white
+        const g = ctx.createGain()
+        g.gain.setValueAtTime(0, at)
+        g.gain.linearRampToValueAtTime(0.06 + Math.random() * 0.08, at + 0.003)
+        g.gain.exponentialRampToValueAtTime(0.001, at + 0.03)
+        c.connect(g).connect(hp)
+        c.start(at, Math.random())
+        c.stop(at + 0.04)
       }
       return
     }

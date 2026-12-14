@@ -3,7 +3,7 @@ import {NEW_TRACK_DAYS, STATIONS, TRACKS, stationOf, type StationId, type Track}
 import {sanityFetch} from '@/sanity/lib/fetch'
 import type {ChillUpdate} from '@/components/chill/Changelog'
 import type {NeonSign} from '@/components/chill/facade'
-import {ALL_LAYERS, NOEL_2026, activeSeason, type Season, type SeasonLayers, type SeasonMoment} from '@/components/chill/season'
+import {ALL_LAYERS, NOEL_2026, TET_2027, activeSeason, type Season, type SeasonLayers, type SeasonMoment} from '@/components/chill/season'
 import {isLiveUrl, type ChillLive} from '@/components/chill/live'
 
 // Nội dung của /chill và /chill/embed: nhạc, điểm đến, nhật ký thay đổi.
@@ -197,21 +197,25 @@ export async function getChillContent(revalidate: number) {
     (): ChillContent => ({tracks: [], destinations: [], updates: []})
   )
 
-  // Theme theo mùa: công tắc tổng + lịch trong "Chill · Mùa". Máy dev: CHILL_DEV_SEASON=1 dùng lịch Noel 2026
+  // Theme theo mùa: công tắc tổng + lịch trong "Chill · Mùa". Máy dev: CHILL_DEV_SEASON=1 dùng lịch Noel 2026 + Tết 2027
   const seasons: Season[] =
     process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_SEASON === '1'
-      ? [NOEL_2026]
+      ? [NOEL_2026, TET_2027]
       : content.seasonsOpen === true
-        ? (content.seasons ?? []).filter((s) => s.pack === 'noel').map((s) => ({id: s.id, pack: 'noel', start: s.start, end: s.end, layers: {...ALL_LAYERS, ...s.layers}, moments: s.moments ?? []}))
+        ? (content.seasons ?? []).flatMap((s) =>
+            s.pack === 'noel' || s.pack === 'tet' ? [{id: s.id, pack: s.pack, start: s.start, end: s.end, layers: {...ALL_LAYERS, ...s.layers}, moments: s.moments ?? []}] : []
+          )
         : []
   // Trạm Noel chỉ có bài trong mùa, nên ngoài mùa không hiện tab (kể cả extension). Bài upload từ
   // trước nên nhãn "Mới" tính từ ngày vào mùa. Máy dev: CHILL_DEV_HIDDEN=1 thấy luôn để thử.
   // Hết mùa, bài có "Sau mùa chuyển sang trạm" nối vào cuối trạm đó; carol nghỉ tới mùa sau.
   // Trước mùa đầu tiên thì chưa bài nào đi đâu cả
+  // Chỉ mùa Noel mới có trạm riêng (mùa Tết không mở trạm Noel, không đẩy carol đi đâu)
   const now = Date.now()
-  const season = activeSeason(seasons, now)
+  const noelSeasons = seasons.filter((s) => s.pack === 'noel')
+  const season = activeSeason(noelSeasons, now)
   const noelNew = season ? now - Date.parse(season.start) < NEW_TRACK_DAYS * 86_400_000 : false
-  const seasonOver = !season && seasons.some((s) => Date.parse(s.end) <= now)
+  const seasonOver = !season && noelSeasons.some((s) => Date.parse(s.end) <= now)
 
   const toTrack = (t: ChillContent['tracks'][number]): Track => ({
     id: t.id,
