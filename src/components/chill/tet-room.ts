@@ -28,6 +28,9 @@ const H = 720
 
 // Mặt sông (khung chứa nước, điểm ảnh nước lọc theo màu)
 const RIVER: Box = [480, 266, 640, 214]
+// Trong khung sông nhưng không phải nước dù màu xanh: bụi cây, cỏ bờ làng bên trái; áo xanh của chú
+// ngồi xuồng. Lấp lánh không hiện ở đây
+const NOT_WATER: Box[] = [[480, 266, 290, 50], [734, 290, 48, 34]]
 // Ghe: các khung ôm thân ghe (né cỏ bờ sông, ván cầu tàu phía trước), chu kỳ nhấp nhô (giây), lệch pha
 const BOATS: {parts: Box[]; period: number; phase: number}[] = [
   // Ghe chú câu: người ngồi + thân ghe
@@ -203,7 +206,10 @@ export class TetRoom {
 
     const water: number[] = []
     const [rx, ry, rw, rh] = RIVER
-    for (let y = ry; y < ry + rh; y++) for (let x = rx; x < rx + rw; x++) if (isWater(y * W + x)) water.push(y * W + x)
+    const dry = (x: number, y: number) => NOT_WATER.some(([bx, by, bw, bh]) => x >= bx && x < bx + bw && y >= by && y < by + bh)
+    for (let y = ry; y < ry + rh; y++) {
+      for (let x = rx; x < rx + rw; x++) if (!dry(x, y) && isWater(y * W + x)) water.push(y * W + x)
+    }
     this.water = Uint32Array.from(water)
 
     const yellow: number[] = []
