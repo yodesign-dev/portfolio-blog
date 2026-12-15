@@ -15,6 +15,11 @@
 //   mùng 1–3. `still` thì không có pháo.
 // - Lì xì: mỗi phin xong treo một bao lên cây mai (viền vàng, khác bao vẽ sẵn trong tranh), bao
 //   mới lấp lánh vài giây.
+//
+// Cả nhà cử động (room-tet-family.webp, script chill-tet-room-art.py): cứ 30–45 giây một lượt bé reo
+// vỗ tay → ông chìa bao lì xì → bé chắp tay cảm ơn; mỗi phin xong (treo bao mới) cũng chạy một lượt.
+// Người làng đi lại trên đường làng và qua cầu (sprite pixel cùng nét tranh, tranh đã xoá người đứng
+// trên đường): tối đa hai tốp cùng lúc, đi sau tay vịn cầu, khuất sau hai cột cửa sổ.
 
 type Box = [x: number, y: number, w: number, h: number]
 
@@ -60,6 +65,46 @@ const BURST: Box = [540, 120, 500, 66]
 const LIXI: [number, number][] = [[200, 338], [150, 418], [60, 298], [206, 452], [112, 468], [80, 428], [40, 446], [98, 502]]
 const LIXI_MAX = LIXI.length
 const FIREWORK_COLORS = ['#ffd36b', '#ff6b5a', '#ff9ad5', '#8fe3ff', '#b6ff8a', '#fff4d6']
+
+// Cả nhà: atlas các ô ngang cùng cỡ (thứ tự theo FAMILY trong script), đặt tại FAMILY_AT
+const FAMILY_SRC = '/chill/scenes/room-tet-family.webp'
+const FAMILY_AT: Box = [316, 302, 296, 244]
+const CHEER = 0 // bé reo vỗ tay, bà mở tay
+const OFFER = 1 // ông chìa bao lì xì
+const BOW = 2 // bé chắp tay cảm ơn
+// Một lượt: [ô, giây]
+const FAMILY_SEQ: [number, number][] = [[CHEER, 1.5], [OFFER, 2.6], [BOW, 2]]
+const FAMILY_LEN = FAMILY_SEQ.reduce((a, [, d]) => a + d, 0)
+
+// Người làng: đường đi (chân chạm đất) từ cột cửa sổ trái qua cầu tới cột phải
+const PATH: [number, number][] = [
+  [478, 317], [600, 314], [700, 309], [770, 302], [808, 291], [880, 269], [985, 269], [1060, 290], [1080, 283], [1110, 275],
+]
+const VILLAGE_CLIP: Box = [484, 190, 618, 140]
+// Tay vịn, cột, mặt cầu: điểm ảnh gỗ trong khung này vẽ lại đè lên người đi trên cầu
+const BRIDGE: Box = [800, 236, 276, 64]
+// Người làng: atlas room-tet-villagers.webp (script chill-tet-room-art.py, bảng sprite vẽ theo nét
+// người làng trong tranh, lưới px gốc 640 phóng đôi). 3 cỡ theo độ sâu × 6 người × 4 khung bước,
+// ô VILLAGER_CELL, chân chạm đáy ô, hướng sang phải (đi sang trái thì lật)
+const VILLAGERS_SRC = '/chill/scenes/room-tet-villagers.webp'
+const VILLAGER_CELL: [number, number] = [30, 48]
+// Hàng trong atlas = chỉ số người. Chú xách quà chỉ cầm hộp ở khung 1 và 3
+const PEOPLE: {kid?: boolean; frames?: number[]}[] = [
+  {}, // 0 mẹ áo bà ba đỏ
+  {kid: true}, // 1 bé gái áo vàng
+  {frames: [0, 2]}, // 2 chú áo trắng xách quà
+  {}, // 3 chú áo xanh đội nón lá
+  {}, // 4 cô áo tím đội nón lá
+  {kid: true}, // 5 bé trai áo đỏ
+]
+// Tốp người: [người, khoảng cách sau người dẫn (px)], tốc độ (px/giây)
+const GROUPS: {members: [number, number][]; speed: number}[] = [
+  {members: [[0, 0], [1, 15]], speed: 14},
+  {members: [[2, 0]], speed: 17},
+  {members: [[3, 0], [4, 17]], speed: 13},
+  {members: [[5, 0], [1, 20]], speed: 30},
+]
+type Walker = {g: number; s: number; dir: 1 | -1}
 
 const hash = (i: number, k: number) => {
   const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453
@@ -108,6 +153,14 @@ export class TetRoom {
   private lixiNew = -1
   private lixiAt = 0
   private seq = 0
+  private family: HTMLImageElement | null = null
+  private famStart = -99
+  private nextFamily = -1
+  private villagers: HTMLImageElement | null = null
+  private rail: HTMLCanvasElement | null = null
+  private walkers: Walker[] = []
+  private nextWalker = 0
+  private pathLen: number[] = []
   // Tiếng pháo nổ: x trong khung (0–1) để đặt loa trái / phải
   onBurst: ((x: number) => void) | null = null
 
@@ -124,6 +177,8 @@ export class TetRoom {
     if (animate && next > this.lixi) {
       this.lixiNew = next - 1
       this.lixiAt = this.last
+      // Bao mới treo lên: cả nhà mừng một lượt (nếu đang không giữa lượt)
+      if (this.last - this.famStart > FAMILY_LEN) this.nextFamily = this.last + 0.8
     }
     this.lixi = next
   }
@@ -207,6 +262,38 @@ export class TetRoom {
     sg.putImageData(sd, 0, 0)
     this.sky = sky
     this.fx = canvas(sw, sh)
+
+    // Gỗ cầu (tím nâu hoặc rất tối) đè lên người đi trên cầu; nước, cỏ giữa các nan thì không
+    const [bx, by, bw, bh] = BRIDGE
+    const rail = canvas(bw, bh)
+    const rg = rail.getContext('2d')!
+    const rd = rg.createImageData(bw, bh)
+    for (let y = 0; y < bh; y++) {
+      for (let x = 0; x < bw; x++) {
+        const i = ((by + y) * W + bx + x) * 4
+        const r = px[i]
+        const gr = px[i + 1]
+        const b = px[i + 2]
+        if (r > gr + 8 || r + gr + b < 70) rd.data.set(px.subarray(i, i + 4), (y * bw + x) * 4)
+      }
+    }
+    rg.putImageData(rd, 0, 0)
+    this.rail = rail
+    if (!this.family) {
+      this.family = new Image()
+      this.family.src = FAMILY_SRC
+    }
+    if (!this.villagers) {
+      this.villagers = new Image()
+      this.villagers.src = VILLAGERS_SRC
+    }
+    if (!this.pathLen.length) {
+      let acc = 0
+      this.pathLen = PATH.map((p, i) => (acc += i ? Math.hypot(p[0] - PATH[i - 1][0], p[1] - PATH[i - 1][1]) : 0))
+    }
+    // Vào phòng đã có một tốp đang đi giữa đường
+    this.walkers = [{g: 0, s: this.pathLen[this.pathLen.length - 1] * 0.3, dir: 1}]
+    this.nextWalker = 9
     this.glints = []
     this.petals = []
     this.bursts = []
@@ -227,10 +314,24 @@ export class TetRoom {
         const [x, y] = boundsOf(parts)
         if (dy) ctx.drawImage(this.boats[i], x, y + dy)
       })
-      HEADS.forEach(({box: [x, y], every, phase, dy, hold}, i) => {
-        const local = (t + phase) % every
-        if (local < hold) ctx.drawImage(this.heads[i], x, y + dy)
-      })
+      this.drawVillagers(ctx, dt)
+      // Cả nhà: lượt đầu sau ~7 giây, rồi cứ 30–45 giây
+      if (this.nextFamily < 0) this.nextFamily = t + 7
+      if (t >= this.nextFamily) {
+        this.famStart = t
+        this.nextFamily = t + FAMILY_LEN + 30 + hash(Math.floor(t), 21) * 15
+      }
+      const cell = this.familyCell(t)
+      if (cell >= 0) {
+        const [fx, fy, fw, fh] = FAMILY_AT
+        ctx.drawImage(this.family!, cell * fw, 0, fw, fh, fx, fy, fw, fh)
+      } else {
+        // Gật gù chỉ khi không có khung cử động (khung đầu lấy từ tranh gốc)
+        HEADS.forEach(({box: [x, y], every, phase, dy, hold}, i) => {
+          const local = (t + phase) % every
+          if (local < hold) ctx.drawImage(this.heads[i], x, y + dy)
+        })
+      }
       this.drawRiver(ctx, dt)
       this.drawPetals(ctx, dt)
     }
@@ -267,6 +368,81 @@ export class TetRoom {
     else this.bursts = []
     this.drawLixi(ctx, t, still)
     ctx.restore()
+  }
+
+  // Ô cả nhà đang hiện (-1: tranh gốc)
+  private familyCell(t: number) {
+    if (!this.family?.complete || !this.family.naturalWidth) return -1
+    let e = t - this.famStart
+    if (e < 0) return -1
+    for (const [cell, d] of FAMILY_SEQ) {
+      if (e < d) return cell
+      e -= d
+    }
+    return -1
+  }
+
+  private at(s: number): [number, number] {
+    const L = this.pathLen
+    const i = Math.max(1, L.findIndex((l) => l >= s))
+    const k = (s - L[i - 1]) / (L[i] - L[i - 1] || 1)
+    const [x0, y0] = PATH[i - 1]
+    const [x1, y1] = PATH[i]
+    return [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k]
+  }
+
+  private drawVillagers(ctx: CanvasRenderingContext2D, dt: number) {
+    const img = this.villagers
+    if (!this.pathLen.length || !img?.complete || !img.naturalWidth) return
+    const len = this.pathLen[this.pathLen.length - 1]
+    this.nextWalker -= dt
+    if (this.nextWalker <= 0 && this.walkers.length < 2) {
+      const n = Math.floor(this.last * 7)
+      const busy = new Set(this.walkers.map((w) => w.g))
+      const free = GROUPS.map((_, i) => i).filter((i) => !busy.has(i))
+      const g = free[Math.floor(hash(n, 31) * free.length)]
+      const dir = hash(n, 32) > 0.5 ? 1 : -1
+      this.walkers.push({g, s: dir > 0 ? -10 : len + 10, dir})
+      this.nextWalker = 14 + hash(n, 33) * 22
+    }
+    ctx.save()
+    const [cx, cy, cw, ch] = VILLAGE_CLIP
+    ctx.beginPath()
+    ctx.rect(cx, cy, cw, ch)
+    ctx.clip()
+    for (const w of this.walkers) {
+      const {members, speed} = GROUPS[w.g]
+      w.s += w.dir * speed * dt
+      for (const [who, off] of members) {
+        const s = w.s - w.dir * off
+        if (s < 0 || s > len) continue
+        const [x, y] = this.at(s)
+        const p = PEOPLE[who]
+        // Cỡ theo độ sâu: bờ gần, chân cầu, trên cầu
+        const tier = y >= 300 ? 0 : y >= 284 ? 1 : 2
+        const frames = p.frames ?? [0, 1, 2, 3]
+        const f = frames[Math.floor(s / (p.kid ? 4 : 5.5)) % frames.length]
+        const [cw, ch] = VILLAGER_CELL
+        const sx = f * cw
+        const sy = (tier * PEOPLE.length + who) * ch
+        const px0 = Math.round(x)
+        const py0 = Math.round(y - ch + 1)
+        ctx.fillStyle = 'rgba(10,8,16,0.3)'
+        const sw = tier ? 8 : 12
+        ctx.fillRect(px0 - sw / 2, Math.round(y) - 1, sw, 2)
+        if (w.dir > 0) ctx.drawImage(img, sx, sy, cw, ch, px0 - cw / 2, py0, cw, ch)
+        else {
+          ctx.save()
+          ctx.translate(px0, 0)
+          ctx.scale(-1, 1)
+          ctx.drawImage(img, sx, sy, cw, ch, -cw / 2, py0, cw, ch)
+          ctx.restore()
+        }
+      }
+    }
+    if (this.rail) ctx.drawImage(this.rail, BRIDGE[0], BRIDGE[1])
+    ctx.restore()
+    this.walkers = this.walkers.filter((w) => (w.dir > 0 ? w.s < len + 60 : w.s > -60))
   }
 
   private spawnBurst() {
