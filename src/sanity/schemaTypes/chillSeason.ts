@@ -4,7 +4,7 @@ import {defineField, defineType} from 'sanity'
 // tự so giờ nên đúng giờ là đổi, kể cả tab đang mở (src/components/chill/season.ts).
 // Cần bật thêm công tắc tổng "Theme theo mùa" ở Chill · Cài đặt.
 //
-// Tết 2027 nhập tay: Bộ trang trí Tết, 30/1 → 16/2/2027 00:00, khoảnh khắc Giao thừa 5/2 23:30 → 6/2
+// Tết 2027 nhập tay: Bộ trang trí Tết, 16/1 → 16/2/2027 00:00 (mở 3 tuần trước mùng 1), khoảnh khắc Giao thừa 5/2 23:30 → 6/2
 // 00:30 và Pháo hoa thưa 19:00–22:00 tối 6, 7, 8/2 (giống TET_2027 trong season.ts).
 //
 // Ngày mặc định theo Noel 2026: bật trước 2 tuần, tắt sau 1 tuần. Studio hiện theo giờ máy

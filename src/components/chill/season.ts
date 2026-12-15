@@ -61,12 +61,12 @@ export const NOEL_2026: Season = {
   ],
 }
 
-// Tết Đinh Mùi: mùng 1 là thứ Bảy 6/2/2027. Mở từ 30/1 (cận Tết), tắt hết 15/2 (qua rằm tháng Giêng
+// Tết Đinh Mùi: mùng 1 là thứ Bảy 6/2/2027. Mở từ 16/1 (3 tuần trước mùng 1, sau mùa Noel), tắt hết 15/2 (qua rằm tháng Giêng
 // còn xa, nhưng sau mùng 10 là đã đi làm lại). Giao thừa 23:30 → 00:30, tối mùng 1–3 pháo hoa thưa
 export const TET_2027: Season = {
   id: 'tet-2027',
   pack: 'tet',
-  start: '2027-01-30T00:00:00+07:00',
+  start: '2027-01-16T00:00:00+07:00',
   end: '2027-02-16T00:00:00+07:00',
   layers: ALL_LAYERS,
   moments: [
