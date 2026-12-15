@@ -3835,11 +3835,13 @@ export class ChillScene {
     const at = this.theme.steam
     if (!at) return
     const cold = this.weather !== 'clear' || this.time === 'morning'
+    const rise = at.rise ?? 12
+    const peak = at.alpha ?? (cold ? 0.4 : 0.25)
     for (let i = 0; i < 3; i++) {
-      for (let s = 0; s < 12; s++) {
+      for (let s = 0; s < rise; s++) {
         const y = at.y - s * 2 - Math.floor((t * 5 + i * 1.3) % 2)
         const x = at.x + (i - 1) * 2 + Math.round(Math.sin(s * 0.55 + t * 1.4 + i * 2.1) * 2)
-        const a = (1 - s / 12) * (cold ? 0.4 : 0.25)
+        const a = (1 - s / rise) * peak
         this.rect(x, y, 1, 1, `rgba(255,255,255,${a.toFixed(2)})`)
       }
     }

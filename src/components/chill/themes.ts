@@ -104,7 +104,9 @@ export type Theme = {
   tipJar: Pt & {cupDx: number}
   // Ô bày món sưu tầm (đáy giữa món, px gốc 640×360), ô đầu là chỗ dễ thấy nhất — xem shelf.ts
   shelf: Pt[]
-  steam: Pt | null
+  // Hơi nước bốc lên (lưới 320×180); `rise` = số nấc (mỗi nấc 2 px lưới, mặc định 12), `alpha` = độ đậm
+  // tối đa (mặc định 0,25, trời lạnh 0,4)
+  steam: (Pt & {rise?: number; alpha?: number}) | null
   // Ly thuỷ tinh dưới phin (px gốc 640×360): `hit` = vùng bấm để đổi món (cả phin lẫn ly),
   // `coffee` / `milk` = phần cà phê đen ở trên / lớp sữa đặc ở đáy trong tranh, để scene tô
   // lại theo món khách chọn. null = phòng không có ly trong (cốc sứ không thấy nước bên trong)
@@ -401,8 +403,9 @@ export const THEMES: Theme[] = [
     tipJar: {x: 252, y: 306, cupDx: 16},
     // Ghế đẩu tre góc phải (không bày lên bàn thờ; băng ghế là chỗ mèo nằm)
     shelf: [614, 628].map((x) => ({x, y: 302})),
-    // Tô canh giữa mâm (lưới 320×180)
-    steam: {x: 197, y: 128},
+    // Tô canh giữa mâm (lưới 320×180). Bàn sát mép sông: hơi bay thấp, mờ, không kéo thành vệt sáng
+    // qua cầu tàu và mặt nước
+    steam: {x: 197, y: 128, rise: 5, alpha: 0.16},
     drink: null,
     lamp: {x: 0, y: 0},
     lampAlways: false,
