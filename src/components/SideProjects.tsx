@@ -16,19 +16,87 @@ import {CHILL_EXTENSION_URL, NOTION_TEMPLATE_URL, YOUTUBE_URL} from '@/lib/site'
 // Số liệu của quán đọc từ Studio với cùng điều kiện như /chill, nên thêm cảnh hay đăng cập
 // nhật là trang chủ tự đổi theo.
 
-// Trạm Noel không tính vì ngoài mùa khách không thấy.
+// Trạm Noel không tính vì ngoài mùa khách không thấy. Mùa đọc cùng điều kiện như /chill
+// (content.ts) để nhãn mùa trên trang chủ khớp với quán.
 const CAFE_QUERY = `{
   "places": count(*[_type == "chillDestination" && hidden != true && defined(slug.current)
     && defined(morning.asset) && defined(afternoon.asset) && defined(night.asset)]),
   "tracks": count(*[_type == "chillTrack" && hidden != true && station != "noel" && (defined(audio.asset) || defined(localFile))]),
-  "updates": count(*[_type == "chillUpdate" && defined(title) && defined(date) && count(items) > 0])
+  "stations": count(array::unique(*[_type == "chillTrack" && hidden != true && station != "noel" && (defined(audio.asset) || defined(localFile))].station)),
+  "updates": count(*[_type == "chillUpdate" && defined(title) && defined(date) && count(items) > 0]),
+  "seasonsOpen": *[_id == "chillSettings"][0].seasonsOpen,
+  "seasons": *[_type == "chillSeason" && enabled == true && defined(start) && defined(end) && defined(key.current)] | order(start asc) {pack, start, end}
 }`
 
 type CafeInfo = {
   places: number
   tracks: number
+  stations: number
   updates: number
+  seasonsOpen?: boolean | null
+  seasons?: {pack?: string; start: string; end: string}[] | null
 }
+
+const SEASON_NAME: Record<string, string> = {noel: 'Christmas', tet: 'Tết'}
+// Báo trước mùa sắp tới trong vòng 45 ngày (Tết mở 16/1 thì từ đầu tháng 12 đã thấy)
+const SEASON_AHEAD_MS = 45 * 86_400_000
+
+// Nhãn mùa cạnh tên quán: "Now: Christmas · Tết from 16 Jan". Hết mùa và không có mùa nào sắp
+// tới thì trả về null để ẩn hẳn, không phải sửa code mỗi mùa. Trang chủ revalidate 60 giây nên
+// nhãn đổi trễ tối đa khoảng 1 phút.
+function seasonLabel(cafe: CafeInfo | null, now: number) {
+  if (!cafe?.seasonsOpen || !cafe.seasons?.length) return null
+  const named = cafe.seasons.filter((s) => s.pack && SEASON_NAME[s.pack])
+  const current = named.find((s) => Date.parse(s.start) <= now && now < Date.parse(s.end))
+  const next = named.find((s) => s !== current && Date.parse(s.start) > now && Date.parse(s.start) - now < SEASON_AHEAD_MS)
+  const day = (iso: string) =>
+    new Date(iso).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', timeZone: 'Asia/Ho_Chi_Minh'})
+  const parts = [
+    current && `Now: ${SEASON_NAME[current.pack!]}`,
+    next && `${SEASON_NAME[next.pack!]} from ${day(next.start)}`,
+  ].filter(Boolean)
+  return parts.length ? parts.join(' · ') : null
+}
+
+// 4 ô "New this month": ảnh chụp quán thật trên applebin.me (12/2026), mỗi ô một dòng.
+// Khung chat chụp lúc trống, không có tin của khách.
+const CAFE_NEW = [
+  {
+    key: 'seasons',
+    title: 'Seasons',
+    body: 'Christmas now, Tết next.',
+    src: '/side/chill-seasons.jpg',
+    alt: 'Two café windows side by side: a Christmas night in Xóm đạo, and a Tết family table on a Mekong stilt house',
+  },
+  {
+    key: 'brew',
+    title: 'Brew desk',
+    body: 'Timer, playlist, sleep timer.',
+    src: '/side/chill-brew.jpg',
+    alt: 'Lofi Pixel Café phin timer panel: a to-do list, 15, 25 or 45 minutes, and a playlist the café picks for you',
+  },
+  {
+    key: 'cat',
+    title: 'The café cat',
+    body: 'Plays, travels, fills a shelf.',
+    src: '/side/chill-cat.jpg',
+    alt: 'The orange café cat sitting by the phin, saying "That glass is yours. Pick a drink"',
+  },
+  {
+    key: 'table',
+    title: 'Share a table',
+    body: 'Up to 8, notes fade.',
+    src: '/side/chill-chat.jpg',
+    alt: 'Café chat panel beside the window: messages disappear after 24 hours',
+  },
+]
+
+// Cùng quán ở nơi khác: thu lại thành một dòng link có ảnh nhỏ
+const CAFE_ELSEWHERE = [
+  {href: YOUTUBE_URL, src: '/side/youtube-hanoi-night.jpg', label: 'YouTube channel'},
+  {href: CHILL_EXTENSION_URL, src: '/chill/og.jpg', label: 'Chrome extension'},
+  {href: NOTION_TEMPLATE_URL, src: '/side/notion-template.jpg', label: 'Notion template'},
+]
 
 // Link chữ cao 44 px cho dễ bấm; chỉ về đúng cỡ chữ khi màn rộng VÀ dùng chuột, vì điện thoại
 // xoay ngang cũng rộng hơn sm mà vẫn bấm bằng ngón tay
@@ -87,13 +155,21 @@ const FINANCE_FEATURES = [
   {title: 'Saved recipients', body: 'Name, account and bank saved once, then picked from a searchable list.'},
 ]
 
-export async function SideProjects() {
+// Đọc số liệu + tính nhãn mùa theo giờ lúc dựng trang (ngoài thân component cho đúng luật
+// component thuần của React)
+async function getCafe() {
   const cafe = await sanityFetch<CafeInfo>({query: CAFE_QUERY, revalidate: 300}).catch(() => null)
+  return {cafe, season: seasonLabel(cafe, Date.now())}
+}
+
+export async function SideProjects() {
+  const {cafe, season} = await getCafe()
   // Sanity lỗi thì số về 0: ẩn hẳn, không hiện "0 tracks"
   const stats = [
     {value: cafe?.places, label: 'places'},
     {value: cafe?.tracks, label: 'tracks'},
-    {value: cafe?.updates, label: 'updates', more: ' shipped'},
+    {value: cafe?.stations, label: 'stations'},
+    {value: cafe?.updates, label: 'updates'},
   ].filter((stat) => stat.value)
 
   return (
@@ -122,17 +198,18 @@ export async function SideProjects() {
               <p className="mt-2 text-[15px] leading-relaxed text-white/70">
                 A phin coffee timer by a café window, built with AI.
               </p>
+              {season && (
+                <p className="mt-3 inline-block border border-[#e8b27d]/50 bg-[#e8b27d]/10 px-2 py-1 font-mono text-xs text-[#e8b27d]">
+                  {season}
+                </p>
+              )}
               {stats.length > 0 && (
-                <dl className="mt-5 flex flex-wrap gap-x-6 gap-y-3 lg:gap-x-8">
+                // 4 số một hàng: dưới lg cột chữ hẹp (điện thoại, tablet, xoay ngang) nên số nhỏ đi một bậc
+                <dl className="mt-5 grid grid-cols-4 gap-x-4 lg:gap-x-6">
                   {stats.map((stat) => (
                     <div key={stat.label} className="flex flex-col-reverse">
-                      {/* Dưới lg cột chữ hẹp (điện thoại, tablet, xoay ngang): bỏ chữ "shipped" để 3 số
-                          nằm vừa một hàng */}
-                      <dt className="text-sm text-white/60">
-                        {stat.label}
-                        {stat.more && <span className="max-lg:hidden">{stat.more}</span>}
-                      </dt>
-                      <dd className="text-4xl font-extrabold leading-[1.1] tracking-[-0.04em] text-white">
+                      <dt className="text-sm text-white/60">{stat.label}</dt>
+                      <dd className="text-3xl font-extrabold leading-[1.1] tracking-[-0.04em] text-white lg:text-4xl">
                         <CountUp value={stat.value as number} />
                       </dd>
                     </div>
@@ -145,47 +222,45 @@ export async function SideProjects() {
             </div>
           </div>
 
-          {/* Dải nối: nói thẳng 3 thẻ dưới là cùng một quán ở nơi khác */}
-          <div className="mt-8 flex items-center gap-3 sm:mt-10 sm:gap-4">
-            <span aria-hidden="true" className="h-px flex-1 bg-white/15" />
-            <p className="whitespace-nowrap font-mono text-xs uppercase tracking-wider text-[#e8b27d] sm:tracking-widest">
-              Same café, other places
-            </p>
-            <span aria-hidden="true" className="h-px flex-1 bg-white/15" />
-          </div>
+          {/* 4 ô mới: điện thoại 2×2, từ md một hàng 4 */}
+          <section aria-labelledby="cafe-new-title" className="mt-8 border-t border-white/15 pt-6 sm:mt-10">
+            <h4 id="cafe-new-title" className="font-mono text-xs uppercase tracking-widest text-[#e8b27d]">
+              New this month
+            </h4>
+            <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4 md:gap-x-5">
+              {CAFE_NEW.map((item) => (
+                <li key={item.key}>
+                  <div className="relative aspect-video overflow-hidden border border-white/15 bg-[#0f0d12]">
+                    <Image
+                      src={item.src}
+                      alt={item.alt}
+                      fill
+                      sizes="(min-width: 1152px) 250px, (min-width: 768px) 22vw, 45vw"
+                      className="object-cover"
+                    />
+                  </div>
+                  <h5 className="mt-2.5 text-base font-semibold leading-snug text-white">{item.title}</h5>
+                  <p className="mt-0.5 text-sm leading-relaxed text-white/70">{item.body}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
 
-          <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] md:gap-8">
-            <CafeCard
-              href={YOUTUBE_URL}
-              src="/side/youtube-hanoi-night.jpg"
-              alt="Lofi Pixel Cafe video thumbnail: Hanoi rainy night, lo-fi for study and relax"
-              sizes="(min-width: 1152px) 500px, (min-width: 768px) 45vw, 90vw"
-              label="YouTube channel"
-              title="The café window, recorded"
-              body="Lo-fi mixes filmed inside the web app: same streets, same rain, same music."
-              cta="Watch on YouTube ↗"
-              wide
-            />
-            <CafeCard
-              href={CHILL_EXTENSION_URL}
-              src="/chill/og.jpg"
-              alt="Lofi Pixel Café scene: a café table by the window"
-              sizes="(min-width: 1152px) 240px, (min-width: 768px) 22vw, 90vw"
-              label="Chrome extension"
-              title="The café in your toolbar"
-              body="Open the window from any tab."
-              cta="Add to Chrome ↗"
-            />
-            <CafeCard
-              href={NOTION_TEMPLATE_URL}
-              src="/side/notion-template.jpg"
-              alt="Hanoi Café Workspace Notion template: a live café window above Today and Quick notes"
-              sizes="(min-width: 1152px) 240px, (min-width: 768px) 22vw, 90vw"
-              label="Notion template · Free"
-              title="Hanoi Café Workspace"
-              body="The café window inside Notion."
-              cta="Duplicate for free ↗"
-            />
+          {/* Cùng quán ở nơi khác: một dòng link, ảnh nhỏ chỉ để nhận ra */}
+          <div className="mt-8 flex flex-col gap-1 border-t border-white/15 pt-5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8 sm:gap-y-2">
+            <p className="font-mono text-xs uppercase tracking-widest text-white/60">Also on</p>
+            <ul className="flex flex-col sm:flex-row sm:flex-wrap sm:gap-x-8">
+              {CAFE_ELSEWHERE.map((place) => (
+                <li key={place.label}>
+                  <a href={place.href} target="_blank" rel="noopener noreferrer" className={`gap-3 ${cafeLinkClass}`}>
+                    <span className="relative block aspect-video w-12 shrink-0 overflow-hidden border border-white/15">
+                      <Image src={place.src} alt="" fill sizes="48px" className="object-cover" />
+                    </span>
+                    {place.label} ↗
+                  </a>
+                </li>
+              ))}
+            </ul>
           </div>
         </article>
 
@@ -368,61 +443,6 @@ function NewLabel({children, className = ''}: {children?: string; className?: st
     <p className={`font-mono text-xs font-bold uppercase tracking-widest text-brand ${className}`}>
       New{children && ` · ${children}`}
     </p>
-  )
-}
-
-// Thẻ con của quán, nằm trên nền tối. Thẻ `wide` (YouTube) nằm ở cột rộng gấp đôi nên ảnh
-// lớn gấp đôi, tiêu đề lớn hơn một bậc.
-function CafeCard({
-  href,
-  src,
-  alt,
-  sizes,
-  label,
-  title,
-  body,
-  cta,
-  wide,
-}: {
-  href: string
-  src: string
-  alt: string
-  sizes: string
-  label: string
-  title: string
-  body: string
-  cta: string
-  wide?: boolean
-}) {
-  return (
-    <div>
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        tabIndex={-1}
-        aria-hidden="true"
-        className="group block border border-white/15 bg-[#0f0d12] p-1.5 transition-colors hover:border-[#e8b27d]/60"
-      >
-        <span className="relative block aspect-video overflow-hidden bg-[#16131a]">
-          <Image
-            src={src}
-            alt={alt}
-            fill
-            sizes={sizes}
-            className="object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transform-none"
-          />
-        </span>
-      </a>
-      <div className="mt-4">
-        <p className="font-mono text-xs uppercase tracking-wider text-white/60">{label}</p>
-        <h4 className={`mt-1.5 font-semibold leading-snug text-white ${wide ? 'text-xl' : 'text-lg'}`}>{title}</h4>
-        <p className="mt-2 text-[15px] leading-relaxed text-white/70">{body}</p>
-        <a href={href} target="_blank" rel="noopener noreferrer" className={`sm:mt-3 ${cafeLinkClass}`}>
-          {cta}
-        </a>
-      </div>
-    </div>
   )
 }
 
