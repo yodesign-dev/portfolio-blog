@@ -16,12 +16,16 @@ import {CHILL_EXTENSION_URL, NOTION_TEMPLATE_URL, YOUTUBE_URL} from '@/lib/site'
 // Số liệu của quán đọc từ Studio với cùng điều kiện như /chill, nên thêm cảnh hay đăng cập
 // nhật là trang chủ tự đổi theo.
 
-// Trạm Noel không tính vì ngoài mùa khách không thấy. Mùa đọc cùng điều kiện như /chill
-// (content.ts) để nhãn mùa trên trang chủ khớp với quán.
+// Số bài + số trạm đếm giống hệt quán (src/app/chill/content.ts): trong mùa Noel có thêm trạm Noel
+// với mọi bài của nó; hết mùa thì bài Noel có "Sau mùa chuyển sang trạm" nằm ở trạm đó, còn
+// carol nghỉ; trước mùa đầu tiên bài Noel chưa hiện. Mùa cũng đọc cùng điều kiện như quán để
+// nhãn mùa trên trang chủ khớp.
 const CAFE_QUERY = `{
   "places": count(*[_type == "chillDestination" && hidden != true && defined(slug.current)
     && defined(morning.asset) && defined(afternoon.asset) && defined(night.asset)]),
   "tracks": count(*[_type == "chillTrack" && hidden != true && station != "noel" && (defined(audio.asset) || defined(localFile))]),
+  "noelTracks": count(*[_type == "chillTrack" && hidden != true && station == "noel" && (defined(audio.asset) || defined(localFile))]),
+  "noelMoved": count(*[_type == "chillTrack" && hidden != true && station == "noel" && defined(offSeasonStation) && offSeasonStation != "noel" && (defined(audio.asset) || defined(localFile))]),
   "stations": count(array::unique(*[_type == "chillTrack" && hidden != true && station != "noel" && (defined(audio.asset) || defined(localFile))].station)),
   "updates": count(*[_type == "chillUpdate" && defined(title) && defined(date) && count(items) > 0]),
   "seasonsOpen": *[_id == "chillSettings"][0].seasonsOpen,
@@ -31,6 +35,8 @@ const CAFE_QUERY = `{
 type CafeInfo = {
   places: number
   tracks: number
+  noelTracks: number
+  noelMoved: number
   stations: number
   updates: number
   seasonsOpen?: boolean | null
@@ -157,18 +163,29 @@ const FINANCE_FEATURES = [
 
 // Đọc số liệu + tính nhãn mùa theo giờ lúc dựng trang (ngoài thân component cho đúng luật
 // component thuần của React)
+// Bài và trạm khách thấy lúc này (xem đầu file)
+function musicCount(cafe: CafeInfo | null, now: number) {
+  if (!cafe) return {tracks: 0, stations: 0}
+  const noel = cafe.seasonsOpen ? (cafe.seasons ?? []).filter((s) => s.pack === 'noel') : []
+  const inSeason = noel.some((s) => Date.parse(s.start) <= now && now < Date.parse(s.end))
+  const seasonOver = !inSeason && noel.some((s) => Date.parse(s.end) <= now)
+  const noelShown = inSeason ? cafe.noelTracks : seasonOver ? cafe.noelMoved : 0
+  return {tracks: cafe.tracks + noelShown, stations: cafe.stations + (inSeason && cafe.noelTracks ? 1 : 0)}
+}
+
 async function getCafe() {
   const cafe = await sanityFetch<CafeInfo>({query: CAFE_QUERY, revalidate: 300}).catch(() => null)
-  return {cafe, season: seasonLabel(cafe, Date.now())}
+  const now = Date.now()
+  return {cafe, season: seasonLabel(cafe, now), music: musicCount(cafe, now)}
 }
 
 export async function SideProjects() {
-  const {cafe, season} = await getCafe()
+  const {cafe, season, music} = await getCafe()
   // Sanity lỗi thì số về 0: ẩn hẳn, không hiện "0 tracks"
   const stats = [
     {value: cafe?.places, label: 'places'},
-    {value: cafe?.tracks, label: 'tracks'},
-    {value: cafe?.stations, label: 'stations'},
+    {value: music.tracks, label: 'tracks'},
+    {value: music.stations, label: 'stations'},
     {value: cafe?.updates, label: 'updates'},
   ].filter((stat) => stat.value)
 
