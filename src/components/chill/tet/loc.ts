@@ -6,6 +6,8 @@
 // - 3 bậc (P2·7, duyệt 09/12/2026, ~/Developer/Article/thiep-tet-2027/thiep-nhom-noi-dung.md):
 //   Bình an 65% · Cát 27% · Đại cát 8%. Thiệp 1–1 rút cố định theo link; thiệp nhóm mỗi máy tự gieo.
 
+import {NGUON_LOCS, type NguonLoc} from './que-nguon'
+
 // Lưới 10×10, ký tự là màu trong Pixels (TetFrame.tsx), '.' là trống
 export const LOC_ICONS = {
   xu: ['..YYYYYY..', '.YyyyyyyY.', 'YywyyyyyyY', 'YyyyyyyyyY', 'Yyyy..yyyY', 'Yyyy..yyyY', 'YyyyyyyyyY', 'YyyyyyyyyY', '.YyyyyyyY.', '..YYYYYY..'],
@@ -25,7 +27,8 @@ export const LOC_TILE = '#efc987'
 
 export type LocIcon = keyof typeof LOC_ICONS
 export type LocTier = 'binh-an' | 'cat' | 'dai-cat'
-export type Loc = {icon: LocIcon; text: string; tier: LocTier}
+// src: câu có nguồn (que-nguon.ts); không có src là lời Mướp viết (42 câu đầu)
+export type Loc = {icon: LocIcon; text: string; tier: LocTier; src?: NguonLoc['src']}
 
 export const TIER_LABEL: Record<LocTier, string> = {'binh-an': 'Bình an', cat: 'Cát', 'dai-cat': 'Đại cát'}
 
@@ -75,7 +78,20 @@ const DAI_CAT: {icon: LocIcon; text: string}[] = [
 export const LOCS: Loc[] = [
   ...(Object.keys(BY_ICON) as LocIcon[]).flatMap((icon) => BY_ICON[icon].map((text): Loc => ({icon, text, tier: CAT.has(text) ? 'cat' : 'binh-an'}))),
   ...DAI_CAT.map((l): Loc => ({...l, tier: 'dai-cat'})),
+  // Trộn câu có nguồn (duyệt 18/12/2026): tục ngữ Huỳnh Tịnh Của 1897 + cặp Kiều đoàn viên, nối sau 42 câu cũ
+  ...NGUON_LOCS,
 ]
+
+// Dòng nguồn dưới mảnh quẻ và trên ảnh khoe (Điều 23 Luật SHTT: dẫn xuất xứ). null: lời Mướp
+export function locSource(loc: Loc): string | null {
+  if (!loc.src) return null
+  return loc.src.kind === 'kieu' ? `Truyện Kiều · Nguyễn Du · câu ${loc.src.cau}–${loc.src.cau + 1}` : 'Tục ngữ · Huỳnh Tịnh Của, 1897'
+}
+
+// Lời giải của sách (chỉ tục ngữ có lời giải sạch lỗi in)
+export function locGiai(loc: Loc): string | null {
+  return loc.src?.kind === 'tuc-ngu' ? (loc.src.giai ?? null) : null
+}
 
 const IDX_BY_TIER: Record<LocTier, number[]> = {'binh-an': [], cat: [], 'dai-cat': []}
 LOCS.forEach((l, i) => IDX_BY_TIER[l.tier].push(i))

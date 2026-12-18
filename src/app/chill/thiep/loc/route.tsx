@@ -1,7 +1,7 @@
 import {ImageResponse} from 'next/og'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
-import {LOC_ICONS, LOC_TILE as ICON_TILE, LOCS, TIER_LABEL} from '@/components/chill/tet/loc'
+import {LOC_ICONS, LOC_TILE as ICON_TILE, LOCS, locSource, TIER_LABEL} from '@/components/chill/tet/loc'
 import {CHI, SAO} from '@/components/chill/tet/tuvi'
 
 // Ảnh "Khoe lộc" (P1·5, duyệt 09/12/2026): /chill/thiep/loc?i=<số thứ tự lộc> → PNG dọc 1080×1350 (4:5,
@@ -57,6 +57,10 @@ export async function GET(request: Request) {
   const tuvi = chi === null ? null : `Tuổi ${CHI[chi]}${sao === null ? '' : ` · Sao ${SAO[sao]}`}`
   // Bậc lộc (thiệp nhóm đọ lộc): Bình an không ghi; Cát nhãn đỏ; Đại cát nhãn vàng + viền vàng quanh giấy
   const dai = loc.tier === 'dai-cat'
+  const source = locSource(loc)
+  const kieu = loc.src?.kind === 'kieu'
+  // Giấy gọn (icon nhỏ, đệm ít) khi chữ dài hoặc có thêm dòng tuổi + dòng nguồn: không đè lên tiêu đề
+  const tight = kieu || loc.text.length > 40 || (tuvi !== null && source !== null)
 
   return new ImageResponse(
     (
@@ -91,7 +95,7 @@ export async function GET(request: Request) {
             alignItems: 'center',
             background: '#fff3da',
             borderRadius: 30,
-            padding: '40px 64px 70px',
+            padding: tight ? `34px ${kieu ? 40 : 64}px 56px` : '40px 64px 70px',
             boxShadow: '0 14px 0 #d9a441',
             border: dai ? '10px solid #e9b949' : 'none',
             transform: 'rotate(-2deg)',
@@ -115,9 +119,17 @@ export async function GET(request: Request) {
           </div>
           <div style={{display: 'flex', padding: 30, borderRadius: 28, background: ICON_TILE}}>
             {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse chỉ hiểu thẻ img */}
-            <img src={iconSrc(LOC_ICONS[loc.icon])} width={220} height={220} alt="" />
+            <img src={iconSrc(LOC_ICONS[loc.icon])} width={tight ? 150 : 220} height={tight ? 150 : 220} alt="" />
           </div>
-          <div style={{marginTop: 46, fontSize: 64, fontWeight: 800, lineHeight: 1.25, textAlign: 'center', display: 'flex'}}>{loc.text}</div>
+          {/* Cặp Kiều: mỗi câu một dòng, chữ nhỏ hơn cho vừa giấy. Câu có nguồn ghi nguồn bên dưới */}
+          <div style={{marginTop: tight ? 32 : 46, display: 'flex', flexDirection: 'column', alignItems: 'center', fontSize: kieu ? 38 : loc.text.length > 40 ? 50 : 64, fontWeight: 800, lineHeight: 1.25, textAlign: 'center'}}>
+            {loc.text.split('\n').map((line) => (
+              <div key={line} style={{display: 'flex'}}>
+                {line}
+              </div>
+            ))}
+          </div>
+          {source && <div style={{marginTop: 22, fontSize: 30, fontWeight: 700, color: '#a5524a', display: 'flex'}}>{source}</div>}
         </div>
 
         <div style={{flex: 1, display: 'flex'}} />

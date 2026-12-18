@@ -13,7 +13,7 @@ import Image from 'next/image'
 import {useEffect, useId, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode, type Ref} from 'react'
 import {createPortal} from 'react-dom'
 import {cleanName, NAME_MAX} from './link'
-import {drawLocIndex, LOC_ICONS, LOC_TILE, LOCS, TIER_LABEL, type LocTier} from './loc'
+import {drawLocIndex, LOC_ICONS, LOC_TILE, locGiai, LOCS, locSource, TIER_LABEL, type LocTier} from './loc'
 import {isTopModal, MuopThay, Pixels, tetFont, tetGoldBtn, tetPanel} from './TetFrame'
 import {chotOf, type Chot} from './chot'
 import {soundOff} from './sound'
@@ -58,24 +58,36 @@ function store(key: string, value: unknown) {
 const CREAM = 'rounded-[10px] bg-[#fff3da] text-[#7a1218] shadow-[0_4px_0_#d9a441,0_14px_24px_-14px_rgba(0,0,0,0.7)]'
 const LABEL = 'block text-[max(10px,2.7cqw)] font-extrabold uppercase tracking-[0.2em] text-[#b3262c]'
 
-// Mảnh giấy quẻ. Bậc: Bình an giữ như cũ; Cát ghi thêm chữ; Đại cát giấy viền vàng + vệt sáng lướt qua
-function LocSlip({i, className = '', trail}: {i: number; className?: string; trail?: ReactNode}) {
+// Mảnh giấy quẻ. Bậc: Bình an giữ như cũ; Cát ghi thêm chữ; Đại cát giấy viền vàng + vệt sáng lướt qua.
+// Câu có nguồn (18/12): nhãn ghi loại (Tục ngữ / Kiều); full (tờ giấy cuộn) hiện đủ câu, dòng nguồn và lời giải của sách
+// (màn thấp ≤360px như điện thoại nhỏ xoay ngang: bỏ lời giải để nút Đóng không bị đẩy khỏi màn)
+function LocSlip({i, className = '', trail, full = false}: {i: number; className?: string; trail?: ReactNode; full?: boolean}) {
   const loc = LOCS[i]
   const dai = loc.tier === 'dai-cat'
+  const source = locSource(loc)
+  const giai = full ? locGiai(loc) : null
+  const kind = loc.src ? (loc.src.kind === 'kieu' ? 'Kiều' : 'Tục ngữ') : null
   return (
     <aside
-      aria-label={`Quẻ số ${i + 1}, ${TIER_LABEL[loc.tier]}`}
+      aria-label={`Quẻ số ${i + 1}, ${TIER_LABEL[loc.tier]}${source ? `, ${source}` : ''}`}
       className={`relative flex items-center gap-[3cqw] overflow-hidden px-[3.5cqw] py-[2.6cqw] ${CREAM} ${dai ? 'outline outline-[3px] -outline-offset-[3px] outline-[#e9b949]' : ''} ${className}`}
     >
       {dai && <span aria-hidden className="tet-shine pointer-events-none absolute inset-0" />}
-      <span className="shrink-0 rounded-[8px] p-[1.4cqw]" style={{background: LOC_TILE}}>
+      <span className={`shrink-0 rounded-[8px] p-[1.4cqw] ${full && loc.src ? 'self-start' : ''}`} style={{background: LOC_TILE}}>
         <Pixels rows={[...LOC_ICONS[loc.icon]]} className="block size-[max(30px,8.6cqw)]" />
       </span>
       <p className="min-w-0 flex-1">
         <span className={`${LABEL} ${dai ? '!text-[#a8650a]' : ''}`}>
           Quẻ số {i + 1} · {TIER_LABEL[loc.tier]}
+          {kind && !full && ` · ${kind}`}
         </span>
-        <span className="line-clamp-2 block text-pretty text-[max(14px,4cqw)] font-bold leading-snug">{loc.text}</span>
+        <span className={`${full ? '' : 'line-clamp-2'} block whitespace-pre-line text-pretty text-[max(14px,4cqw)] font-bold leading-snug`}>{loc.text}</span>
+        {full && source && <span className="mt-[0.8cqw] block text-[max(11px,3cqw)] font-semibold text-[#a5524a]">{source}</span>}
+        {giai && (
+          <span className="mt-[1.2cqw] block border-t border-dashed border-[#d9a441] pt-[1.2cqw] text-pretty text-[max(12px,3.3cqw)] font-medium leading-snug [@media(max-height:360px)]:hidden">
+            <span className="font-extrabold">Sách giải:</span> {giai}
+          </span>
+        )}
       </p>
       {trail}
     </aside>
@@ -762,7 +774,7 @@ function Ritual({
                   </div>
                 )}
                 <div className="tet-line tet-p-slip mt-[3cqw] shrink-0" style={{animationDelay: '0.75s'}}>
-                  <LocSlip i={i} />
+                  <LocSlip i={i} full />
                 </div>
                 {!fortune && onAskTuvi && (
                   <button type="button" onClick={onAskTuvi} className="tet-line tet-p-ask mt-[3cqw] block w-full text-center text-[max(13px,3.6cqw)] font-bold text-[#a5524a] underline underline-offset-4" style={{animationDelay: '0.85s'}}>
