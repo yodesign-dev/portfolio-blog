@@ -109,57 +109,56 @@ const CAFE_ELSEWHERE = [
 const cafeLinkClass =
   'inline-flex min-h-11 items-center text-sm font-semibold text-[#e8b27d] transition-colors hover:text-[#f0c294] focus-visible:underline sm:pointer-fine:min-h-0'
 
-// Ba bước quét ảnh, đúng thứ tự trong app: chiều tiền do người dùng chọn TRƯỚC (AI không biết
-// ai là chủ tài khoản nên không đoán vào/ra), AI điền form, người dùng kiểm tra rồi mới lưu.
-const FINANCE_SCAN_STEPS = ['Pick money in or out', 'Add the transfer screenshot', 'Check the AI-tagged fields, then save']
-
-// Chiều tiền quyết định AI đọc bên nào: tiền vào thì người CHUYỂN + ngân hàng của họ, tiền ra
-// thì người NHẬN + ngân hàng của họ (đúng như lời nhắc trong app finance, lib/scan-bill.ts).
-const FINANCE_SCAN_SIDES = [
-  {key: 'in', arrow: '↓', label: 'Money in', body: 'AI reads who sent the money and from which bank.'},
-  {key: 'out', arrow: '↑', label: 'Money out', body: 'AI reads who you paid and which bank they use.'},
+// 4 số của Finance, cùng kiểu dải số của quán. Khác quán: số GHI TAY, không đọc từ database
+// của app (nối site công khai vào đó là phải để khoá truy cập ở đây, và số giao dịch thật là
+// thói quen chi tiêu riêng). Nguồn từng số, sửa khi app đổi:
+// - ~10s mỗi lần scan ảnh: CHƯA ĐO, lấy từ câu "about 10 seconds" cũ. Bin thấy nhanh hơn nhiều →
+//   cần đo thật (log thời gian ở app/api/scan của finance) rồi sửa. Nhãn không ghi "AI" (ý Bin)
+// - 16 danh mục: lib/ledger/categories.ts (10 chi + 6 thu)
+// - 40+ ngân hàng: danh sách dự phòng VN_BANKS_FALLBACK có 40, API VietQR còn nhiều hơn
+// - 31 lần cập nhật: commit "added:" / "updated:" trong repo finance, 09/2026 → 17/12/2026
+const FINANCE_STATS = [
+  {value: 10, prefix: '~', unit: 's', label: 'image scan'},
+  {value: 16, label: 'categories'},
+  {value: 40, suffix: '+', label: 'banks'},
+  {value: 31, label: 'updates'},
 ]
 
-// Tính năng mới (12/2026), mỗi ô có ảnh cắt từ app chạy dữ liệu mẫu (không phải tài khoản
-// thật). Ô Hóa đơn là ô lớn, đứng riêng ở FinanceFeatures.
-const FINANCE_NEW_FEATURES = [
+// 4 ô tính năng ra trong 12/2026. Ảnh 16:9 cắt từ app chạy dữ liệu mẫu trên máy (không phải
+// tài khoản thật): tên "lan", "minh", số tiền là số mẫu.
+const FINANCE_NEW = [
+  {
+    key: 'bills',
+    title: 'Monthly bills',
+    body: 'Tick when paid. Report only.',
+    src: '/side/finance-bills-wide.jpg',
+    alt: 'Finance Tracker bills checklist for December: two bank bills ticked as paid with their dates, and the group subtotal, sample amounts',
+  },
   {
     key: 'split',
-    title: 'Shared wallets and splits',
-    body: 'Invite family by email, split a bill evenly or by amount, and see who owes whom.',
-    src: '/side/finance-split.jpg',
+    title: 'Shared wallets',
+    body: 'Split a bill, settle up.',
+    src: '/side/finance-split-wide.jpg',
     alt: 'Finance Tracker "who owes whom" card in a shared family wallet, with sample names and amounts',
   },
   {
     key: 'quick-add',
     title: 'Quick add',
-    body: 'Amount and a category, one tap to save.',
-    src: '/side/finance-quick-add.jpg',
-    alt: 'Finance Tracker quick add sheet: an amount with shortcut chips and a grid of spending categories',
-  },
-  {
-    key: 'category',
-    title: 'Spending by category',
-    body: "Where this month's money went, category by category.",
-    src: '/side/finance-category.jpg',
-    alt: 'Finance Tracker spending by category for the month, with a bar and share for each category, sample data',
+    body: 'Amount, category, saved.',
+    src: '/side/finance-quick-add-wide.jpg',
+    alt: 'Finance Tracker quick add sheet: an amount with shortcut chips and spending categories to pick from',
   },
   {
     key: 'privacy',
     title: 'Privacy mode',
-    body: 'Hide every amount with one tap before you show your screen.',
-    src: '/side/finance-privacy.jpg',
-    alt: 'Finance Tracker with privacy mode on: the balance and bill amounts replaced by dots',
+    body: 'Hide every amount.',
+    src: '/side/finance-privacy-wide.jpg',
+    alt: 'Finance Tracker balance card with privacy mode on: the balance and this month in and out replaced by dots',
   },
 ]
 
-// Tính năng có từ trước — gom thành một dải chữ cuối lưới, không ảnh
-const FINANCE_FEATURES = [
-  {title: 'Search and filter', body: 'By transaction code, bank, month or a custom date range.'},
-  {title: 'Monthly chart', body: 'Money in against money out for the last six months.'},
-  {title: 'Excel export', body: 'The filtered list with its totals, ready to share.'},
-  {title: 'Saved recipients', body: 'Name, account and bank saved once, then picked from a searchable list.'},
-]
+// Tính năng có từ trước: một dòng chữ cuối thẻ, giống dòng "Also on" của quán
+const FINANCE_ALSO = ['Scan a transfer', 'Spending by category', 'Search and filter', 'Monthly chart', 'Excel export', 'Saved recipients']
 
 // Đọc số liệu + tính nhãn mùa theo giờ lúc dựng trang (ngoài thân component cho đúng luật
 // component thuần của React)
@@ -281,187 +280,99 @@ export async function SideProjects() {
           </div>
         </article>
 
+        {/* Cùng khung với thẻ quán: hàng đầu ảnh + tên + 4 số, hàng ô "New", dòng tính năng cũ.
+            Thẻ giấy sáng thay vì nền tối để hai project vẫn tách bạch. */}
         <article
           aria-labelledby="finance-title"
           className="mt-10 border-2 border-neutral-900 bg-white p-5 shadow-hard sm:p-8"
         >
-          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-10">
-          {/* Điện thoại: tên + mô tả trước rồi mới tới hình, kẻo gặp một giao diện lạ chưa có tên */}
-          <div className="order-2 lg:order-1">
-            <FinancePreview />
-          </div>
-          <div className="order-1 lg:order-2">
-            <div className="flex items-center gap-3">
-              <Image src="/side/finance-icon.png" alt="" width={160} height={160} sizes="40px" className="h-auto w-10 shrink-0" />
-              <div>
-                <p className="font-mono text-xs uppercase tracking-widest text-neutral-500">Web app · Personal and family use</p>
-                <h3 id="finance-title" className="mt-1 text-[28px] font-extrabold leading-tight tracking-tight text-neutral-900">
-                  Finance Tracker
-                </h3>
-              </div>
+          <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:gap-8 lg:gap-10">
+            {/* Điện thoại: tên + số trước rồi mới tới hình, kẻo gặp một giao diện lạ chưa có tên */}
+            <div className="order-2 md:order-1">
+              <FinancePreview />
             </div>
-            <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-neutral-600">
-              I built this to keep track of my own money: every transfer in and out, in one place. I log a
-              transaction in a few seconds on my phone, then see where the month went. My family shares a wallet
-              in it now, and the monthly bills live there too.
-            </p>
-            {/* Không có link: app chỉ có màn đăng nhập, dẫn sang đó là ngõ cụt. Ghi "AI" chung,
-                không nêu tên model (theo ý Bin 2026-11-23). */}
-            <dl className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-t border-neutral-200 pt-4 font-mono text-xs uppercase tracking-wider text-neutral-500">
-              <div className="flex gap-2">
-                <dt>Built with</dt>
-                <dd className="text-neutral-900">Next.js · Supabase · AI vision</dd>
+            <div className="order-1 md:order-2">
+              <div className="flex items-center gap-3">
+                <Image src="/side/finance-icon.png" alt="" width={160} height={160} sizes="40px" className="h-auto w-10 shrink-0" />
+                <div>
+                  <p className="font-mono text-xs uppercase tracking-widest text-neutral-500">Web app · Personal and family use</p>
+                  <h3 id="finance-title" className="mt-1 text-[28px] font-extrabold leading-tight tracking-tight text-neutral-900">
+                    Finance Tracker
+                  </h3>
+                </div>
               </div>
-              <div className="flex gap-2">
-                <dt className="sr-only">Access</dt>
-                <dd>Sign-in only · No public demo</dd>
-              </div>
-            </dl>
-          </div>
-          </div>
-
-          {/* Điểm nhấn: tính năng scan. Màn chọn Tiền vào / Tiền ra là ảnh chụp thật (không có dữ liệu
-              cá nhân trên màn này) */}
-          <section
-            aria-labelledby="finance-scan-title"
-            className="mt-10 grid grid-cols-1 items-center gap-8 border-t-2 border-neutral-900 pt-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10"
-          >
-            <div className="order-2 lg:order-1">
-              <ScanPreview />
-            </div>
-            <div className="order-1 lg:order-2">
-              <p className="font-mono text-xs font-bold uppercase tracking-widest text-brand">Highlight · Scan a transfer</p>
-              <h4 id="finance-scan-title" className="mt-2 text-2xl font-extrabold leading-tight tracking-tight text-neutral-900">
-                Snap the bank screenshot. The form fills itself.
-              </h4>
-              <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-neutral-600">
-                Pick whether the money came in or went out, then add the transfer screenshot: choose it, drag it in or
-                paste it. In about 10 seconds AI fills the form, and every field it filled carries an AI tag until you
-                check it.
+              <p className="mt-3 text-[15px] leading-relaxed text-neutral-600">
+                My money in one place. Snap a bank screenshot and AI fills the form. My family shares a wallet in it, and
+                the monthly bills live there too.
               </p>
-              <dl className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {FINANCE_SCAN_SIDES.map((side) => (
-                  <div key={side.key} className="border-2 border-neutral-900 bg-neutral-50 px-4 py-3">
-                    <dt className="flex items-center gap-2 text-sm font-semibold text-neutral-900">
-                      <span aria-hidden="true" className="flex size-6 items-center justify-center bg-brand text-xs font-bold text-white">
-                        {side.arrow}
-                      </span>
-                      {side.label}
-                    </dt>
-                    <dd className="mt-1.5 text-sm leading-relaxed text-neutral-600">{side.body}</dd>
+              {/* 4 số một hàng như thẻ quán: dưới lg cột chữ hẹp nên số nhỏ đi một bậc */}
+              <dl className="mt-5 grid grid-cols-4 gap-x-4 lg:gap-x-6">
+                {FINANCE_STATS.map((stat) => (
+                  // col-reverse + justify-end = dồn lên mép trên: nhãn dài xuống dòng thì số vẫn thẳng hàng
+                  <div key={stat.label} className="flex flex-col-reverse justify-end">
+                    <dt className="text-sm text-neutral-500">{stat.label}</dt>
+                    <dd className="whitespace-nowrap text-[28px] font-extrabold leading-[1.1] tracking-[-0.04em] text-neutral-900 sm:text-3xl lg:text-4xl">
+                      {/* "~" đọc thành "tilde" → giấu đi, trình đọc màn hình nghe "about 10" */}
+                      {stat.prefix && (
+                        <>
+                          <span aria-hidden="true">{stat.prefix}</span>
+                          <span className="sr-only">about </span>
+                        </>
+                      )}
+                      <CountUp value={stat.value} />
+                      {stat.suffix}
+                      {/* Đơn vị nhỏ hơn số: "~10s" cỡ to không vừa cột trên điện thoại */}
+                      {stat.unit && <span className="ml-0.5 text-lg tracking-normal lg:text-xl">{stat.unit}</span>}
+                    </dd>
                   </div>
                 ))}
               </dl>
-              <p className="mt-3 text-sm leading-relaxed text-neutral-600">
-                <span className="font-semibold text-neutral-900">Either way:</span> amount, date, time and the transfer note.
-              </p>
-              <ol className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-x-6">
-                {FINANCE_SCAN_STEPS.map((step, index) => (
-                  <li key={step} className="flex items-baseline gap-2 text-sm text-neutral-800">
-                    <span aria-hidden="true" className="font-mono text-xs font-bold text-brand">
-                      0{index + 1}
-                    </span>
-                    {step}
-                  </li>
-                ))}
-              </ol>
-              <p className="mt-5 border-t border-neutral-200 pt-4 text-sm leading-relaxed text-neutral-500">
-                Not a transfer or a balance alert? It says so. Nothing readable? It switches to manual entry and keeps the
-                image attached.
+              {/* Không có link: app chỉ có màn đăng nhập, dẫn sang đó là ngõ cụt. Ghi "AI" chung,
+                  không nêu tên model (theo ý Bin 2026-11-23). */}
+              <p className="mt-5 font-mono text-xs uppercase tracking-wider text-neutral-500">
+                Next.js · Supabase · AI vision · <span className="whitespace-nowrap text-neutral-900">Sign-in only</span>
               </p>
             </div>
+          </div>
+
+          {/* 4 ô mới: điện thoại 2×2, từ md một hàng 4 */}
+          <section aria-labelledby="finance-new-title" className="mt-8 border-t-2 border-neutral-900 pt-6 sm:mt-10">
+            <h4 id="finance-new-title" className="font-mono text-xs font-bold uppercase tracking-widest text-brand">
+              New · Dec 2026
+            </h4>
+            <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4 md:gap-x-5">
+              {FINANCE_NEW.map((item) => (
+                <li key={item.key}>
+                  <div className="relative aspect-video overflow-hidden border-2 border-neutral-900 bg-[#f4f2ee]">
+                    <Image
+                      src={item.src}
+                      alt={item.alt}
+                      fill
+                      sizes="(min-width: 1152px) 250px, (min-width: 768px) 22vw, 45vw"
+                      className="object-cover"
+                    />
+                  </div>
+                  <h5 className="mt-2.5 text-base font-semibold leading-snug text-neutral-900">{item.title}</h5>
+                  <p className="mt-0.5 text-sm leading-relaxed text-neutral-600">{item.body}</p>
+                </li>
+              ))}
+            </ul>
           </section>
 
-          <FinanceFeatures />
+          <div className="mt-8 flex flex-col gap-2 border-t border-neutral-200 pt-5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-8">
+            <p className="font-mono text-xs uppercase tracking-widest text-neutral-500">Also in the app</p>
+            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-neutral-800 sm:gap-x-8">
+              {FINANCE_ALSO.map((name) => (
+                <li key={name}>{name}</li>
+              ))}
+            </ul>
+          </div>
         </article>
       </div>
     </section>
   )
 }
 
-// Lưới tính năng của Finance: ô Hóa đơn lớn (chữ + điện thoại), 4 ô tính năng mới có ảnh cắt,
-// dải chữ cuối cho tính năng cũ. lg: 3 cột (Hóa đơn chiếm 2), md: 2 cột, điện thoại: 1 cột.
-function FinanceFeatures() {
-  return (
-    <section aria-labelledby="finance-features-title" className="mt-10 border-t-2 border-neutral-900 pt-8">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
-        <h4 id="finance-features-title" className="text-2xl font-extrabold leading-tight tracking-tight text-neutral-900">
-          What&apos;s in the app
-        </h4>
-        <span className="bg-brand px-2 py-0.5 font-mono text-xs font-bold uppercase tracking-widest text-white">New · Dec 2026</span>
-      </div>
-
-      <ul className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {/* Hóa đơn: thay đổi lớn nhất nên ô rộng nhất. Nói rõ chỉ để theo dõi, không ghi sổ thu chi. */}
-        <li className="grid grid-cols-1 items-center gap-6 border-2 border-neutral-900 bg-white p-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,13rem)] md:col-span-2">
-          <div>
-            <NewLabel>Bills</NewLabel>
-            <h5 className="mt-2 text-xl font-extrabold leading-snug tracking-tight text-neutral-900">
-              A checklist for every month&apos;s bills
-            </h5>
-            <p className="mt-2 text-[15px] leading-relaxed text-neutral-600">
-              Loan payments and household bills, grouped the way you name them, with subtotals and what&apos;s left to
-              pay. Enter the card statement when it arrives, tick it once it&apos;s paid. Next month starts with the same
-              list.
-            </p>
-            <p className="mt-4 border-t border-neutral-200 pt-3 text-sm leading-relaxed text-neutral-600">
-              <span className="font-semibold text-neutral-900">Report only:</span> ticking &ldquo;Paid&rdquo; never adds a
-              transaction, so the ledger stays what you actually logged.
-            </p>
-          </div>
-          <div className="relative overflow-hidden border-2 border-neutral-900 bg-brand bg-[radial-gradient(rgba(255,255,255,0.16)_1px,transparent_1px)] bg-size-[16px_16px] px-[14%] py-[9%] sm:px-[10%] sm:py-[8%]">
-            <div className="mx-auto w-full max-w-52">
-              <PhoneFrame
-                src="/side/finance-bills-mobile.jpg"
-                alt="Finance Tracker bills for December: totals paid and left, a progress bar, and a checklist grouped into bank and household with subtotals, sample amounts"
-                sizes="(min-width: 640px) 170px, 60vw"
-              />
-            </div>
-          </div>
-        </li>
-
-        {FINANCE_NEW_FEATURES.map((feature) => (
-          <li key={feature.key} className="flex flex-col border-2 border-neutral-900 bg-white p-4">
-            {/* Ảnh cắt cao thấp khác nhau: khung 4:3 giữ lưới thẳng hàng, ghim mép trên */}
-            <div className="relative aspect-[4/3] overflow-hidden border border-neutral-900 bg-[#f4f2ee]">
-              <Image
-                src={feature.src}
-                alt={feature.alt}
-                fill
-                sizes="(min-width: 1152px) 330px, (min-width: 768px) 45vw, 90vw"
-                className="object-cover object-top"
-              />
-            </div>
-            <NewLabel className="mt-4" />
-            <h5 className="mt-1.5 text-lg font-semibold leading-snug text-neutral-900">{feature.title}</h5>
-            <p className="mt-1 text-sm leading-relaxed text-neutral-600">{feature.body}</p>
-          </li>
-        ))}
-
-        <li className="border-2 border-neutral-900 bg-neutral-50 p-5 md:col-span-2 lg:col-span-3">
-          <p className="font-mono text-xs uppercase tracking-widest text-neutral-500">Also in the app</p>
-          <ul className="mt-3 grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
-            {FINANCE_FEATURES.map((feature) => (
-              <li key={feature.title} className="border-t-2 border-neutral-900 pt-2.5">
-                <p className="text-sm font-semibold text-neutral-900">{feature.title}</p>
-                <p className="mt-1 text-sm leading-relaxed text-neutral-600">{feature.body}</p>
-              </li>
-            ))}
-          </ul>
-        </li>
-      </ul>
-    </section>
-  )
-}
-
-// Nhãn "New" (kèm tên tính năng nếu có) trên các ô tính năng mới
-function NewLabel({children, className = ''}: {children?: string; className?: string}) {
-  return (
-    <p className={`font-mono text-xs font-bold uppercase tracking-widest text-brand ${className}`}>
-      New{children && ` · ${children}`}
-    </p>
-  )
-}
 
 // Ảnh chụp Finance Tracker trong khung thiết bị dựng bằng CSS, theo da "giấy" của site: nền
 // sân khấu xanh brand (cùng tông ảnh bìa case study), thân máy màu giấy viền mực 2px, bóng cứng.
@@ -516,22 +427,6 @@ function PhoneFrame({src, alt, sizes}: {src: string; alt: string; sizes: string}
       <div className="relative overflow-hidden rounded-[10.5%/5%] border border-neutral-900 bg-[#f4f2ee] pt-[10%]">
         <span aria-hidden="true" className="absolute left-1/2 top-[1.8%] h-[2.4%] w-[28%] -translate-x-1/2 rounded-full bg-neutral-900" />
         <Image src={src} alt={alt} width={780} height={1482} sizes={sizes} className="h-auto w-full" />
-      </div>
-    </div>
-  )
-}
-
-// Ảnh màn "Giao dịch mới": chọn Tiền vào / Tiền ra rồi thả ảnh để scan. Cùng sân khấu xanh với
-// khối ảnh phía trên để hai khối nhìn là một bộ.
-function ScanPreview() {
-  return (
-    <div className="relative overflow-hidden border-2 border-neutral-900 bg-brand bg-[radial-gradient(rgba(255,255,255,0.16)_1px,transparent_1px)] bg-size-[16px_16px] px-[14%] py-[9%]">
-      <div className="mx-auto w-full max-w-56">
-        <PhoneFrame
-          src="/side/finance-scan-mobile.jpg"
-          alt="Finance Tracker new transaction screen: choose money in or money out, then drop or pick a transfer screenshot to scan"
-          sizes="(min-width: 1024px) 224px, 60vw"
-        />
       </div>
     </div>
   )
