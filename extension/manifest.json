@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Lofi Pixel Cafe",
   "short_name": "Pixel Cafe",
-  "description": "Nhạc lofi của quán cà phê pixel applebin.me/chill ngay trên thanh công cụ — đóng ô vẫn phát.",
+  "description": "Nhạc lofi của quán cà phê pixel applebin.me/chill: bấm trên thanh công cụ hoặc ghim bên cạnh trang — đóng ô vẫn phát.",
   "version": "0.2.0",
   "minimum_chrome_version": "116",
   "icons": {

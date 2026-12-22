@@ -2,7 +2,8 @@
 //   node extension/store/src/render.mjs
 //
 // 1. Mở Chrome headless, nạp extension/dist (build trước bằng `npm --prefix extension run build`),
-//    bật mưa + bấm phát, chụp popup thật ở ×2 → popup@2x.png
+//    bật mưa + bấm phát, chụp popup thật ở ×2 → popup@2x.png, rồi chụp bảng bên (panel.html)
+//    đang phát cùng bài → panel@2x.png
 // 2. Chụp 4 bố cục HTML ở đúng cỡ Store yêu cầu, rồi bỏ kênh alpha (Store chỉ nhận
 //    JPEG hoặc PNG 24-bit) bằng Python Pillow
 //
@@ -23,6 +24,7 @@ const PORT = 9333
 const JOBS = [
   ['shot1', 1280, 800, 'screenshot-1-1280x800.png'],
   ['shot2', 1280, 800, 'screenshot-2-1280x800.png'],
+  ['shot3', 1280, 800, 'screenshot-3-1280x800.png'],
   ['small', 440, 280, 'small-promo-440x280.png'],
   ['marquee', 1400, 560, 'marquee-1400x560.png'],
 ]
@@ -82,6 +84,9 @@ try {
   await sleep(12000)
   const h = await ev(p, `Math.ceil(document.querySelector('.popup').getBoundingClientRect().height)`)
   await shot(p, join(here, 'popup@2x.png'), 360, h)
+  const panel = await open(`chrome-extension://${ext.id}/panel.html`, 400, 640, 2)
+  await sleep(2500)
+  await shot(panel, join(here, 'panel@2x.png'), 400, 640)
   console.log('popup:', await ev(p, `title.textContent + ' ' + pos.textContent`))
 
   // 2. Bốn bố cục

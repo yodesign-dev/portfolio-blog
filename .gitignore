@@ -51,3 +51,4 @@ next-env.d.ts
 /extension/node_modules
 /extension/*.zip
 /extension/store/src/popup@2x.png
+/extension/store/src/panel@2x.png
