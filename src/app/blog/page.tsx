@@ -7,6 +7,7 @@ import {getDictionary, type Locale} from '@/lib/i18n'
 import {pageMetadata} from '@/lib/site'
 import {getMediumPosts, MEDIUM_URL, type MediumPost} from '@/lib/medium'
 import {formatViews} from '@/lib/post-format'
+import {groupTranslations, postHref, type PostGroup} from '@/lib/post-translations'
 
 export const revalidate = 60
 
@@ -29,11 +30,13 @@ type Post = {
   viewCount?: number
   excerpt?: string
   author?: string
+  matchesTag: boolean
 }
 
-async function getPosts(tag?: string): Promise<Post[]> {
-  const tagFilter = tag ? ' && $tag in tags' : ''
-  const query = `*[_type == "post" && isCaseStudy != true${tagFilter}] | order(publishedAt desc) {
+// Lấy mọi bài rồi mới lọc theo tag (matchesTag): lọc ngay trong query thì bản dịch không có tag đó bị
+// mất, mục hai ngôn ngữ không còn đủ cặp
+async function getPosts(tag?: string): Promise<PostGroup<Post>[]> {
+  const query = `*[_type == "post" && isCaseStudy != true] | order(publishedAt desc) {
     _id,
     title,
     slug,
@@ -42,10 +45,12 @@ async function getPosts(tag?: string): Promise<Post[]> {
     tags,
     viewCount,
     excerpt,
-    author
+    author,
+    "matchesTag": $tag == '' || coalesce($tag in tags, false)
   }`
   const params = {tag: tag ?? ''}
-  return sanityFetch<Post[]>({query, params, revalidate})
+  const posts = await sanityFetch<Post[]>({query, params, revalidate})
+  return groupTranslations(posts, (post) => post.matchesTag)
 }
 
 async function getAllTags(): Promise<string[]> {
@@ -124,12 +129,12 @@ export default async function BlogPage({
           <EmptyWriting locale={locale} />
         ) : (
           <div>
-            <FeaturedPost post={posts[0]} locale={locale} viewsSuffix={t.common.viewsSuffix} />
+            <FeaturedPost {...posts[0]} locale={locale} viewsSuffix={t.common.viewsSuffix} />
 
             {posts.length > 1 && (
               <div className="mt-4 border-t border-neutral-200">
-                {posts.slice(1).map((post) => (
-                  <PostRow key={post._id} post={post} locale={locale} viewsSuffix={t.common.viewsSuffix} />
+                {posts.slice(1).map((group) => (
+                  <PostRow key={group.post._id} {...group} locale={locale} viewsSuffix={t.common.viewsSuffix} />
                 ))}
               </div>
             )}
@@ -140,13 +145,47 @@ export default async function BlogPage({
   )
 }
 
-function FeaturedPost({post, locale, viewsSuffix}: {post: Post; locale: Locale; viewsSuffix: string}) {
+type PostItemProps = PostGroup<Post> & {locale: Locale; viewsSuffix: string}
+
+// Tiêu đề là link, vùng bấm phủ cả mục (after:inset-0 theo khung `relative` của mục). Không bọc cả mục
+// trong <Link> vì bài hai ngôn ngữ có thêm link riêng cho từng bản, link lồng link là HTML sai.
+const TITLE_LINK = 'after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-brand'
+
+// Bài có cả hai bản: một dòng chữ nói rõ có thể chọn ngôn ngữ (chỉ có nút thì dễ nhầm với tag), rồi mỗi
+// ngôn ngữ một link nằm trên vùng bấm chung của mục
+function LanguageLinks({id, languages}: {id: string; languages: PostGroup<Post>['languages']}) {
+  if (languages.length === 0) return null
+  const labelId = `languages-${id}`
+  return (
+    <div className="relative z-10 mt-3 flex w-fit flex-wrap items-center gap-x-3 gap-y-2">
+      <p id={labelId} className="text-sm text-neutral-600">
+        Read this article in
+      </p>
+      <ul aria-labelledby={labelId} className="flex flex-wrap gap-2">
+        {languages.map(({code, label, href}) => (
+          <li key={code}>
+            <Link
+              href={href}
+              hrefLang={code}
+              lang={code}
+              className="inline-flex items-center border-2 border-neutral-300 px-2.5 py-0.5 text-xs font-semibold text-neutral-600 transition hover:border-neutral-900 hover:text-neutral-900 touch:min-h-11 touch:px-4"
+            >
+              {label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function FeaturedPost({post, languages, locale, viewsSuffix}: PostItemProps) {
   const imageUrl = post.mainImage
     ? urlFor(post.mainImage)?.width(1200).height(800).fit('crop').url()
     : null
 
   return (
-    <Link href={`/blog/${post.slug.current}`} className="group block">
+    <div className="group relative">
       <div className="flex flex-col gap-6 md:flex-row md:items-center">
         <div className="overflow-hidden border-2 border-neutral-900 bg-neutral-100 shadow-hard md:w-1/2">
           {imageUrl ? (
@@ -178,7 +217,9 @@ function FeaturedPost({post, locale, viewsSuffix}: {post: Post; locale: Locale; 
           )}
 
           <h2 className="mt-3 text-2xl font-bold leading-snug tracking-tight text-neutral-900 transition-colors group-hover:text-brand sm:text-3xl">
-            {post.title}
+            <Link href={postHref(post)} className={TITLE_LINK}>
+              {post.title}
+            </Link>
           </h2>
 
           {post.excerpt && (
@@ -190,22 +231,21 @@ function FeaturedPost({post, locale, viewsSuffix}: {post: Post; locale: Locale; 
               .filter(Boolean)
               .join(' · ')}
           </p>
+
+          <LanguageLinks id={post._id} languages={languages} />
         </div>
       </div>
-    </Link>
+    </div>
   )
 }
 
-function PostRow({post, locale, viewsSuffix}: {post: Post; locale: Locale; viewsSuffix: string}) {
+function PostRow({post, languages, locale, viewsSuffix}: PostItemProps) {
   const imageUrl = post.mainImage
     ? urlFor(post.mainImage)?.width(240).height(240).fit('crop').url()
     : null
 
   return (
-    <Link
-      href={`/blog/${post.slug.current}`}
-      className="group flex items-start gap-5 border-b border-neutral-200 py-6 last:border-0"
-    >
+    <div className="group relative flex items-start gap-5 border-b border-neutral-200 py-6 last:border-0">
       <div className="hidden h-20 w-20 shrink-0 overflow-hidden border-2 border-neutral-900 bg-neutral-100 sm:block">
         {imageUrl ? (
           <Image
@@ -235,7 +275,9 @@ function PostRow({post, locale, viewsSuffix}: {post: Post; locale: Locale; views
         )}
 
         <h3 className="text-base font-semibold leading-snug text-neutral-900 transition-colors group-hover:text-brand">
-          {post.title}
+          <Link href={postHref(post)} className={TITLE_LINK}>
+            {post.title}
+          </Link>
         </h3>
 
         {post.excerpt && (
@@ -249,8 +291,10 @@ function PostRow({post, locale, viewsSuffix}: {post: Post; locale: Locale; views
             .filter(Boolean)
             .join(' · ')}
         </p>
+
+        <LanguageLinks id={post._id} languages={languages} />
       </div>
-    </Link>
+    </div>
   )
 }
 

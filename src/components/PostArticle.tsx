@@ -15,6 +15,7 @@ import {ImpactStats, type ImpactMetric} from '@/components/ImpactStats'
 import {ReadingProgress, TocRail} from '@/components/ArticleNav'
 import {ZoomableImage} from '@/components/ZoomableImage'
 import {buildToc, formatViews, type TocItem} from '@/lib/post-format'
+import {groupTranslations} from '@/lib/post-translations'
 
 // Bài có từ ngần này mục trở lên mới hiện mục lục — 1-2 mục thì mục lục chỉ
 // là nhiễu, cuộn là thấy hết.
@@ -50,9 +51,11 @@ const POST_QUERY = `*[_type == "post" && slug.current == $slug][0]{
   "more": *[
     _type == "post" &&
     _id != ^._id &&
+    slug.current != ^.slug.current + "-vi" &&
+    slug.current + "-vi" != ^.slug.current &&
     coalesce(isCaseStudy, false) == coalesce(^.isCaseStudy, false) &&
     !defined(externalUrl)
-  ] | order(publishedAt desc)[0...2]{_id, title, slug, isCaseStudy, excerpt, publishedAt}
+  ] | order(publishedAt desc)[0...4]{_id, title, slug, isCaseStudy, excerpt, publishedAt}
 }`
 
 export type Post = {
@@ -433,6 +436,9 @@ export function PostArticle({post}: {post: Post}) {
     ? {href: '/work', label: '← Back to Work'}
     : {href: '/blog', label: '← Back to Writing'}
 
+  // Bài hai ngôn ngữ chỉ gợi ý một lần (bản dịch của chính bài này đã loại trong POST_QUERY)
+  const more = groupTranslations(post.more ?? []).slice(0, 2)
+
   const {items: tocAll, idByKey} = buildToc(post.body)
   const toc = tocAll.length >= TOC_MIN_ITEMS ? tocAll : []
   const hasToc = toc.length > 0
@@ -540,13 +546,13 @@ export function PostArticle({post}: {post: Post}) {
               </div>
             </article>
 
-            {post.more && post.more.length > 0 && (
+            {more.length > 0 && (
               <aside className="mt-16 border-t border-neutral-200 pt-10">
                 <h2 className="font-mono text-xs uppercase tracking-widest text-neutral-500">
                   {post.isCaseStudy ? 'More case studies' : 'Keep reading'}
                 </h2>
                 <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
-                  {post.more.map((item) => (
+                  {more.map(({post: item}) => (
                     <li key={item._id}>
                       <Link
                         href={postPath(item)}

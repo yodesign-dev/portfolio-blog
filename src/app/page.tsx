@@ -11,6 +11,7 @@ import { Testimonials } from '@/components/Testimonials'
 import { BehanceCard } from '@/components/BehanceArchive'
 import { getBehanceProjects, showcaseNote, withoutCaseStudies } from '@/lib/behance'
 import { getMediumPosts } from '@/lib/medium'
+import { groupTranslations, postHref } from '@/lib/post-translations'
 import Hero31 from '@/components/originkit/hero-31' // 1. Đổi đường dẫn import sang Hero 31
 
 export const revalidate = 60
@@ -18,8 +19,9 @@ export const revalidate = 60
 // Bài Medium đã thành case study trên site thì không đưa ra trang chủ (vẫn có ở /blog)
 const HOME_WRITING_SKIP = ['freemium-for-recruiter', 'onboarding-friction']
 
-// Trang chủ chỉ lấy bài Writing (case study đã có section Work riêng).
-const POSTS_QUERY = `*[_type == "post" && isCaseStudy != true] | order(publishedAt desc)[0...3] {
+// Trang chủ chỉ lấy bài Writing (case study đã có section Work riêng). Lấy 6 để còn đủ 3 mục sau khi
+// gộp bài hai ngôn ngữ (groupTranslations).
+const POSTS_QUERY = `*[_type == "post" && isCaseStudy != true] | order(publishedAt desc)[0...6] {
   _id,
   title,
   slug,
@@ -137,12 +139,13 @@ export default async function HomePage() {
   // thành thẻ trông rối)
   const writing =
     posts.length > 0
-      ? posts.slice(0, 3).map((post) => ({
+      ? groupTranslations(posts).slice(0, 3).map(({post, languages}) => ({
           key: post._id,
-          href: `/blog/${post.slug.current}`,
+          href: postHref(post),
           title: post.title,
           date: post.publishedAt,
           source: null,
+          languages: languages.map((language) => language.label).join(', '),
         }))
       : mediumPosts.filter((post) => !HOME_WRITING_SKIP.some((word) => post.link.includes(word))).slice(0, 3).map((post) => ({
           key: post.link,
@@ -150,6 +153,7 @@ export default async function HomePage() {
           title: post.title,
           date: post.publishedAt,
           source: 'Medium',
+          languages: '',
         }))
 
   // Case study mới nhất → tên + link của frame "Hi-fi" trên hero (frame vẽ
@@ -237,6 +241,7 @@ export default async function HomePage() {
                   </span>
                   <span className="shrink-0 text-sm text-neutral-400 sm:text-right">
                     {item.source && `${item.source} · `}
+                    {item.languages && `${item.languages} · `}
                     {formatDate(item.date)}
                   </span>
                 </>
