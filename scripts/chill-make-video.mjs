@@ -25,7 +25,17 @@ import {promisify} from 'node:util'
 const run = promisify(execFile)
 const FFMPEG = process.env.FFMPEG || 'ffmpeg'
 const SITE = 'https://applebin.me/chill'
-const STATION_NAME = {acoustic: 'Café Acoustic', focus: 'Deep Focus', sax: 'Sax Lounge', lofi: 'Lo-fi', study: 'Study Beats'}
+const STATION_NAME = {
+  noel: 'Christmas Café',
+  acoustic: 'Café Acoustic',
+  focus: 'Deep Focus',
+  night: 'Night & Sleep',
+  sax: 'Sax Lounge',
+  throwback: '2000s Throwback',
+  memories: 'Memories',
+  lofi: 'Lo-fi',
+  study: 'Study Beats',
+}
 
 const args = process.argv.slice(2)
 const opt = (name, fallback) => {

@@ -7,10 +7,11 @@
 //   node scripts/chill-mix-audio.mjs --station study,focus --minutes 100 --repeat
 //
 // Tuỳ chọn:
-//   --station <id[,id]|all>  acoustic, focus, sax, lofi, study (mặc định lofi)
+//   --station <id[,id]|all>  noel, acoustic, focus, night, sax, throwback, memories, lofi, study (mặc định lofi)
 //   --minutes <n>            dừng khi đủ n phút. Thiếu bài thì báo lỗi, trừ khi có --repeat
 //   --repeat                 cho phép lặp lại bài khi thiếu (không lặp 2 bài liền nhau)
 //   --shuffle [--seed <n>]   trộn thứ tự (cùng seed = cùng thứ tự); mặc định theo thứ tự Studio
+//   --order <file>           mỗi dòng một id/tên bài, xếp lên trước; bài còn lại theo thứ tự Studio
 //   --fade <giây>            độ dài chồng mờ giữa 2 bài (mặc định 4)
 //   --out <đường dẫn>        không có đuôi; ra <out>.m4a và <out>.json (mặc định .chill-video/<trạm>)
 //
@@ -19,7 +20,7 @@
 
 import {execFile} from 'node:child_process'
 import {existsSync} from 'node:fs'
-import {mkdir, writeFile} from 'node:fs/promises'
+import {mkdir, readFile, writeFile} from 'node:fs/promises'
 import path from 'node:path'
 import {promisify} from 'node:util'
 
@@ -27,7 +28,9 @@ const run = promisify(execFile)
 const FFMPEG = process.env.FFMPEG || 'ffmpeg'
 const PROJECT = process.env.NEXT_PUBLIC_SANITY_PROJECT_ID || '9os2xcca'
 const DATASET = process.env.NEXT_PUBLIC_SANITY_DATASET || 'production'
-const STATIONS = ['acoustic', 'focus', 'sax', 'lofi', 'study']
+// Thứ tự như tab trên trang. --station all chỉ lấy 5 trạm gốc (không Noel, Sleep, 2000s, Memories có lời)
+const STATIONS = ['noel', 'acoustic', 'focus', 'night', 'sax', 'throwback', 'memories', 'lofi', 'study']
+const ALL = ['acoustic', 'focus', 'sax', 'lofi', 'study']
 const ROOT = '.chill-video'
 
 // --- tham số ---
@@ -38,7 +41,7 @@ const opt = (name, fallback) => {
   return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : fallback
 }
 const stationArg = opt('station', 'lofi')
-const wanted = stationArg === 'all' ? STATIONS : stationArg.split(',').map((s) => s.trim())
+const wanted = stationArg === 'all' ? ALL : stationArg.split(',').map((s) => s.trim())
 const bad = wanted.filter((s) => !STATIONS.includes(s))
 if (bad.length) fail(`Trạm không có: ${bad.join(', ')}. Chọn trong: ${STATIONS.join(', ')}, all`)
 const minutes = opt('minutes') ? Number(opt('minutes')) : null
@@ -61,6 +64,20 @@ function shuffled(list, seed) {
     ;[a[i], a[j]] = [a[j], a[i]]
   }
   return a
+}
+
+// --order <file>: mỗi dòng một id hoặc tên bài, xếp lên trước theo đúng thứ tự đó; bài không có
+// trong file đi sau, giữ thứ tự Studio. Dòng trống và dòng bắt đầu bằng # bỏ qua
+async function byOrderFile(list, file) {
+  const lines = (await readFile(file, 'utf8')).split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
+  const first = []
+  for (const line of lines) {
+    const t = list.find((x) => x.id === line || x.title === line)
+    if (!t) fail(`--order: không có bài "${line}" trong trạm ${stationArg}`)
+    if (first.includes(t)) fail(`--order: bài "${line}" ghi 2 lần`)
+    first.push(t)
+  }
+  return [...first, ...list.filter((t) => !first.includes(t))]
 }
 
 const clock = (sec) => {
@@ -141,7 +158,7 @@ async function main() {
   // Giữ thứ tự trạm như trên trang (acoustic → focus → sax → lofi → study)
   all.sort((a, b) => STATIONS.indexOf(a.station) - STATIONS.indexOf(b.station))
   if (!all.length) fail(`Không có bài nào cho trạm ${stationArg}`)
-  const ordered = flag('shuffle') ? shuffled(all, Number(opt('seed', '1'))) : all
+  const ordered = opt('order') ? await byOrderFile(all, opt('order')) : flag('shuffle') ? shuffled(all, Number(opt('seed', '1'))) : all
 
   console.log(`Tải ${ordered.length} bài…`)
   const pool = []
