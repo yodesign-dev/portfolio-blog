@@ -112,13 +112,13 @@ const cafeLinkClass =
 // 4 số của Finance, cùng kiểu dải số của quán. Khác quán: số GHI TAY, không đọc từ database
 // của app (nối site công khai vào đó là phải để khoá truy cập ở đây, và số giao dịch thật là
 // thói quen chi tiêu riêng). Nguồn từng số, sửa khi app đổi:
-// - ~10s mỗi lần scan ảnh: CHƯA ĐO, lấy từ câu "about 10 seconds" cũ. Bin thấy nhanh hơn nhiều →
-//   cần đo thật (log thời gian ở app/api/scan của finance) rồi sửa. Nhãn không ghi "AI" (ý Bin)
+// - 3–4s mỗi lần scan ảnh: log Vercel của /api/scan, 12 lần trong 12/2026 mất 2,6–6,0s, giữa
+//   là 4,4s, chưa tính lúc tải ảnh lên. Nhãn không ghi "AI" (ý Bin)
 // - 16 danh mục: lib/ledger/categories.ts (10 chi + 6 thu)
 // - 40+ ngân hàng: danh sách dự phòng VN_BANKS_FALLBACK có 40, API VietQR còn nhiều hơn
 // - 31 lần cập nhật: commit "added:" / "updated:" trong repo finance, 09/2026 → 17/12/2026
 const FINANCE_STATS = [
-  {value: 10, prefix: '~', unit: 's', label: 'image scan'},
+  {range: '3–4', spoken: '3 to 4', unit: 's', label: 'image scan'},
   {value: 16, label: 'categories'},
   {value: 40, suffix: '+', label: 'banks'},
   {value: 31, label: 'updates'},
@@ -312,16 +312,17 @@ export async function SideProjects() {
                   <div key={stat.label} className="flex flex-col-reverse justify-end">
                     <dt className="text-sm text-neutral-500">{stat.label}</dt>
                     <dd className="whitespace-nowrap text-[28px] font-extrabold leading-[1.1] tracking-[-0.04em] text-neutral-900 sm:text-3xl lg:text-4xl">
-                      {/* "~" đọc thành "tilde" → giấu đi, trình đọc màn hình nghe "about 10" */}
-                      {stat.prefix && (
+                      {/* Khoảng số đứng yên: chạy đếm sẽ hiện "3–0", "3–1". Trình đọc màn hình nghe "3 to 4" */}
+                      {stat.value !== undefined ? (
+                        <CountUp value={stat.value} />
+                      ) : (
                         <>
-                          <span aria-hidden="true">{stat.prefix}</span>
-                          <span className="sr-only">about </span>
+                          <span aria-hidden="true">{stat.range}</span>
+                          <span className="sr-only">{stat.spoken}</span>
                         </>
                       )}
-                      <CountUp value={stat.value} />
                       {stat.suffix}
-                      {/* Đơn vị nhỏ hơn số: "~10s" cỡ to không vừa cột trên điện thoại */}
+                      {/* Đơn vị nhỏ hơn số: "3–4s" cỡ to không vừa cột trên điện thoại */}
                       {stat.unit && <span className="ml-0.5 text-lg tracking-normal lg:text-xl">{stat.unit}</span>}
                     </dd>
                   </div>
