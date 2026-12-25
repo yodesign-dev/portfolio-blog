@@ -44,6 +44,7 @@ export default defineType({
     defineField({name: 'favOpen', title: 'Bài của tôi (thả tim bài, phát lặp 1 bài)', type: 'boolean', initialValue: false}),
     defineField({name: 'stationGridOpen', title: 'Lưới trạm nhạc (thấy hết mọi trạm, không cuộn ngang)', type: 'boolean', initialValue: false}),
     defineField({name: 'musicPixelOpen', title: 'Nhạc kiểu pixel (đĩa than quay, thanh tua cột sóng, tim pixel)', type: 'boolean', initialValue: false}),
+    defineField({name: 'realTimeOpen', title: 'Sáng, chiều, tối theo giờ thật', type: 'boolean', initialValue: false}),
     defineField({name: 'tripOpen', title: 'Mèo đi chơi xa (bưu thiếp)', type: 'boolean', initialValue: false}),
     defineField({name: 'tripPhins', title: 'Số phin trong ngày để mèo muốn đi', type: 'number', initialValue: 3, validation: (rule) => rule.integer().min(1).max(8)}),
     defineField({name: 'phinMoodOpen', title: 'Hỏi tâm trạng sau phin (một chạm là có mẩu trong sổ)', type: 'boolean', initialValue: false}),

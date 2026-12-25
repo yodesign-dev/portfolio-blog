@@ -23,13 +23,13 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {themeColor: '#16131a'}
 
 export default async function ChillPage() {
-  const {lives, seasons, tracks, destinations, updates, shelfOn, playCountsOn, questOn, catToyOn, seatPickOn, streetMotionOn, stringLightsOn, sketchOn, miniPlayerOn, facadeOn, highlandOn, xomFxOn, marketOn, sleepTimerOn, favOn, musicPixelOn, stationGridOn, brewDeskOn, welcomeObOn, compactOn, focusLiteOn, focusTidyOn, donateNudgeOn, tripOn, tripPhins, catTalkOn, phinMoodOn, tetCardOn, tetRoomOn, greetCardOn} = await getChillContent(revalidate)
+  const {lives, seasons, tracks, destinations, updates, shelfOn, playCountsOn, questOn, catToyOn, seatPickOn, streetMotionOn, stringLightsOn, sketchOn, miniPlayerOn, facadeOn, highlandOn, xomFxOn, marketOn, sleepTimerOn, realTimeOn, favOn, musicPixelOn, stationGridOn, brewDeskOn, welcomeObOn, compactOn, focusLiteOn, focusTidyOn, donateNudgeOn, tripOn, tripPhins, catTalkOn, phinMoodOn, tetCardOn, tetRoomOn, greetCardOn} = await getChillContent(revalidate)
   return (
     <>
       {/* Trước ChillRoom: phải bắt được cú bấm ngay khi nút màn chào vừa hiện (EarlyTap.tsx).
           Màn chào cũ không có data-ob-goal nên script không làm gì */}
       <EarlyTap />
-      <ChillRoom lives={lives} seasons={seasons} tracks={tracks} destinations={destinations} updates={updates} shelfOn={shelfOn} playCountsOn={playCountsOn} questOn={questOn} catToyOn={catToyOn} seatPickOn={seatPickOn} streetMotionOn={streetMotionOn} stringLightsOn={stringLightsOn} sketchOn={sketchOn} miniPlayerOn={miniPlayerOn} facadeOn={facadeOn} highlandOn={highlandOn} xomFxOn={xomFxOn} marketOn={marketOn} sleepTimerOn={sleepTimerOn} favOn={favOn} musicPixelOn={musicPixelOn} stationGridOn={stationGridOn} brewDeskOn={brewDeskOn} welcomeObOn={welcomeObOn} compactOn={compactOn} focusLiteOn={focusLiteOn} focusTidyOn={focusTidyOn} donateNudgeOn={donateNudgeOn} tripOn={tripOn} tripPhins={tripPhins} catTalkOn={catTalkOn} phinMoodOn={phinMoodOn} tetCardOn={tetCardOn} greetCardOn={greetCardOn} tetRoomOn={tetRoomOn} />
+      <ChillRoom lives={lives} seasons={seasons} tracks={tracks} destinations={destinations} updates={updates} shelfOn={shelfOn} playCountsOn={playCountsOn} questOn={questOn} catToyOn={catToyOn} seatPickOn={seatPickOn} streetMotionOn={streetMotionOn} stringLightsOn={stringLightsOn} sketchOn={sketchOn} miniPlayerOn={miniPlayerOn} facadeOn={facadeOn} highlandOn={highlandOn} xomFxOn={xomFxOn} marketOn={marketOn} sleepTimerOn={sleepTimerOn} realTimeOn={realTimeOn} favOn={favOn} musicPixelOn={musicPixelOn} stationGridOn={stationGridOn} brewDeskOn={brewDeskOn} welcomeObOn={welcomeObOn} compactOn={compactOn} focusLiteOn={focusLiteOn} focusTidyOn={focusTidyOn} donateNudgeOn={donateNudgeOn} tripOn={tripOn} tripPhins={tripPhins} catTalkOn={catTalkOn} phinMoodOn={phinMoodOn} tetCardOn={tetCardOn} greetCardOn={greetCardOn} tetRoomOn={tetRoomOn} />
     </>
   )
 }

@@ -52,6 +52,7 @@ import {CARDS, CARD_WAIT_MS, GreetingCard, dueCard, loadCardArt, rememberClosed,
 import {LiveBadge} from './LiveBadge'
 import {LAYOUT_ALL, LAYOUT_GROUPS, LAYOUT_MIN, LAYOUT_NEW, autoOpen, loadLayout, saveLayout, setAll, setGroup, type Layout, type LayoutGroup, type LayoutState} from './layout'
 import {DonateBreakNotice, TidyChatNotice, TidyToldNotice, loadTidy, saveTidy, type TidyPrefs} from './FocusTidy'
+import {clockParam, dayTime} from './day-time'
 import {DonateButton, canBreakNudge, gaveRecently, loadNudge, saveNudge, type NudgeState} from './DonateNudge'
 import type {ChillLive} from './live'
 import {loadMe, onMeChange} from './identity'
@@ -193,7 +194,10 @@ type Prefs = {
   ambience: number
   // Bản trộn âm nền riêng (mix.ts); null / chưa có = theo cảnh
   mix?: Mix | null
+  // Buổi khách tự chọn. Quán theo giờ thật (realTimeOpen) thì timeAuto = có đi theo giờ không; chưa có
+  // timeAuto (lưu trước khi có tính năng) thì chỉ Chiều / Tối là chắc chắn khách đã tự chọn
   time: TimeOfDay
+  timeAuto?: boolean
   weather: Weather
   shuffle: boolean
   // Phát lặp 1 bài (chỉ dùng khi bật Bài của tôi — favOpen)
@@ -288,6 +292,7 @@ export function ChillRoom({
   marketOn = false,
   xomFxOn = false,
   sleepTimerOn = false,
+  realTimeOn = false,
   favOn = false,
   musicPixelOn = false,
   stationGridOn = false,
@@ -346,6 +351,8 @@ export function ChillRoom({
   // Hẹn giờ tắt nhạc 15/30/60/90 phút (Studio "Chill · Cài đặt"), mặc định tắt.
   // ?sleep=1 / ?sleep=0 trên URL ghi đè để thử
   sleepTimerOn?: boolean
+  // Buổi sáng / chiều / tối theo giờ máy khách (công tắc Studio realTimeOpen; ?clock=1 / 0 / 22h)
+  realTimeOn?: boolean
   // Bài của tôi: thả tim bài, tab "Của tôi", phát lặp 1 bài (Studio "Chill · Cài đặt"), mặc
   // định tắt. ?fav=1 / ?fav=0 trên URL ghi đè. Xem favs.ts
   favOn?: boolean
@@ -485,7 +492,27 @@ export function ChillRoom({
   const lang = useLang()
 
   const [loaded, setLoaded] = useState(false)
-  const [time, setTime] = useState<TimeOfDay>('morning')
+  // Buổi ngoài cửa sổ: theo giờ thật của máy khách (day-time.ts), hoặc buổi khách chọn trong Cài đặt
+  const [timePick, setTimePick] = useState<TimeOfDay>('morning')
+  const [timeAuto, setTimeAuto] = useState<boolean | undefined>(undefined)
+  const [clockFlag, setClockFlag] = useState(false)
+  const [timeReal, setTimeReal] = useState<TimeOfDay>('morning')
+  const timeFollows = clockFlag && (timeAuto ?? timePick === 'morning')
+  const time = timeFollows ? timeReal : timePick
+  useEffect(() => {
+    const {on, hour} = clockParam(window.location.search)
+    const read = () => setTimeReal(dayTime(hour ?? new Date().getHours()))
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- đọc URL và đồng hồ sau khi hydrate
+    setClockFlag(on ?? realTimeOn)
+    read()
+    // Qua mốc giờ lúc khách đang ngồi, hoặc mở lại tab để sẵn từ sáng → cảnh tự chuyển
+    const id = window.setInterval(read, 30_000)
+    document.addEventListener('visibilitychange', read)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', read)
+    }
+  }, [realTimeOn])
   const [weather, setWeather] = useState<Weather>('clear')
   const [index, setIndex] = useState(0)
   const [started, setStarted] = useState(false)
@@ -934,7 +961,8 @@ export function ChillRoom({
     if (typeof prefs.volume === 'number') setVolume(prefs.volume)
     if (typeof prefs.ambience === 'number') setAmbience(prefs.ambience)
     setMix(parseMix(prefs.mix))
-    if (prefs.time && ['morning', 'afternoon', 'night'].includes(prefs.time)) setTime(prefs.time)
+    if (prefs.time && ['morning', 'afternoon', 'night'].includes(prefs.time)) setTimePick(prefs.time)
+    if (typeof prefs.timeAuto === 'boolean') setTimeAuto(prefs.timeAuto)
     if (prefs.weather && ['clear', 'rain', 'mist'].includes(prefs.weather)) setWeather(prefs.weather)
     if (typeof prefs.shuffle === 'boolean') setShuffle(prefs.shuffle)
     if (typeof prefs.repeat === 'boolean') setRepeatOne(prefs.repeat)
@@ -1069,7 +1097,8 @@ export function ChillRoom({
       volume,
       ambience,
       mix,
-      time,
+      time: timePick,
+      timeAuto,
       weather,
       shuffle,
       repeat: repeatOne,
@@ -1087,7 +1116,7 @@ export function ChillRoom({
     } catch {
       // Chế độ ẩn danh / chặn storage — bỏ qua, trang vẫn chạy bình thường
     }
-  }, [loaded, track.id, volume, ambience, mix, time, weather, shuffle, repeatOne, station, dest.id, travel, theme, seat, panelTab, zen, groupWall])
+  }, [loaded, track.id, volume, ambience, mix, timePick, timeAuto, weather, shuffle, repeatOne, station, dest.id, travel, theme, seat, panelTab, zen, groupWall])
 
   // Vòng lặp vẽ cảnh, giới hạn ~30fps cho nhẹ máy
   useEffect(() => {
@@ -2596,7 +2625,8 @@ export function ChillRoom({
     const id = window.setInterval(() => {
       const now = new Date()
       const h = now.getHours()
-      const dark = time === 'night' || h >= 21 || h < 4
+      // Cảnh tự sang Tối từ 18 giờ thì chưa tính là khuya, đợi 21 giờ. Khách tự chọn Tối thì tính
+      const dark = (time === 'night' && !timeFollows) || h >= 21 || h < 4
       // Tự gọn khi pha: đang pha thì thanh nhạc ẩn, nhắc lúc này là phí lượt của đêm nay
       if (now.getTime() - since < SLEEP_NUDGE_AFTER_MS || !dark || tidyNowRef.current) return
       // "Tối nay" kéo tới 4 giờ sáng
@@ -2609,7 +2639,7 @@ export function ChillRoom({
       setSleepNudge(true)
     }, 30_000)
     return () => window.clearInterval(id)
-  }, [sleepFlag, playing, sleepEnd, time])
+  }, [sleepFlag, playing, sleepEnd, time, timeFollows])
   useEffect(() => {
     if (!sleepNudge || sleepNudgeHover) return
     const id = window.setTimeout(() => setSleepNudge(false), SLEEP_NUDGE_MS)
@@ -3426,14 +3456,15 @@ export function ChillRoom({
         }}
       />
     ) : null
-  // Banner "MỚI" phía trên thanh nhạc đang hiện → trên điện thoại mẩu giấy góc trái nhích lên cho khỏi bị che
-  const bannerShown = bannerOn && bannerLive && !!bannerUpdate && !zen && !panelOpen && !otherOverlay && !(resumeOffer && !started) && !(bannerUpdate.action === `station:${station}` && !showMine)
 
-  // Dải mời tiễn mèo lúc nghe nhạc: cùng chỗ với banner MỚI, nhường banner và mọi bảng / khung nổi.
+  // Dải mời tiễn mèo lúc nghe nhạc: cùng chỗ với banner MỚI và đứng trước banner
+  // (banner nằm yên tới khi khách bấm, nhường nó thì lời mời không bao giờ hiện). Nhường mọi bảng / khung nổi.
   // Tab khác vừa tiễn mèo thì canOffer tự tắt
   const tripStripFree = entered && !zen && !panelOpen && !focusOpen && focusLabel === null && !otherOverlay && !volumeOpen && !sleepOpen && !sleepNudge && !miniOpen && !groupView && !postcard && !(resumeOffer && !started)
   const tripStripPlace = listenSent && trip.trip ? trip.trip.place : listenOffer && tripNow && canOffer(trip, 0, 0, new Date(tripNow)) ? listenOffer : null
-  const tripStripShown = tripActive && tripStripFree && !bannerShown && tripStripPlace !== null
+  const tripStripShown = tripActive && tripStripFree && tripStripPlace !== null
+  // Banner "MỚI" phía trên thanh nhạc đang hiện → trên điện thoại mẩu giấy góc trái nhích lên cho khỏi bị che
+  const bannerShown = !tripStripShown && bannerOn && bannerLive && !!bannerUpdate && !zen && !panelOpen && !otherOverlay && !(resumeOffer && !started) && !(bannerUpdate.action === `station:${station}` && !showMine)
   const tripWhen = backLabel(trip.trip?.leftAt ?? tripNow, lang)
 
   // Bảng nhật ký phủ gần hết màn hình → mở bảng / khung khác thì nhật ký tự đóng
@@ -6477,7 +6508,18 @@ export function ChillRoom({
               ) : (
                 <>
                   <Field id="chill-f-time" label={t.room.time}>
-                    <Segmented labelledBy="chill-f-time" options={TIMES.map((o) => ({...o, label: t.room.times[o.value]}))} value={time} onChange={setTime} />
+                    <div>
+                    <Segmented<TimeOfDay | 'auto'>
+                      labelledBy="chill-f-time"
+                      options={[...(clockFlag ? [{value: 'auto' as const, label: t.room.timeAuto, icon: null}] : []), ...TIMES.map((o) => ({...o, label: t.room.times[o.value]}))]}
+                      value={timeFollows ? 'auto' : time}
+                      onChange={(v) => {
+                        setTimeAuto(v === 'auto')
+                        if (v !== 'auto') setTimePick(v)
+                      }}
+                    />
+                    {timeFollows && <p className="mt-1.5 text-xs leading-snug text-[#a79e94]">{t.room.timeAutoNow(t.room.times[time])}</p>}
+                    </div>
                   </Field>
                   <Field id="chill-f-weather" label={t.room.weather}>
                     <Segmented labelledBy="chill-f-weather" options={WEATHERS.map((o) => ({...o, label: t.room.weathersShort[o.value]}))} value={weather} onChange={setWeather} />
@@ -6525,8 +6567,10 @@ export function ChillRoom({
               {catTalkFlag && <SwitchRow title={t.catTalk.setting} desc={t.catTalk.settingDesc} on={!catMuted} onToggle={toggleCatMuted} />}
               {season && (
                 <Field id="chill-f-season" label={season.pack === 'tet' ? t.room.seasonLabelTet : t.room.seasonLabel}>
+                  <div>
                   <Segmented labelledBy="chill-f-season" options={(['on', 'quiet', 'off'] as const).map((value) => ({value, label: t.room.seasonOptions[value], icon: null}))} value={seasonPref} onChange={chooseSeasonPref} />
                   <p className="mt-1.5 text-xs text-[#a79e94]">{t.room.seasonDesc}</p>
+                  </div>
                 </Field>
               )}
               {/* Bộ trộn âm nền (mix.ts): bản trộn có sẵn + mỗi tiếng 1 thanh */}
@@ -6914,7 +6958,7 @@ function Segmented<T extends string>({
   labelledBy?: string
 }) {
   return (
-    <div role="radiogroup" aria-labelledby={labelledBy} className={`grid gap-1 rounded-xl border border-white/10 p-1 ${options.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+    <div role="radiogroup" aria-labelledby={labelledBy} className={`grid gap-1 rounded-xl border border-white/10 p-1 ${options.length === 2 ? 'grid-cols-2' : options.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -6927,7 +6971,8 @@ function Segmented<T extends string>({
             value === o.value ? 'border-[#e8b27d]/60 bg-[#e8b27d]/15 text-[#f3cfa8]' : 'border-transparent text-[#a79e94] hover:bg-white/[0.04] hover:text-[#ede6dd]'
           }`}
         >
-          {o.icon}
+          {/* 4 ô thì hẹp: bỏ icon cho chữ không bị cắt */}
+          {options.length < 4 && o.icon}
           <span className="truncate whitespace-nowrap">{o.label}</span>
         </button>
       ))}

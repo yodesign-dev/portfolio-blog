@@ -48,6 +48,7 @@ type Value = {
   focusTidyOpen?: boolean
   donateNudgeOpen?: boolean
   tripOpen?: boolean
+  realTimeOpen?: boolean
   tripPhins?: number
   catTalkOpen?: boolean
   phinMoodOpen?: boolean
@@ -76,7 +77,7 @@ type Value = {
   diaryQuoteBy?: string
 }
 
-type FeatureKey = 'brewDeskOpen' | 'welcomeObOpen' | 'compactOpen' | 'focusTidyOpen' | 'donateNudgeOpen' | 'focusLiteOpen' | 'tripOpen' | 'catTalkOpen' | 'phinMoodOpen' | 'chatOpen' | 'groupTableOpen' | 'diaryOpen' | 'slipNewOpen' | 'shelfOpen' | 'playCountsOpen' | 'questOpen' | 'catToyOpen' | 'seatPickOpen' | 'streetMotionOpen' | 'stringLightsOpen' | 'sketchOpen' | 'facadeOpen' | 'highlandOpen' | 'xomFxOpen' | 'marketOpen' | 'miniPlayerOpen' | 'sleepTimerOpen' | 'favOpen' | 'musicPixelOpen' | 'stationGridOpen' | 'seasonsOpen' | 'liveOpen' | 'tetCardOpen' | 'greetCardOpen'
+type FeatureKey = 'realTimeOpen' | 'brewDeskOpen' | 'welcomeObOpen' | 'compactOpen' | 'focusTidyOpen' | 'donateNudgeOpen' | 'focusLiteOpen' | 'tripOpen' | 'catTalkOpen' | 'phinMoodOpen' | 'chatOpen' | 'groupTableOpen' | 'diaryOpen' | 'slipNewOpen' | 'shelfOpen' | 'playCountsOpen' | 'questOpen' | 'catToyOpen' | 'seatPickOpen' | 'streetMotionOpen' | 'stringLightsOpen' | 'sketchOpen' | 'facadeOpen' | 'highlandOpen' | 'xomFxOpen' | 'marketOpen' | 'miniPlayerOpen' | 'sleepTimerOpen' | 'favOpen' | 'musicPixelOpen' | 'stationGridOpen' | 'seasonsOpen' | 'liveOpen' | 'tetCardOpen' | 'greetCardOpen'
 
 type Feature = {key: FeatureKey; icon: string; title: string; short: string; desc: string; delay: string}
 
@@ -105,6 +106,7 @@ const FEATURE_GROUPS: {title: string; items: Feature[]}[] = [
   {
     title: 'Cảnh phố',
     items: [
+      {key: 'realTimeOpen', icon: '🌇', title: 'Sáng, chiều, tối theo giờ thật', short: 'Cảnh đổi theo giờ trên máy khách', desc: 'Sáng 5:00–15:00, chiều (hoàng hôn) 15:00–18:00, tối 18:00–5:00, theo giờ máy khách. Đang ngồi mà qua mốc thì cảnh tự chuyển. Cài đặt › Không khí có thêm nút Theo giờ. Khách cũ đang để Chiều hoặc Tối thì giữ nguyên. Tắt công tắc: khách mới lại bắt đầu ở buổi sáng. Thử trước: /chill?clock=1, hoặc ?clock=22h để xem lúc 22 giờ.', delay: '1 phút'},
       {key: 'streetMotionOpen', icon: '🛵', title: 'Phố chuyển động mượt', short: 'Xe nảy, nan bánh quay, người nhún bước', desc: 'Người, chó, xe ngoài phố chuyển động mượt hơn: xe nảy nhẹ theo nhịp riêng và qua mối nối mặt đường, ô tô chúi mũi khi phanh, nan xe đạp / xích lô quay, người nhún theo bước, dừng có hãm, đứng so le trên vỉa hè. Tắt là về như cũ. Áp dụng cả trang quay /chill/record.', delay: '1 phút'},
       {key: 'sketchOpen', icon: '✏️', title: 'Chị ký hoạ ở giá vẽ', short: 'Cửa sổ quán: chị vẽ phố thay vì gõ laptop', desc: 'Bản chị ở Cửa sổ quán ngồi ký hoạ bằng bút chì trên sketchbook kẹp giá vẽ, thay cho laptop. Trang giấy vẽ dần chính con phố ngoài cửa sổ: đang pha phin thì nét hiện theo phin, phin xong là bức xong; không pha thì một bức mỗi 25 phút. Bản anh và 2 phòng kia giữ nguyên. Thử bằng ?sketch=1. Áp dụng cả trang quay /chill/record.', delay: '1 phút'},
       {key: 'stringLightsOpen', icon: '💡', title: 'Đèn dây trong phòng', short: 'Bóng thở, thỉnh thoảng chớp, màu trôi nhẹ', desc: 'Dây đèn vẽ sẵn ở phòng Bàn đêm sáng lên dịu xuống từng bóng, thỉnh thoảng một bóng chớp tắt mềm, màu trôi chậm vàng kem → hổ phách → hồng đào dọc dây. Ban đêm rõ, ban ngày nhẹ. Mùa Noel đổi sang đỏ / vàng / xanh lá. Thử bằng ?lights=1. Áp dụng cả trang quay /chill/record.', delay: '1 phút'},

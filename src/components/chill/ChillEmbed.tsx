@@ -11,6 +11,7 @@
 
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {trackEvent} from '@/lib/analytics'
+import {dayTime, hourIn} from './day-time'
 import {ChillAudio} from './audio'
 import type {Destination} from './destinations'
 import {useLang} from './i18n'
@@ -44,12 +45,7 @@ const STRINGS = {
 } as const
 
 // Giờ ngoài cửa sổ theo đồng hồ của điểm đến
-function timeOfDay(timeZone: string): TimeOfDay {
-  const hour = Number(new Intl.DateTimeFormat('en-GB', {hour: '2-digit', hour12: false, timeZone}).format(new Date()))
-  if (hour >= 5 && hour < 11) return 'morning'
-  if (hour >= 11 && hour < 18) return 'afternoon'
-  return 'night'
-}
+const timeOfDay = (timeZone: string) => dayTime(hourIn(timeZone))
 
 // Trang đang nằm trong khung của site nào (để biết khung nhúng được dùng ở đâu)
 function embedHost() {

@@ -146,6 +146,8 @@ const en = {
     travelOff: 'Off',
     travelMin: (n: number) => `${n} min`,
     times: {morning: 'Morning', afternoon: 'Afternoon', night: 'Night'},
+    timeAuto: 'Auto',
+    timeAutoNow: (time: string) => `${time} now. The café follows the clock on your device.`,
     weathers: {clear: 'Clear', rain: 'Rain', mist: 'Mist'},
     // Nhãn ngắn cho ô chọn thời tiết trong Cài đặt (3 ô chia đều, hẹp)
     weathersShort: {clear: 'Clear', rain: 'Rain', mist: 'Mist'},
@@ -1044,6 +1046,8 @@ const vi: typeof en = {
     travelOff: 'Tắt',
     travelMin: (n) => `${n} phút`,
     times: {morning: 'Sáng', afternoon: 'Chiều', night: 'Tối'},
+    timeAuto: 'Theo giờ',
+    timeAutoNow: (time: string) => `Đang là buổi ${time}. Quán tự đổi theo giờ trên máy bạn.`,
     weathers: {clear: 'Trời quang', rain: 'Mưa', mist: 'Sương'},
     weathersShort: {clear: 'Quang', rain: 'Mưa', mist: 'Sương'},
     walls: {brick: 'Tường gạch', glass: 'Vách kính'},

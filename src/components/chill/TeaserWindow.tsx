@@ -10,6 +10,7 @@
 
 import Link from 'next/link'
 import {useEffect, useRef, useState} from 'react'
+import {dayTime, hourIn} from './day-time'
 import type {ChillScene, TimeOfDay} from './scene'
 
 const POSTER = '/chill/scenes/room-cafe-thumb.webp'
@@ -19,12 +20,7 @@ const MIN_ONLINE_SHOWN = 5
 const TIME_LABEL: Record<TimeOfDay, string> = {morning: 'Morning', afternoon: 'Afternoon', night: 'Night'}
 
 // Giờ ngoài cửa sổ theo đồng hồ Hà Nội
-function hanoiTime(): TimeOfDay {
-  const hour = Number(new Intl.DateTimeFormat('en-GB', {hour: '2-digit', hour12: false, timeZone: 'Asia/Ho_Chi_Minh'}).format(new Date()))
-  if (hour >= 5 && hour < 11) return 'morning'
-  if (hour >= 11 && hour < 18) return 'afternoon'
-  return 'night'
-}
+const hanoiTime = () => dayTime(hourIn('Asia/Ho_Chi_Minh'))
 
 export function TeaserWindow() {
   const wrapRef = useRef<HTMLSpanElement>(null)

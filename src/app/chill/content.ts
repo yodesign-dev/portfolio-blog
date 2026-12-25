@@ -78,6 +78,7 @@ const CHILL_QUERY = `{
   "xomFxOpen": *[_id == "chillSettings"][0].xomFxOpen,
   "marketOpen": *[_id == "chillSettings"][0].marketOpen,
   "sleepTimerOpen": *[_id == "chillSettings"][0].sleepTimerOpen,
+  "realTimeOpen": *[_id == "chillSettings"][0].realTimeOpen,
   "favOpen": *[_id == "chillSettings"][0].favOpen,
   "musicPixelOpen": *[_id == "chillSettings"][0].musicPixelOpen,
   "stationGridOpen": *[_id == "chillSettings"][0].stationGridOpen,
@@ -145,6 +146,7 @@ type ChillContent = {
   xomFxOpen?: boolean | null
   marketOpen?: boolean | null
   sleepTimerOpen?: boolean | null
+  realTimeOpen?: boolean | null
   favOpen?: boolean | null
   musicPixelOpen?: boolean | null
   stationGridOpen?: boolean | null
@@ -335,6 +337,8 @@ export async function getChillContent(revalidate: number) {
   const focusTidyOn = content.focusTidyOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_FOCUS_TIDY === '1')
   // Mời Bin cà phê ra ngoài: nút ☕ cố định + lời mời lúc nghỉ phin. Máy dev: CHILL_DEV_DONATE=1
   const donateNudgeOn = content.donateNudgeOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_DONATE === '1')
+  // Sáng / chiều / tối theo giờ máy khách. Máy dev: CHILL_DEV_CLOCK=1
+  const realTimeOn = content.realTimeOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_CLOCK === '1')
   // Mèo đi chơi xa (cần Kệ sưu tầm). Máy dev: CHILL_DEV_TRIP=1
   const tripOn = content.tripOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_TRIP === '1')
   const tripPhins = Math.min(8, Math.max(1, Math.round(content.tripPhins ?? 3)))
@@ -350,7 +354,7 @@ export async function getChillContent(revalidate: number) {
   const tetRoomOn = content.tetRoomOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_TETROOM === '1')
   // Huy hiệu LIVE: công tắc tổng + lịch trong "Chill · Live". Xem trước bằng ?live=1 hoặc ?live=soon
   const lives: ChillLive[] = content.liveOpen === true ? (content.lives ?? []).filter((l) => isLiveUrl(l.url)) : []
-  return {lives, seasons, tracks, destinations, updates, shelfOn, playCountsOn, questOn, catToyOn, seatPickOn, streetMotionOn, stringLightsOn, sketchOn, miniPlayerOn, facadeOn, highlandOn, xomFxOn, marketOn, sleepTimerOn, favOn, musicPixelOn, stationGridOn, brewDeskOn, welcomeObOn, compactOn, focusLiteOn, focusTidyOn, donateNudgeOn, tripOn, tripPhins, catTalkOn, phinMoodOn, tetCardOn, tetRoomOn, greetCardOn}
+  return {lives, seasons, tracks, destinations, updates, shelfOn, playCountsOn, questOn, catToyOn, seatPickOn, streetMotionOn, stringLightsOn, sketchOn, miniPlayerOn, facadeOn, highlandOn, xomFxOn, marketOn, sleepTimerOn, realTimeOn, favOn, musicPixelOn, stationGridOn, brewDeskOn, welcomeObOn, compactOn, focusLiteOn, focusTidyOn, donateNudgeOn, tripOn, tripPhins, catTalkOn, phinMoodOn, tetCardOn, tetRoomOn, greetCardOn}
 }
 
 const tetDev = () => process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_TET === '1'
