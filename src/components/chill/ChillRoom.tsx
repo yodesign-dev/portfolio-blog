@@ -48,6 +48,7 @@ import {InAppHint} from './InAppHint'
 import {CHAT_AFTER_MS, GREET_WAIT_MS, canSpeak, loadCatQuiet, pickChat, saveCatQuiet, emptyLog, forcedGreeting, greetStyle, guideWait, loadLastSeen, logSpoken, pickGreeting, saveLastSeen, speakMs, type GreetId, type VoiceKind, type VoiceLog} from './cat-voice'
 import type {Emote} from './cat'
 import {UpdateBanner} from './UpdateBanner'
+import {CARDS, GreetingCard, dueCard, loadCardArt, rememberClosed, type CardId} from './GreetingCard'
 import {LiveBadge} from './LiveBadge'
 import {LAYOUT_ALL, LAYOUT_GROUPS, LAYOUT_MIN, LAYOUT_NEW, autoOpen, loadLayout, saveLayout, setAll, setGroup, type Layout, type LayoutGroup, type LayoutState} from './layout'
 import {DonateBreakNotice, TidyChatNotice, TidyToldNotice, loadTidy, saveTidy, type TidyPrefs} from './FocusTidy'
@@ -288,6 +289,7 @@ export function ChillRoom({
   stationGridOn = false,
   phinMoodOn = false,
   tetCardOn = false,
+  greetCardOn = false,
   tetRoomOn = false,
   brewDeskOn = false,
   welcomeObOn = false,
@@ -355,6 +357,9 @@ export function ChillRoom({
   // Mướp chúc Tết (thiệp Tết, xem tet/): Studio "Chill · Cài đặt" › Sự kiện, mặc định tắt.
   // ?tet=1 bật thử và mở sẵn phần soạn thiệp (nút "Gửi lại một thiệp" ở trang mở thiệp dẫn về đây), ?tet=0 tắt
   tetCardOn?: boolean
+  // Thiệp của Mướp: dialog chúc Giáng sinh / năm mới lúc khách vào quán (Studio "Chill · Cài đặt" › Sự
+  // kiện), mặc định tắt. ?card=noel / ?card=newyear xem thử, ?card=0 tắt. Xem GreetingCard.tsx
+  greetCardOn?: boolean
   // Phòng "Về quê ăn Tết" (Studio "Chill · Cài đặt" tetRoomOpen, máy dev CHILL_DEV_TETROOM=1): tắt thì
   // không có trong bảng chọn phòng, khách đã chọn từ trước quay về Cửa sổ quán
   tetRoomOn?: boolean
@@ -483,7 +488,7 @@ export function ChillRoom({
   // Màn chào: chưa "bước vào quán" thì chỉ có cảnh + 1 nút lớn, mọi nút khác ẩn
   const [entered, setEntered] = useState(false)
   const [welcomeGone, setWelcomeGone] = useState(false)
-  const startFrom = useRef<'welcome' | 'player' | 'resume' | 'banner'>('player')
+  const startFrom = useRef<'welcome' | 'player' | 'resume' | 'banner' | 'card'>('player')
   // Khách cũ vào thẳng quán, bỏ qua màn chào → mời bấm 1 lần để bật nhạc (trình duyệt
   // chỉ cho phát tiếng sau 1 cú bấm, nên không tự phát được)
   const [resumeOffer, setResumeOffer] = useState(false)
@@ -3390,6 +3395,74 @@ export function ChillRoom({
   const voiceGuideRef = useRef<(step: GuideStep) => boolean>(() => false)
   const [diaryAvailable, setDiaryAvailable] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+
+  // Thiệp của Mướp (GreetingCard.tsx). Xét lúc mở trang và mỗi lần khách quay lại tab; có thiệp cần
+  // hiện (cardDue) thì chờ lúc rảnh (cardOk) mới mở, để không chen vào phin, bàn nhóm hay bảng đang mở
+  const [cardDue, setCardDue] = useState<CardId | null>(null)
+  const [cardOpen, setCardOpen] = useState<CardId | null>(null)
+  const cardPreview = useRef(false)
+  const cardNow = () => readSeasonPreview(window.location.search).at ?? Date.now()
+  useEffect(() => {
+    if (!loaded) return
+    const search = new URLSearchParams(window.location.search)
+    const param = search.get('card')
+    const forced = CARDS.find((c) => c.id === param)?.id
+    if (forced) {
+      cardPreview.current = true
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- tham số URL chỉ đọc được trên trình duyệt
+      setCardDue(forced)
+      return
+    }
+    if (param === '0' || (!greetCardOn && param !== '1')) return
+    const check = () => {
+      if (!document.hidden) setCardDue(dueCard(cardNow()))
+    }
+    // Link mời vào bàn nhóm: khách đang chọn nhân vật, để lần quay lại tab sau
+    if (!search.has('table')) check()
+    document.addEventListener('visibilitychange', check)
+    return () => document.removeEventListener('visibilitychange', check)
+  }, [loaded, greetCardOn])
+  const cardOk = !focusLabel && !focusOpen && !panelOpen && !otherOverlay && !tetOpen && !menuOpen && !drinkOpen && !volumeOpen && !miniOpen && !zen && !postcard && !tripOffer && !groupView && !tableMembers
+  useEffect(() => {
+    if (!cardDue || cardOpen || !cardOk) return
+    let live = true
+    // Nửa giây cho màn chào / đồng hồ phin khôi phục xong rồi mới quyết
+    const id = setTimeout(() => {
+      void loadCardArt(cardDue).then(() => {
+        if (!live) return
+        // Chờ lâu (vd hết một phin) thì có thể đã qua ngày, hoặc khách vừa đóng thiệp ở tab khác
+        if (!cardPreview.current && dueCard(cardNow()) !== cardDue) return setCardDue(null)
+        setCardOpen(cardDue)
+        setCardDue(null)
+      })
+    }, 500)
+    return () => {
+      live = false
+      clearTimeout(id)
+    }
+  }, [cardDue, cardOpen, cardOk])
+  const closeCard = () => {
+    if (cardOpen && !cardPreview.current) rememberClosed(cardOpen, cardNow())
+    setCardOpen(null)
+    // Khách đổi tab lúc thiệp đang mở thì cardDue lại có → xoá, không thì đóng xong thiệp bật lại ngay
+    setCardDue(null)
+  }
+  // Nút nhạc trên thiệp. Giáng sinh: mở trạm Noel. Năm mới: nghe tiếp bài đang chờ, trừ khi đó còn là
+  // bài Noel. Đang nghe sẵn đúng thứ khách muốn thì chỉ đóng thiệp, không phát lại từ đầu
+  const playCard = () => {
+    const id = cardOpen
+    closeCard()
+    const onNoel = stationOf(track) === 'noel'
+    if (started && playing && onNoel === (id === 'noel')) return
+    const first = (st: StationId) => tracks.findIndex((tr) => stationOf(tr) === st)
+    const to = id === 'noel' ? (onNoel ? index : first('noel')) : onNoel ? first('acoustic') : index
+    const i = to < 0 ? index : to
+    setMineTab(false)
+    setStation(stationOf(tracks[i]))
+    if (!started) startFrom.current = 'card'
+    playAt(i)
+  }
+
   // Quán gọn: Thực đơn chia 3 tab
   const [menuTab, setMenuTab] = useState<MenuTab>('explore')
   useEffect(() => {
@@ -6453,6 +6526,8 @@ export function ChillRoom({
         </div>
       </aside>
       </div>
+
+      {cardOpen && <GreetingCard key={cardOpen} id={cardOpen} onClose={closeCard} onPlay={playCard} />}
 
       {/* Màn chào: cảnh + 1 lời mời + 1 nút lớn. Bấm bất kỳ đâu là vào quán và nhạc chạy
           (trình duyệt chỉ cho phát tiếng sau 1 cú bấm). Mọi nút khác chờ sau bước này.

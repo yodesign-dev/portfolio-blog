@@ -52,6 +52,8 @@ export default defineType({
     defineField({name: 'liveOpen', title: 'Huy hiệu LIVE (lịch ở Chill · Live)', type: 'boolean', initialValue: false}),
     // Mướp chúc Tết: nút 🧧 trong quán + tab trên màn chào. Link thiệp đã gửi vẫn mở được khi tắt
     defineField({name: 'tetCardOpen', title: 'Mướp chúc Tết (thiệp Tết)', type: 'boolean', initialValue: false}),
+    // Thiệp của Mướp: dialog chúc Giáng sinh / năm mới khi khách vào quán (ngày hiện ở GreetingCard.tsx)
+    defineField({name: 'greetCardOpen', title: 'Thiệp của Mướp (Giáng sinh, năm mới)', type: 'boolean', initialValue: false}),
     // Phòng "Về quê ăn Tết" trong bảng chọn phòng (nhà sàn miền Tây đêm Tết, cố định ban đêm)
     defineField({name: 'tetRoomOpen', title: 'Phòng Về quê ăn Tết', type: 'boolean', initialValue: false}),
     // Thử thách chung "Cả quán cùng pha phin" (xem src/app/api/chill-quest/route.ts)

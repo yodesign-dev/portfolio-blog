@@ -81,6 +81,31 @@ const en = {
     manual: 'Didn’t work? Tap ⋯ in the corner and choose “Open in browser”.',
     close: 'Close',
   },
+  // Thiệp của Mướp (GreetingCard.tsx)
+  card: {
+    read: 'Read the card',
+    front: 'See the front',
+    close: 'Close the card (Esc)',
+    sign: 'Mướp, the café cat',
+    noel: {
+      title: 'Merry Christmas',
+      sub: 'Mướp saved this one for you',
+      play: 'Play Christmas music',
+      alt: 'Pixel art: Mướp the cat in a red scarf, smiling by the café window, with a street of Christmas lights outside',
+      letter: ['If you’re working today, I hope you finish early.', 'If you’re off, I hope you do absolutely nothing.', 'And if you’re on your own, stay here with me. I’ve got all day.'],
+    },
+    newyear: {
+      title: 'Happy New Year 2027',
+      sub: 'You made it through 2026',
+      play: 'Play some music',
+      alt: 'Pixel art: Mướp the cat looks up at fireworks over the Dragon Bridge from the café window',
+      letter: [
+        'In 2026 you finished some things and left others half done. That’s all right. Nobody does it all on day one.',
+        'For 2027, I wish you good health, enough sleep, and someone to tell the good news to.',
+        'When you need a place to work, come by. I’ll be here.',
+      ],
+    },
+  },
   welcome: {
     title: 'A window seat in a little Vietnamese café',
     titleBack: 'Welcome back. Your seat is still free',
@@ -955,6 +980,30 @@ const vi: typeof en = {
     copied: 'Đã copy, dán vào trình duyệt nhé',
     manual: 'Không mở được? Bấm ⋯ ở góc màn hình rồi chọn “Mở trong trình duyệt”.',
     close: 'Đóng',
+  },
+  card: {
+    read: 'Đọc thiệp',
+    front: 'Xem lại hình',
+    close: 'Đóng thiệp (Esc)',
+    sign: 'Mướp, mèo trực quán',
+    noel: {
+      title: 'Giáng sinh an lành',
+      sub: 'Mướp để dành cho bạn tấm này',
+      play: 'Mở nhạc Noel',
+      alt: 'Tranh pixel: mèo Mướp quàng khăn đỏ, cười bên cửa sổ quán, ngoài phố giăng đầy đèn Noel',
+      letter: ['Nếu hôm nay bạn vẫn phải làm việc, chúc bạn xong sớm.', 'Nếu được nghỉ, chúc bạn nghỉ cho đã.', 'Còn nếu đang một mình, ngồi đây với Mướp. Mướp rảnh cả ngày.'],
+    },
+    newyear: {
+      title: 'Chúc mừng năm mới 2027',
+      sub: 'Bạn đi hết năm 2026 rồi đó',
+      play: 'Mở nhạc đầu năm',
+      alt: 'Tranh pixel: mèo Mướp ngước nhìn pháo hoa trên Cầu Rồng từ cửa sổ quán',
+      letter: [
+        'Năm 2026 có việc bạn làm xong, có việc còn dang dở. Không sao, chẳng ai làm hết trong ngày đầu năm.',
+        'Chúc bạn năm 2027 khoẻ mạnh, ngủ đủ giấc, và có chuyện vui thì có người để kể.',
+        'Khi nào cần chỗ ngồi làm việc, cứ ghé. Mướp vẫn ở đây.',
+      ],
+    },
   },
   welcome: {
     title: 'Một chỗ ngồi bên cửa sổ quán cà phê',

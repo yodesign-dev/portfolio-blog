@@ -92,6 +92,7 @@ const CHILL_QUERY = `{
   "catTalkOpen": *[_id == "chillSettings"][0].catTalkOpen,
   "phinMoodOpen": *[_id == "chillSettings"][0].phinMoodOpen,
   "tetCardOpen": *[_id == "chillSettings"][0].tetCardOpen,
+  "greetCardOpen": *[_id == "chillSettings"][0].greetCardOpen,
   "tetRoomOpen": *[_id == "chillSettings"][0].tetRoomOpen,
   "seasonsOpen": *[_id == "chillSettings"][0].seasonsOpen,
   "seasons": *[_type == "chillSeason" && enabled == true && defined(start) && defined(end) && defined(key.current)] | order(start asc) {
@@ -158,6 +159,7 @@ type ChillContent = {
   catTalkOpen?: boolean | null
   phinMoodOpen?: boolean | null
   tetCardOpen?: boolean | null
+  greetCardOpen?: boolean | null
   tetRoomOpen?: boolean | null
   seasonsOpen?: boolean | null
   seasons?: {id: string; pack?: string; start: string; end: string; layers?: Partial<SeasonLayers> | null; moments?: SeasonMoment[] | null}[] | null
@@ -342,11 +344,13 @@ export async function getChillContent(revalidate: number) {
   const phinMoodOn = content.phinMoodOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_PHINMOOD === '1')
   // Mướp chúc Tết: nút 🧧 trong quán + tab trên màn chào. Công tắc ở Studio › Sự kiện. Máy dev: CHILL_DEV_TET=1
   const tetCardOn = content.tetCardOpen === true || tetDev()
+  // Thiệp của Mướp (Giáng sinh, năm mới), ngày hiện ở GreetingCard.tsx. Máy dev: CHILL_DEV_GREET=1
+  const greetCardOn = content.greetCardOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_GREET === '1')
   // Phòng Về quê ăn Tết trong bảng chọn phòng. Máy dev: CHILL_DEV_TETROOM=1
   const tetRoomOn = content.tetRoomOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_TETROOM === '1')
   // Huy hiệu LIVE: công tắc tổng + lịch trong "Chill · Live". Xem trước bằng ?live=1 hoặc ?live=soon
   const lives: ChillLive[] = content.liveOpen === true ? (content.lives ?? []).filter((l) => isLiveUrl(l.url)) : []
-  return {lives, seasons, tracks, destinations, updates, shelfOn, playCountsOn, questOn, catToyOn, seatPickOn, streetMotionOn, stringLightsOn, sketchOn, miniPlayerOn, facadeOn, highlandOn, xomFxOn, marketOn, sleepTimerOn, favOn, musicPixelOn, stationGridOn, brewDeskOn, welcomeObOn, compactOn, focusLiteOn, focusTidyOn, donateNudgeOn, tripOn, tripPhins, catTalkOn, phinMoodOn, tetCardOn, tetRoomOn}
+  return {lives, seasons, tracks, destinations, updates, shelfOn, playCountsOn, questOn, catToyOn, seatPickOn, streetMotionOn, stringLightsOn, sketchOn, miniPlayerOn, facadeOn, highlandOn, xomFxOn, marketOn, sleepTimerOn, favOn, musicPixelOn, stationGridOn, brewDeskOn, welcomeObOn, compactOn, focusLiteOn, focusTidyOn, donateNudgeOn, tripOn, tripPhins, catTalkOn, phinMoodOn, tetCardOn, tetRoomOn, greetCardOn}
 }
 
 const tetDev = () => process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_TET === '1'

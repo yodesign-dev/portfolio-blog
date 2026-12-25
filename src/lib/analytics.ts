@@ -20,7 +20,7 @@ export type AnalyticsEvent =
   | {name: 'Chill Visit'; props: {visitor: 'new' | 'returning' | 'same-day' | 'within-week' | 'later'; ref: string; trip?: 'home' | 'away' | 'back'; ready: string}}
   // from: welcome = nút ở màn chào · resume = nút "Bật nhạc" khách cũ thấy khi vào thẳng quán
   // · player = nút phát / phím Space
-  | {name: 'Chill Start'; props: {from: 'welcome' | 'player' | 'resume' | 'banner'}}
+  | {name: 'Chill Start'; props: {from: 'welcome' | 'player' | 'resume' | 'banner' | 'card'}}
   // Lần phát đầu tiên có ra tiếng không: ok + sec = số giây từ lúc bấm tới lúc có tiếng ·
   // blocked = trình duyệt chặn tự phát · muted = phát nhưng AudioContext bị treo (không ra tiếng)
   // · error = tải bài lỗi. Không ok thì quán tự dừng để nút phát hiện lại cho khách bấm
@@ -43,6 +43,8 @@ export type AnalyticsEvent =
   //   Không bao giờ gửi tuổi, giới tính, tên người xem quẻ
   // view: mở link thiệp (thấy phong bao) · unwrap: mở thiệp, channel = tap (nút) · tear (vuốt xé bao) · reply: bấm "Gửi thiệp ngay"
   | {name: 'Chill Tet'; props: {action: 'open' | 'group' | 'shuffle' | 'theme' | 'send' | 'copy' | 'share' | 'facebook' | 'view' | 'unwrap' | 'reply' | 'khoe' | 'gieo' | 'phan' | 'door' | 'cross'; from?: 'welcome' | 'topbar' | 'menu' | 'link' | 'lixi' | 'que' | 'mai'; door?: 'thiep' | 'que' | 'hub'; group?: string; theme?: string; channel?: string; tier?: string}}
+  // Thiệp của Mướp (greetCardOpen): hiện · lật đọc thư · bấm nút nhạc · đóng
+  | {name: 'Chill Card'; props: {card: 'noel' | 'newyear'; action: 'show' | 'read' | 'play' | 'close'}}
   | {name: 'Chill Lang'; props: {lang: 'en' | 'vi'}}
   // Đồng hồ phin: bắt đầu / làm xong / dừng giữa chừng
   | {name: 'Chill Focus'; props: {action: 'open' | 'start' | 'done' | 'stop' | 'break-start' | 'break-done' | 'break-skip' | 'auto-on' | 'auto-off' | 'pause' | 'resume' | 'compact' | 'music-start' | 'music-reroll' | 'music-save'; break?: 'short' | 'long'; minutes?: number; music?: 'suggest' | 'list' | 'current'; mood?: string; ui?: 'lite' | 'full'; quick?: boolean}}
