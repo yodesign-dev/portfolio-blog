@@ -1237,7 +1237,10 @@ export class ChillScene {
       const k = this.interiorLayer.width / 1280
       ctx.globalCompositeOperation = 'destination-out'
       ctx.fillStyle = '#000'
-      for (let i = 0; i < baked.length; i += 3) ctx.fillRect(baked[i + 1] * k, baked[i] * k, baked[i + 2] * k, k)
+      // Theo sheet đang vẽ chứ không theo mùa: lúc đổi mùa, sheet mới tải xong mới thay
+      const noelSheet = this.art.character.noel
+      const cut = noelSheet && (sameSrc(this.charSheet, noelSheet.hi) || sameSrc(this.charSheet, noelSheet.lo)) ? baked.noel : baked.base
+      for (let i = 0; i < cut.length; i += 3) ctx.fillRect(cut[i + 1] * k, cut[i] * k, cut[i + 2] * k, k)
       ctx.globalCompositeOperation = 'source-over'
     }
     this.paintDrink(ctx)
