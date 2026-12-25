@@ -1,5 +1,6 @@
 // Mèo đi chơi xa trang /chill (công tắc Studio tripOpen): pha đủ `tripPhins` phin trong ngày
-// thì tổng kết phin mời khách tiễn mèo đi một điểm đến. Hôm sau (từ 5:00 sáng, đi ít nhất 8
+// thì tổng kết phin mời khách tiễn mèo đi một điểm đến. Khách chỉ ngồi nghe nhạc đủ 15 phút
+// (COHORT_STAY_MINUTES) cũng được mời, bằng dải mỏng trên thanh nhạc (TripStrip). Hôm sau (từ 5:00 sáng, đi ít nhất 8
 // tiếng) mèo về nằm lại trên bậu, cạnh cái ba lô và một bưu thiếp. Lật bưu thiếp: ảnh cảnh +
 // tem + lời kể, nút ghé điểm đến đó, và món kệ của nơi đó nếu khách chưa có.
 //
@@ -85,6 +86,18 @@ export function backTime(leftAt: number) {
   d.setDate(d.getDate() + 1)
   d.setHours(BACK_HOUR, 0, 0, 0)
   return Math.max(d.getTime(), leftAt + MIN_AWAY_MS)
+}
+
+// "5:00 sáng mai". Sau nửa đêm thì "sáng mai" dễ hiểu nhầm là vài tiếng nữa → ghi hẳn ngày
+export function backLabel(leftAt: number, lang: 'en' | 'vi') {
+  const back = new Date(backTime(leftAt))
+  const late = new Date(leftAt).getHours() < BACK_HOUR
+  if (lang === 'vi') {
+    const at = `${back.getHours()}:${String(back.getMinutes()).padStart(2, '0')} sáng`
+    return late ? `${at} ngày ${back.getDate()}/${back.getMonth() + 1}` : `${at} mai`
+  }
+  const at = back.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'})
+  return late ? `${at} on ${back.toLocaleDateString('en-US', {month: 'short', day: 'numeric'})}` : `${at} tomorrow`
 }
 
 // Có mời đi chơi sau phin này không: mèo ở nhà, đủ phin hôm nay, hôm nay chưa đi / chưa từ chối

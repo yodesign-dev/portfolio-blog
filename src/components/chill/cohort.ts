@@ -142,12 +142,14 @@ export function cohortVisit({old, ref}: {old: boolean; ref: string}) {
   }
 }
 
-export function cohortHit(event: 'stay' | 'phin' | 'trip' | 'card') {
+export function cohortHit(...events: ('stay' | 'phin' | 'trip' | 'tripListen' | 'card')[]) {
   try {
     if (notTracked()) return
     const s = load()
-    const next = s && withHit(s, event, new Date())
-    if (!next) return
+    if (!s) return
+    const now = new Date()
+    const next = events.reduce((acc, e) => withHit(acc, e, now) ?? acc, s)
+    if (next === s) return
     save(next)
     flush()
   } catch {

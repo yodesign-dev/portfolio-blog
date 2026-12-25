@@ -118,7 +118,7 @@ const FEATURE_GROUPS: {title: string; items: Feature[]}[] = [
     title: 'Đồ chơi & sưu tầm',
     items: [
       {key: 'shelfOpen', icon: '🏺', title: 'Kệ sưu tầm', short: 'Xong phin, mèo mang ra một món', desc: 'Xong phin, mèo mang ra một món cho kệ. 20 món, chỉ lưu trên máy khách.', delay: '1 phút'},
-      {key: 'tripOpen', icon: '🎒', title: 'Mèo đi chơi xa', short: 'Đủ phin trong ngày, tiễn mèo đi, mai mèo về với bưu thiếp', desc: 'Pha đủ số phin bên dưới trong một ngày thì tổng kết phin mời khách tiễn mèo đi một điểm đến (ưu tiên nơi khách chưa ghé). Bậu cửa còn cái gối và mẩu giấy, cần câu cất đi, phin không có món kệ. Từ 5:00 sáng hôm sau (đi ít nhất 8 tiếng) mèo về cạnh ba lô và bưu thiếp: ảnh cảnh, lời mèo kể, nút ghé nơi đó, món kệ của nơi đó nếu chưa có. Sổ bưu thiếp nằm cuối Kệ sưu tầm. Cần bật Kệ sưu tầm. Thử trước bằng ?trip=1, cho mèo về ngay bằng ?trip=back.', delay: '1 phút'},
+      {key: 'tripOpen', icon: '🎒', title: 'Mèo đi chơi xa', short: 'Đủ phin hoặc ngồi 15 phút, tiễn mèo đi, mai mèo về với bưu thiếp', desc: 'Pha đủ số phin bên dưới trong một ngày thì tổng kết phin mời khách tiễn mèo đi một điểm đến (ưu tiên nơi khách chưa ghé). Khách chỉ ngồi nghe nhạc đủ 15 phút cũng được mời, bằng dải mỏng trên thanh nhạc. Bậu cửa còn cái gối và mẩu giấy, cần câu cất đi, phin không có món kệ. Từ 5:00 sáng hôm sau (đi ít nhất 8 tiếng) mèo về cạnh ba lô và bưu thiếp: ảnh cảnh, lời mèo kể, nút ghé nơi đó, món kệ của nơi đó nếu chưa có. Sổ bưu thiếp nằm cuối Kệ sưu tầm. Cần bật Kệ sưu tầm. Thử trước bằng ?trip=1, cho mèo về ngay bằng ?trip=back.', delay: '1 phút'},
       {key: 'catTalkOpen', icon: '🐱', title: 'Mèo trò chuyện', short: 'Mèo chào khách, dẫn đường cho lời mời làm quen, biểu cảm pixel', desc: 'Mèo chào khách khi vào quán (cả khách lần đầu), câu chào khách quen theo ngữ cảnh (lên Khách quen / Khách ruột / Người nhà, thẻ đủ 10 dấu, lâu không ghé, quay lại trong ngày). Lời mời làm quen (phin, ly, sổ, kệ…) do mèo nói rồi quay đầu về món đó. Bong bóng biểu cảm nhỏ ! ? … z ♥ khi vuốt và khi chơi cần câu; vuốt quá tay thì mèo quay lưng ngủ một lúc. Mỗi lần ghé tối đa 5 câu tự nói, im hẳn lúc Ngắm cảnh và lúc chạy phin. Tắt là về như cũ. Thử trước bằng ?cattalk=1, xem từng câu chào bằng ?catgreet=new|lv3|lv7|lv30|card|gap|same.', delay: '1 phút'},
       {key: 'phinMoodOpen', icon: '📝', title: 'Hỏi tâm trạng sau phin', short: 'Xong phin, một chạm là có mẩu trong sổ', desc: 'Tổng kết phin hỏi "Phin này thế nào?" với 5 tâm trạng của Nhật ký. Chạm một cái là có một mẩu trong sổ riêng (chỉ lưu trên máy khách, không gửi đi), không tính vào hạn 2 mẩu mỗi ngày. Nút Thêm một câu mở sổ ở form viết, chọn sẵn tâm trạng đó; mẩu có chữ thì tính vào hạn như thường. Cần đang mở Bảng nhật ký. Thử trước bằng ?phinmood=1.', delay: '1 phút'},
       {key: 'catToyOpen', icon: '🪶', title: 'Trêu mèo', short: 'Cần câu lông vũ cạnh mèo', desc: 'Cần câu lông vũ dựng cạnh mèo. Khách cầm lên đung đưa, mèo rình, lắc mông, vồ, khều. Chơi chừng 7 lần vồ là mèo đi ngủ.', delay: '1 phút'},
@@ -251,7 +251,7 @@ export function ChillSettingsInput(props: ObjectInputProps) {
                             {pending('tripPhins') && <PendingBadge />}
                           </Flex>
                           <Text size={0} muted>
-                            Mặc định 3. Ít khách đạt thì hạ xuống 2. Từ 1 đến 8.
+                            Từ 1 đến 8. Không ảnh hưởng lời mời lúc nghe nhạc 15 phút.
                           </Text>
                         </Stack>
                         <Box style={{width: 72}}>

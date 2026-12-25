@@ -60,10 +60,10 @@ import {BookSparkles, TodayBook} from './TodayBook'
 import {EqualizerIcon, HotBadge, NewBadge, NewStationBadge, PlayMeter, playStats, VocalBadge} from './PlayMeter'
 import {ScrollRow} from './ScrollRow'
 import {addMinutes, addPhin, levelOf, loadRegular, stampToday, streakOf, todayOf, visitDayOf, type Regular} from './regular'
-import {PostcardAlbum, PostcardDialog, TripOffer} from './TripPostcard'
+import {PostcardAlbum, PostcardDialog, TripOffer, TripStrip} from './TripPostcard'
 import {cohortHit, cohortVisit} from './cohort'
 import {COHORT_STAY_MINUTES} from './cohort-shared'
-import {TRIP_PHINS_DEFAULT, canOffer, collectTrip, declineTrip, forceBack, loadSeen, loadTrip, markPlaceSeen, pickPlace, sendTrip, souvenirFor, tripMode, tripModeNow, type Postcard, type TripState} from './trip'
+import {TRIP_PHINS_DEFAULT, backLabel, canOffer, collectTrip, declineTrip, forceBack, loadSeen, loadTrip, markPlaceSeen, pickPlace, sendTrip, souvenirFor, tripMode, tripModeNow, type Postcard, type TripState} from './trip'
 
 const PREFS_KEY = 'chill:prefs'
 // Đã từng bấm vào mèo → thôi hiện bong bóng gợi ý
@@ -134,6 +134,8 @@ function visitRef() {
 }
 // Mốc phút đã nghe nhạc trong 1 lần mở trang (event Chill Listen)
 const LISTEN_MINUTES = [1, 5, 15, 30, 60]
+// Tiễn mèo từ thanh nhạc xong, lời báo giờ về nằm lại bấy lâu
+const TRIP_SENT_MS = 9000
 // Phút đầu yên tĩnh (quietStart): nghe đủ bấy lâu thì quán mới bắt đầu mời làm quen. Nhớ trên máy
 const QUIET_LISTEN_MS = 5 * 60_000
 const WARM_KEY = 'chill:warm'
@@ -692,6 +694,10 @@ export function ChillRoom({
   const [trip, setTrip] = useState<TripState>({cards: []})
   const [tripNow, setTripNow] = useState(0)
   const [tripOffer, setTripOffer] = useState<string | null>(null)
+  // Khách chỉ nghe nhạc (TripStrip): đã ngồi đủ 15 phút · nơi mèo muốn đi · vừa tiễn, đang báo giờ về
+  const [stayed, setStayed] = useState(false)
+  const [listenOffer, setListenOffer] = useState<string | null>(null)
+  const [listenSent, setListenSent] = useState(false)
   const [postcard, setPostcard] = useState<{card: Postcard; fresh: boolean} | null>(null)
   const [tripBox, setTripBox] = useState<Box | null>(null)
   const tripActive = tripFlag && shelfOn
@@ -2122,8 +2128,11 @@ export function ChillRoom({
 
   useEffect(() => {
     const param = new URLSearchParams(window.location.search).get('trip')
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- đọc URL sau khi hydrate
+    /* eslint-disable react-hooks/set-state-in-effect -- đọc URL sau khi hydrate */
     setTripFlag(param ? param !== '0' : tripOn)
+    // Thử lời mời lúc nghe nhạc, khỏi đợi 15 phút
+    if (param === 'listen') setStayed(true)
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, [tripOn])
 
   // Nạp chuyến đi, đếm giờ mèo về (30 giây một lần), nghe tab khác tiễn / nhận
@@ -2178,19 +2187,43 @@ export function ChillRoom({
     return () => window.clearTimeout(id)
   }, [tripBackPlace, entered, sayCat, t, placeOf, tidyHold, breakTalk, takeBreakTurn])
 
-  const sendCat = useCallback(() => {
-    if (!tripOffer) return
-    setTrip((s) => sendTrip(s, tripOffer, time, todayOf(regular).phins))
-    setTripNow(Date.now())
-    trackEvent({name: 'Chill Trip', props: {action: 'send', place: tripOffer}})
-    cohortHit('trip')
-  }, [tripOffer, time, regular])
+  const sendCat = useCallback(
+    (place: string, from: 'phin' | 'listen') => {
+      const phins = todayOf(regular).phins
+      setTrip((s) => sendTrip(s, place, time, phins))
+      setTripNow(Date.now())
+      setListenOffer(null)
+      setListenSent(from === 'listen')
+      trackEvent({name: 'Chill Trip', props: {action: 'send', place, from}})
+      if (phins > 0) cohortHit('trip')
+      else cohortHit('trip', 'tripListen')
+    },
+    [time, regular],
+  )
 
-  const declineCat = useCallback(() => {
-    if (tripOffer) trackEvent({name: 'Chill Trip', props: {action: 'later', place: tripOffer}})
+  const declineCat = useCallback((place: string, from: 'phin' | 'listen') => {
+    trackEvent({name: 'Chill Trip', props: {action: 'later', place, from}})
     setTrip((s) => declineTrip(s))
     setTripOffer(null)
-  }, [tripOffer])
+    setListenOffer(null)
+  }, [])
+
+  // Ngồi đủ 15 phút mà hôm nay chưa đi, chưa từ chối → mời trên thanh nhạc. Đang pha / nghỉ phin thì
+  // thôi: tổng kết phin có lời mời riêng (khách bỏ qua lời đó thì dải này mời lại đúng nơi ấy)
+  useEffect(() => {
+    if (!stayed || !tripActive || !tripNow || focusLabel !== null || listenOffer) return
+    if (!canOffer(trip, 0, 0, new Date(tripNow))) return
+    const place = tripOffer ?? pickPlace(trip, destinations.map((d) => d.id), dest?.id, loadSeen())
+    if (!place) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- chốt nơi đến 1 lần, không đổi theo từng lượt render
+    setListenOffer(place)
+  }, [stayed, tripActive, tripNow, focusLabel, listenOffer, trip, tripOffer, destinations, dest?.id])
+  // Lời báo giờ về tự ẩn
+  useEffect(() => {
+    if (!listenSent) return
+    const id = window.setTimeout(() => setListenSent(false), TRIP_SENT_MS)
+    return () => window.clearTimeout(id)
+  }, [listenSent])
 
   // Bấm bưu thiếp trên bậu: nhận bưu thiếp (+ món kệ của nơi đó nếu chưa có), mở ra xem
   const openTripCard = () => {
@@ -2358,7 +2391,7 @@ export function ChillRoom({
       const place = pickPlace(trip, destinations.map((d) => d.id), destId, loadSeen())
       if (place) {
         setTripOffer(place)
-        trackEvent({name: 'Chill Trip', props: {action: 'offer', place}})
+        trackEvent({name: 'Chill Trip', props: {action: 'offer', place, from: 'phin'}})
       }
     }
     // Mèo đi vắng thì không có món kệ — về sẽ mang quà bù
@@ -3021,6 +3054,7 @@ export function ChillRoom({
       last = now
       if (stayedMs.current < COHORT_STAY_MINUTES * 60_000) return
       window.clearInterval(id)
+      setStayed(true)
       cohortHit('stay')
     }, 15_000)
     return () => window.clearInterval(id)
@@ -3394,6 +3428,13 @@ export function ChillRoom({
     ) : null
   // Banner "MỚI" phía trên thanh nhạc đang hiện → trên điện thoại mẩu giấy góc trái nhích lên cho khỏi bị che
   const bannerShown = bannerOn && bannerLive && !!bannerUpdate && !zen && !panelOpen && !otherOverlay && !(resumeOffer && !started) && !(bannerUpdate.action === `station:${station}` && !showMine)
+
+  // Dải mời tiễn mèo lúc nghe nhạc: cùng chỗ với banner MỚI, nhường banner và mọi bảng / khung nổi.
+  // Tab khác vừa tiễn mèo thì canOffer tự tắt
+  const tripStripFree = entered && !zen && !panelOpen && !focusOpen && focusLabel === null && !otherOverlay && !volumeOpen && !sleepOpen && !sleepNudge && !miniOpen && !groupView && !postcard && !(resumeOffer && !started)
+  const tripStripPlace = listenSent && trip.trip ? trip.trip.place : listenOffer && tripNow && canOffer(trip, 0, 0, new Date(tripNow)) ? listenOffer : null
+  const tripStripShown = tripActive && tripStripFree && !bannerShown && tripStripPlace !== null
+  const tripWhen = backLabel(trip.trip?.leftAt ?? tripNow, lang)
 
   // Bảng nhật ký phủ gần hết màn hình → mở bảng / khung khác thì nhật ký tự đóng
   useEffect(() => {
@@ -4134,6 +4175,20 @@ export function ChillRoom({
   const progress = duration ? Math.min(1, position / duration) : 0
   const stationLabel = queueLabel ?? stationNameOf(playingStation, lang)
   const hideUi = idle && started && !panelOpen && !volumeOpen && !sleepOpen && !sleepNudge && !showHintTip && !wishOpen && !todayOpen && !chatOpen && !boardOpen && !updatesOpen && !diaryOpen && !shelfOpen && !updatesToast && !focusOpen && !drinkOpen && !menuOpen && !(guideHold && activeGuide) && !hovering
+  // Chỉ tính là đã mời khi khách thật sự thấy: dải đang hiện và khách đang ở tab này
+  const listenSeen = useRef(false)
+  const tripStripSeen = tripStripShown && !listenSent && !hideUi ? tripStripPlace : null
+  useEffect(() => {
+    if (!tripStripSeen || listenSeen.current) return
+    const seen = () => {
+      if (document.hidden || listenSeen.current) return
+      listenSeen.current = true
+      trackEvent({name: 'Chill Trip', props: {action: 'offer', place: tripStripSeen, from: 'listen'}})
+    }
+    seen()
+    document.addEventListener('visibilitychange', seen)
+    return () => document.removeEventListener('visibilitychange', seen)
+  }, [tripStripSeen])
   // Nút ☕ (DonateNudge.tsx) cạnh nút quay lại ở góc trái trên: khách đã mời trong 30 ngày thì
   // ẩn, trừ ngày đầu (nút thành "Cảm ơn bạn"). Màn chào cũng có (bấm là vào quán + mở bước mời)
   const donateShown = donateFlag && (myCup || !gaveHide)
@@ -5600,7 +5655,7 @@ export function ChillRoom({
               điểm đến + toàn màn hình là nhóm nền tối ở cuối. Điện thoại: đang đếm thì giờ còn
               lại thế chỗ giờ điểm đến cho thanh trên khỏi tràn.
               Nút dừng cảnh đã chuyển vào Cài đặt › Không khí */}
-          <Focus regular={regular} onPrime={primeAudio} onDone={onFocusDone} onBreakDone={onBreakDone} onTick={setFocusLabel} onOpenChange={onFocusOpen} hint={guideOn('phin') ? t.room.guidePhin : null} openSignal={focusSignal} startSignal={focusStart} gift={gift} phinMood={phinMoodFlag && diaryAvailable ? (minutes, at) => <PhinMood key={at} minutes={minutes} at={at} /> : undefined} tripSlot={tripOffer ? <TripOffer place={placeOf(tripOffer)} sent={catTrip !== 'home'} onSend={sendCat} onLater={declineCat} /> : null} shelfCount={shelfOn ? shelf.owned.length : null} onOpenShelf={() => openShelf(gift ?? undefined)} onStart={onQuestStart} brew={brewFlag} brewSlot={entered ? brewSlot : null} brewMusic={focusLite ? brewMusicLite : brewMusic} lite={focusLite} brewNotice={plateNotice} regularsSignal={regularsSignal} musicSettings={focusLite ? <MusicChooser part="settings" api={brewMusicApi} currentTitle={track.title} currentStation={stationLabel} canMini={miniFlag && canMini} onPrepareMini={prepareMini} /> : null} zen={zen} dimmed={hideUi} onBrew={onBrew} musicSetup={<MusicChooser part={focusLite ? 'music' : 'all'} api={brewMusicApi} currentTitle={track.title} currentStation={stationLabel} canMini={miniFlag && canMini} onPrepareMini={prepareMini} />} onBrewBegin={(manual, minutes) => {
+          <Focus regular={regular} onPrime={primeAudio} onDone={onFocusDone} onBreakDone={onBreakDone} onTick={setFocusLabel} onOpenChange={onFocusOpen} hint={guideOn('phin') ? t.room.guidePhin : null} openSignal={focusSignal} startSignal={focusStart} gift={gift} phinMood={phinMoodFlag && diaryAvailable ? (minutes, at) => <PhinMood key={at} minutes={minutes} at={at} /> : undefined} tripSlot={tripOffer ? <TripOffer place={placeOf(tripOffer)} when={tripWhen} sent={catTrip !== 'home'} onSend={() => sendCat(tripOffer, 'phin')} onLater={() => declineCat(tripOffer, 'phin')} /> : null} shelfCount={shelfOn ? shelf.owned.length : null} onOpenShelf={() => openShelf(gift ?? undefined)} onStart={onQuestStart} brew={brewFlag} brewSlot={entered ? brewSlot : null} brewMusic={focusLite ? brewMusicLite : brewMusic} lite={focusLite} brewNotice={plateNotice} regularsSignal={regularsSignal} musicSettings={focusLite ? <MusicChooser part="settings" api={brewMusicApi} currentTitle={track.title} currentStation={stationLabel} canMini={miniFlag && canMini} onPrepareMini={prepareMini} /> : null} zen={zen} dimmed={hideUi} onBrew={onBrew} musicSetup={<MusicChooser part={focusLite ? 'music' : 'all'} api={brewMusicApi} currentTitle={track.title} currentStation={stationLabel} canMini={miniFlag && canMini} onPrepareMini={prepareMini} />} onBrewBegin={(manual, minutes) => {
             onBrewBegin(manual, minutes)
             // Trình duyệt chỉ cho mở cửa sổ nổi ngay trong cú bấm của khách
             if (manual && brewMusicApi.prefs.miniOnStart && miniFlag && canMini && !miniOpen) openMini('brew')
@@ -5713,6 +5768,17 @@ export function ChillRoom({
                 openUpdates('banner')
               }}
               onClose={() => closeBanner('close')}
+            />
+          )}
+          {tripStripShown && tripStripPlace && (
+            <TripStrip
+              place={placeOf(tripStripPlace)}
+              when={tripWhen}
+              sent={listenSent}
+              dimmed={catSay !== null && !!catBox}
+              catRight={catBox ? catBox.left + catBox.width : 0}
+              onSend={() => sendCat(tripStripPlace, 'listen')}
+              onLater={() => declineCat(tripStripPlace, 'listen')}
             />
           )}
           {resumeOffer && !started && (
@@ -6054,7 +6120,7 @@ export function ChillRoom({
         hidden={!entered || panelOpen || volumeOpen || showHintTip}
         slipHidden={groupView || !lay.diary}
         // Điện thoại: tấm đồng hồ (lúc pha + nghỉ) cao ~236px, hơn thanh nhạc → mẩu nâng lên cho khỏi đè
-        slipLift={bannerShown || brewing}
+        slipLift={bannerShown || tripStripShown || brewing}
         slipYield={plateNotice !== null}
         // Mùa Noel đang chạy (khách không tắt theme mùa) → mẩu góc thành thiệp Noel
         noel={seasonOn && season?.pack === 'noel'}

@@ -122,6 +122,8 @@ export function ReturnReport({rows, today}: {rows: CohortRow[]; today: string}) 
   // Tuần chưa đủ ngày làm tỷ lệ thấp giả → khi đã có tuần đủ ngày thì hai bảng nhỏ chỉ cộng các tuần đó
   const base = done.length ? done : rows
   const old = rows.reduce((n, r) => n + (r.old ?? 0), 0)
+  const trips = rows.reduce((n, r) => n + (r.trip ?? 0), 0)
+  const listenTrips = rows.reduce((n, r) => n + (r.tripListen ?? 0), 0)
   return (
     <Stack gap={5}>
       {latest ? (
@@ -175,6 +177,7 @@ export function ReturnReport({rows, today}: {rows: CohortRow[]; today: string}) 
           `Phần trăm tính trên số khách mới của tuần. Mọi cột trừ "tuần 2–4" chỉ tính trong ${FIRST_DAYS} ngày đầu của từng khách.`,
           `Quay lại là mở quán vào một ngày khác, cách lần đầu ít nhất 4 tiếng. Hai bảng nhỏ ${done.length ? 'chỉ cộng các tuần đã đủ ngày' : 'đang cộng cả tuần chưa đủ ngày'}.`,
           'Một người dùng hai máy là hai khách. Safari có thể xoá trí nhớ sau 7 ngày không ghé, nên cột "tuần 2–4" thấp hơn thực tế.',
+          `Tiễn mèo khi chỉ nghe nhạc, chưa pha phin nào hôm đó: ${listenTrips} trên ${trips} người đã tiễn.`,
           `Khách cũ từ trước khi có bộ đếm đã ghé lại: ${old}. Không tính vào bảng.`,
         ].map((line) => (
           <Text key={line} size={1} muted>

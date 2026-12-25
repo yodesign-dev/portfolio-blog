@@ -4,7 +4,7 @@
 // mèo về, và sổ bưu thiếp trong Kệ sưu tầm. Mặt trước là ảnh phố thật của điểm đến (đúng
 // buổi lúc mèo đi) + tem + dấu bưu điện vẽ bằng code, mặt sau là lời mèo kể.
 
-import {useEffect, useRef, useState} from 'react'
+import {useEffect, useRef, useState, type CSSProperties} from 'react'
 import {useLang, useT} from './i18n'
 import {ItemIcon} from './ShelfBook'
 import type {TimeOfDay} from './scene'
@@ -12,16 +12,17 @@ import {storyOf, type Postcard} from './trip'
 
 // Lời mời trong tổng kết phin (Focus.tsx): Tiễn mèo đi / Để mai
 // `sent` = mèo đã lên đường (chuyến đi đã lưu) → thay lời mời bằng lời chào tạm biệt
-export function TripOffer({place, sent, onSend, onLater}: {place: string; sent: boolean; onSend: () => void; onLater: () => void}) {
+export function TripOffer({place, when, sent, onSend, onLater}: {place: string; when: string; sent: boolean; onSend: () => void; onLater: () => void}) {
   const t = useT()
   return (
     <div className="mt-3 rounded-xl border border-[#86b7d6]/35 bg-[#86b7d6]/[0.07] px-3 py-3">
       <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#a9cde6]">{t.trip.offerTag}</p>
       {sent ? (
-        <p className="mt-1 text-sm leading-relaxed text-[#ede6dd] motion-safe:animate-[chill-pop_0.35s_ease-out]">{t.trip.sent(place)}</p>
+        <p className="mt-1 text-sm leading-relaxed text-[#ede6dd] motion-safe:animate-[chill-pop_0.35s_ease-out]">{t.trip.sent(place, when)}</p>
       ) : (
         <>
-          <p className="mt-1 text-sm leading-relaxed text-[#ede6dd]">{t.trip.offer(place)}</p>
+          <p className="mt-1 text-sm leading-relaxed text-[#ede6dd]">{t.trip.offer(place, when)}</p>
+          <p className="mt-1 text-xs leading-relaxed text-[#b9b0a6]">{t.trip.noGift}</p>
           <div className="mt-2.5 flex flex-wrap gap-2">
             <button
               type="button"
@@ -34,6 +35,58 @@ export function TripOffer({place, sent, onSend, onLater}: {place: string; sent: 
               type="button"
               onClick={onLater}
               className="rounded-full border border-white/15 px-3.5 py-1.5 text-xs text-[#d8cfc4] transition hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-[#e8b27d]"
+            >
+              {t.trip.later}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+// Khách chỉ nghe nhạc: dải mỏng ngay trên thanh nhạc, cùng chỗ với UpdateBanner. Ở yên tới khi khách
+// bấm; tiễn xong đổi thành lời báo giờ về rồi tự ẩn (ChillRoom). `dimmed` = mèo đang nói ngay cạnh
+// → nhường chỗ, đang có focus bàn phím bên trong thì không mờ. Màn 640–1023 px chừa nút sổ tròn.
+// `catRight` = mép phải của mèo (px màn hình): từ 1024 px dải bắt đầu sau mép này để không che mặt mèo
+// ((100vw - 100%) / 2 là mép trái thanh nhạc, vì thanh nằm giữa màn)
+export function TripStrip({place, when, sent, dimmed, catRight, onSend, onLater}: {place: string; when: string; sent: boolean; dimmed: boolean; catRight: number; onSend: () => void; onLater: () => void}) {
+  const t = useT()
+  const [focused, setFocused] = useState(false)
+  const dim = dimmed && !focused && !sent
+  return (
+    <div
+      role="status"
+      inert={dim}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false)
+      }}
+      style={{'--cat': `clamp(0px, calc(${Math.round(catRight + 12)}px - (100vw - 100%) / 2), 35%)`} as CSSProperties}
+      className={`absolute inset-x-0 bottom-full mb-3 flex flex-col gap-2 rounded-2xl border border-[#86b7d6]/45 bg-[#1b1a21]/95 px-3 py-2 text-left shadow-[0_16px_40px_-12px_rgba(0,0,0,0.85)] backdrop-blur-md transition-opacity duration-300 sm:flex-row sm:items-center sm:gap-3 sm:max-lg:right-14 lg:left-[var(--cat)] lowland:left-0 lowland:gap-2 lowland:py-1.5 ${
+        dim ? 'pointer-events-none opacity-0' : 'opacity-100'
+      }`}
+    >
+      {sent ? (
+        <p className="py-1.5 text-sm leading-snug text-[#ede6dd] motion-safe:animate-[chill-pop_0.35s_ease-out]">{t.trip.sent(place, when)}</p>
+      ) : (
+        <>
+          <div className="min-w-0 flex-1">
+            <p className="text-pretty text-sm leading-snug text-[#ede6dd] lowland:text-[13px]">{t.trip.strip(place, when)}</p>
+            <p className="mt-0.5 text-xs leading-snug text-[#b9b0a6]">{t.trip.noGift}</p>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <button
+              type="button"
+              onClick={onSend}
+              className="h-9 flex-1 whitespace-nowrap rounded-full bg-[#e8b27d] px-3.5 text-sm font-semibold text-[#2a1a10] transition hover:bg-[#f0c294] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8b27d] touch:h-11"
+            >
+              {t.trip.send}
+            </button>
+            <button
+              type="button"
+              onClick={onLater}
+              className="h-9 whitespace-nowrap rounded-full border border-white/15 px-3.5 text-sm text-[#d8cfc4] transition hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-[#e8b27d] touch:h-11"
             >
               {t.trip.later}
             </button>

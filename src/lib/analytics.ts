@@ -51,7 +51,7 @@ export type AnalyticsEvent =
   | {name: 'Chill Todo'; props: {action: 'add' | 'done' | 'book'}}
   | {name: 'Chill Shelf'; props: {action: 'gift' | 'open'}}
   // Mèo đi chơi xa: mời / tiễn / để mai / nhận bưu thiếp (hours = số giờ từ lúc mèo về tới lúc nhận) / ghé nơi đó
-  | {name: 'Chill Trip'; props: {action: 'offer' | 'send' | 'later' | 'collect' | 'visit-place'; place: string; hours?: number}}
+  | {name: 'Chill Trip'; props: {action: 'offer' | 'send' | 'later' | 'collect' | 'visit-place'; place: string; hours?: number; from?: 'phin' | 'listen'}}
   | {name: 'Chill Install'; props: {action: 'open' | 'accepted' | 'dismissed' | 'installed' | 'help'}}
   | {name: 'Chill App Open'; props?: undefined}
   | {name: 'Chill Mix'; props: {preset: 'scene' | 'busy' | 'rainyNight' | 'quiet' | 'mute' | 'custom'}}

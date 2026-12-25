@@ -4,7 +4,8 @@
 // Mỗi khách thuộc về TUẦN họ đến lần đầu (khoá = ngày thứ Hai của tuần đó, giờ máy khách). Máy khách
 // tự nhớ và báo "thêm 1 người vào tuần X đạt mốc Y"; máy chủ chỉ cộng dồn, không biết ai với ai.
 
-export const COHORT_EVENTS = ['new', 'old', 'stay', 'phin', 'trip', 'back7', 'card', 'back28'] as const
+// tripListen = tiễn mèo vào ngày chưa pha phin nào (chỉ nghe nhạc / ngắm cảnh), nằm trong trip
+export const COHORT_EVENTS = ['new', 'old', 'stay', 'phin', 'trip', 'tripListen', 'back7', 'card', 'back28'] as const
 export type CohortEvent = (typeof COHORT_EVENTS)[number]
 
 // Danh sách đóng: mỗi giá trị thành 1 trường trong Sanity (có giới hạn số trường), nên chữ lạ
