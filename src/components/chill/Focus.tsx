@@ -544,11 +544,12 @@ export function Focus({
   })
 
   // Tổng kết phin vừa xong — hiện sau phin, và vẫn giữ trong giờ nghỉ (tự chạy vòng thì vào nghỉ ngay)
+  // Điện thoại xoay ngang chỉ thấy khoảng 90px đầu bảng → lời mời tiễn mèo lên ngay dưới tiêu đề
   const summary = finished && (
-    <div role="status">
-      <p className="mt-2 text-lg font-semibold tracking-tight text-[#f3ece4]">{t.focus.doneTitle(finished.minutes)}</p>
-      {finished.minutes < MIN_FULL_PHIN && <p className="mt-1 text-xs text-[#a79e94]">{t.focus.shortNote}</p>}
-      {finished.late && <p className="mt-1 text-xs text-[#a79e94]">{t.focus.lateNote}</p>}
+    <div role="status" className="lowland:flex lowland:flex-col">
+      <p className="mt-2 lowland:-order-2 text-lg font-semibold tracking-tight text-[#f3ece4]">{t.focus.doneTitle(finished.minutes)}</p>
+      {finished.minutes < MIN_FULL_PHIN && <p className="mt-1 lowland:-order-2 text-xs text-[#a79e94]">{t.focus.shortNote}</p>}
+      {finished.late && <p className="mt-1 lowland:-order-2 text-xs text-[#a79e94]">{t.focus.lateNote}</p>}
       {finishedTodo && (finishedTodo.doneDay || !askSkipped) && (
         <div className="mt-3 rounded-xl border border-[#e8b27d]/30 bg-[#e8b27d]/[0.07] px-3 py-2.5">
           <p className={`break-words text-sm leading-snug ${finishedTodo.doneDay ? 'text-[#a79e94] line-through' : 'text-[#f3ece4]'}`}>{finishedTodo.text}</p>
@@ -599,7 +600,7 @@ export function Focus({
           }}
         />
       )}
-      {tripSlot}
+      {tripSlot && <div className="lowland:-order-1">{tripSlot}</div>}
       {doneToday > 0 && <p className="mt-2 text-xs text-[#a79e94]">{t.todo.doneToday(doneToday)}</p>}
       {!onBreak && <p className="mt-3 text-sm leading-relaxed text-[#ede6dd]">{t.focus.doneBody}</p>}
     </div>

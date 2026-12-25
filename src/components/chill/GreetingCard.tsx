@@ -5,10 +5,10 @@
 //
 // Công tắc Studio greetCardOpen; ngày hiện của từng thiệp nằm ở CARDS (giờ Việt Nam).
 // Luật: khách đóng thiệp (✕, Esc, bấm ra ngoài hoặc nút nhạc) thì CARD_REST_MS sau mới hiện lại, nhớ
-// theo từng thiệp trên từng máy. Chỉ xét lúc vào quán hoặc quay lại tab, không bật lên giữa lúc khách
-// đang nhìn quán; đang pha phin, ngồi bàn nhóm, mở bảng khác thì chờ (phần này ở ChillRoom.tsx).
+// theo từng thiệp trên từng máy. Chỉ xét lúc mở trang hoặc quay lại tab, không bật lên giữa lúc khách
+// đang nhìn quán; còn ở màn chào, đang pha phin, ngồi bàn nhóm, mở bảng khác thì chờ (ở ChillRoom.tsx).
 //
-// Xem thử: ?card=noel / ?card=newyear hiện ngay, không theo ngày, không ghi nhớ · ?card=0 tắt ·
+// Xem thử: ?card=noel / ?card=newyear hiện ngay khi vào quán, không theo ngày, không ghi nhớ · ?card=0 tắt ·
 // ?at=2026-12-31T20:00 giả giờ (season.ts)
 //
 // Hình ghép từ cảnh thật của quán: .chill-video/thiep-2027/art.py
@@ -25,6 +25,8 @@ export const CARDS: Card[] = [
   {id: 'newyear', key: 'new-year-2027', start: '2026-12-31T00:00:00+07:00', end: '2027-01-04T00:00:00+07:00', img: '/chill/cards/new-year-2027.webp'},
 ]
 export const CARD_REST_MS = 8 * 60 * 60 * 1000
+// Từ lúc khách vào quán tới lúc thiệp mở
+export const CARD_WAIT_MS = 1500
 
 const storeKey = (card: Card) => `chill:card:${card.key}`
 // Chặn storage → vẫn nhớ trong lần mở trang này
@@ -125,7 +127,7 @@ export function GreetingCard({id, onClose, onPlay}: {id: CardId; onClose: () => 
         close()
       }}
       onClick={(e) => {
-        // Bấm nền tối là đóng. Nửa giây đầu bỏ qua: khách đang bấm nút màn chào thì thiệp hiện lên
+        // Bấm nền tối là đóng. Nửa giây đầu bỏ qua: khách đang bấm gì đó trong quán thì thiệp hiện lên
         if (e.target === e.currentTarget && performance.now() - openedAt.current > 500) close()
       }}
       className="m-auto max-h-none max-w-none select-none overflow-visible bg-transparent p-0 text-left backdrop:bg-black/70 motion-safe:animate-[chill-card-in_0.35s_ease-out]"

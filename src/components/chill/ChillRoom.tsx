@@ -48,7 +48,7 @@ import {InAppHint} from './InAppHint'
 import {CHAT_AFTER_MS, GREET_WAIT_MS, canSpeak, loadCatQuiet, pickChat, saveCatQuiet, emptyLog, forcedGreeting, greetStyle, guideWait, loadLastSeen, logSpoken, pickGreeting, saveLastSeen, speakMs, type GreetId, type VoiceKind, type VoiceLog} from './cat-voice'
 import type {Emote} from './cat'
 import {UpdateBanner} from './UpdateBanner'
-import {CARDS, GreetingCard, dueCard, loadCardArt, rememberClosed, type CardId} from './GreetingCard'
+import {CARDS, CARD_WAIT_MS, GreetingCard, dueCard, loadCardArt, rememberClosed, type CardId} from './GreetingCard'
 import {LiveBadge} from './LiveBadge'
 import {LAYOUT_ALL, LAYOUT_GROUPS, LAYOUT_MIN, LAYOUT_NEW, autoOpen, loadLayout, saveLayout, setAll, setGroup, type Layout, type LayoutGroup, type LayoutState} from './layout'
 import {DonateBreakNotice, TidyChatNotice, TidyToldNotice, loadTidy, saveTidy, type TidyPrefs} from './FocusTidy'
@@ -3397,7 +3397,8 @@ export function ChillRoom({
   const [menuOpen, setMenuOpen] = useState(false)
 
   // Thiệp của Mướp (GreetingCard.tsx). Xét lúc mở trang và mỗi lần khách quay lại tab; có thiệp cần
-  // hiện (cardDue) thì chờ lúc rảnh (cardOk) mới mở, để không chen vào phin, bàn nhóm hay bảng đang mở
+  // hiện (cardDue) thì chờ khách vào quán rồi tới lúc rảnh (cardOk) mới mở, để không che màn chào, không
+  // chen vào phin, bàn nhóm hay bảng đang mở
   const [cardDue, setCardDue] = useState<CardId | null>(null)
   const [cardOpen, setCardOpen] = useState<CardId | null>(null)
   const cardPreview = useRef(false)
@@ -3422,11 +3423,11 @@ export function ChillRoom({
     document.addEventListener('visibilitychange', check)
     return () => document.removeEventListener('visibilitychange', check)
   }, [loaded, greetCardOn])
-  const cardOk = !focusLabel && !focusOpen && !panelOpen && !otherOverlay && !tetOpen && !menuOpen && !drinkOpen && !volumeOpen && !miniOpen && !zen && !postcard && !tripOffer && !groupView && !tableMembers
+  const cardOk = entered && !focusLabel && !focusOpen && !panelOpen && !otherOverlay && !tetOpen && !menuOpen && !drinkOpen && !volumeOpen && !miniOpen && !zen && !postcard && !tripOffer && !groupView && !tableMembers
   useEffect(() => {
     if (!cardDue || cardOpen || !cardOk) return
     let live = true
-    // Nửa giây cho màn chào / đồng hồ phin khôi phục xong rồi mới quyết
+    // Chờ một nhịp: màn chào mờ hẳn, khách kịp thấy quán, và đồng hồ phin (nếu có) khôi phục xong
     const id = setTimeout(() => {
       void loadCardArt(cardDue).then(() => {
         if (!live) return
@@ -3435,7 +3436,7 @@ export function ChillRoom({
         setCardOpen(cardDue)
         setCardDue(null)
       })
-    }, 500)
+    }, CARD_WAIT_MS)
     return () => {
       live = false
       clearTimeout(id)
