@@ -4,6 +4,7 @@ import {Resend} from "resend";
 import {writeClient} from "@/sanity/lib/writeClient";
 import {overLimit, redis} from "@/lib/chillChat";
 import {hashIp, verifyTurnstile} from "@/lib/guard";
+import {CONTACT_EMAIL} from "@/lib/site";
 
 // Wishlist của trang /chill.
 // GET  → danh sách góp ý đã duyệt (không bao giờ trả email / ipHash).
@@ -225,7 +226,7 @@ async function notifyShipped() {
       await resend.emails.send({
         from,
         to: w.email,
-        replyTo: "nguyenbinhdesign@gmail.com",
+        replyTo: CONTACT_EMAIL,
         subject: "Your wish is live at the café ☕",
         text: [
           `Hi ${w.name || "there"},`,

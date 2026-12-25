@@ -92,7 +92,9 @@ export const SIDE_PROJECT_LINKS: {label: string; href: string; external?: boolea
   {label: 'Trút Giận Online', href: TRUT_GIAN_URL, external: true},
 ]
 
-export const CONTACT_EMAIL = 'nguyenbinhdesign@gmail.com'
+// Địa chỉ công khai, ImprovMX chuyển tiếp về hộp thư riêng (DNS trên Vercel).
+// Các route gửi mail báo cho Bin vẫn dùng Gmail ở `to`: onboarding@resend.dev chỉ gửi được cho chủ tài khoản Resend.
+export const CONTACT_EMAIL = 'hello@applebin.me'
 export const LINKEDIN_URL = 'https://linkedin.com/in/binhnguyen1985'
 
 // Link mạng xã hội hiện ở Footer — để trống href thì mục đó tự ẩn.
