@@ -11,8 +11,6 @@ import type { NextConfig } from "next";
 // MỚI: thêm domain cho 2 tích hợp mới —
 // - Cloudflare Turnstile (captcha trong form liên hệ): challenges.cloudflare.com
 // - Cal.com (nút "Book a 30-min call"): app.cal.com + *.cal.com cho API kiểm tra lịch
-// - Google tag (gtag.js, Google Ads) ở trang /chill: www.googletagmanager.com tải script,
-//   gửi số đo về google-analytics.com, googleadservices.com, *.doubleclick.net, google.com
 // - fonts.googleapis.com / fonts.gstatic.com: 1 trong 2 script trên tự chèn thêm
 //   stylesheet Google Fonts riêng, không phải do next/font (next/font tự host font
 //   nội bộ nên bình thường không cần dòng này).
@@ -22,18 +20,18 @@ import type { NextConfig } from "next";
 // 'unsafe-inline' vẫn GIỮ: bỏ được thì phải dùng nonce, mà nonce bắt MỌI trang render động
 // mỗi request (Next không chèn nonce vào trang tĩnh) — /chill, /work, /blog… đang là trang tĩnh
 // qua CDN. Lớp chống XSS chính vẫn là React tự escape + không có dangerouslySetInnerHTML với
-// dữ liệu của khách (chỉ có đoạn gtag cố định trong GoogleTag.tsx).
+// dữ liệu của khách (chỉ có các đoạn script cố định: EarlyTap.tsx, /que, /lixi).
 // object-src 'none': chặn <object>/<embed> (Flash, PDF plugin) — site không dùng.
 const isDev = process.env.NODE_ENV === "development";
 const csp = (frameAncestors: string, {eval: allowEval = isDev} = {}) => `
   default-src 'self';
-  script-src 'self' 'unsafe-inline'${allowEval ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com https://app.cal.com https://www.googletagmanager.com https://*.googleadservices.com https://*.doubleclick.net;
+  script-src 'self' 'unsafe-inline'${allowEval ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com https://app.cal.com;
   style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
-  img-src 'self' blob: data: https://cdn.sanity.io https://www.google.com https://*.gstatic.com https://img.vietqr.io https://www.googletagmanager.com https://*.google-analytics.com https://*.doubleclick.net https://*.google.com.vn;
+  img-src 'self' blob: data: https://cdn.sanity.io https://www.google.com https://*.gstatic.com https://img.vietqr.io;
   font-src 'self' https://fonts.gstatic.com;
   media-src 'self' https://cdn.sanity.io;
-  connect-src 'self' https://*.api.sanity.io https://challenges.cloudflare.com https://*.cal.com https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://www.google.com https://*.doubleclick.net https://*.googleadservices.com;
-  frame-src https://challenges.cloudflare.com https://app.cal.com https://td.doubleclick.net https://www.googletagmanager.com;
+  connect-src 'self' https://*.api.sanity.io https://challenges.cloudflare.com https://*.cal.com;
+  frame-src https://challenges.cloudflare.com https://app.cal.com;
   frame-ancestors ${frameAncestors};
   form-action 'self';
   base-uri 'self';
