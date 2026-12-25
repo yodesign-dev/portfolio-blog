@@ -61,6 +61,8 @@ import {EqualizerIcon, HotBadge, NewBadge, NewStationBadge, PlayMeter, playStats
 import {ScrollRow} from './ScrollRow'
 import {addMinutes, addPhin, levelOf, loadRegular, stampToday, streakOf, todayOf, visitDayOf, type Regular} from './regular'
 import {PostcardAlbum, PostcardDialog, TripOffer} from './TripPostcard'
+import {cohortHit, cohortVisit} from './cohort'
+import {COHORT_STAY_MINUTES} from './cohort-shared'
 import {TRIP_PHINS_DEFAULT, canOffer, collectTrip, declineTrip, forceBack, loadSeen, loadTrip, markPlaceSeen, pickPlace, sendTrip, souvenirFor, tripMode, tripModeNow, type Postcard, type TripState} from './trip'
 
 const PREFS_KEY = 'chill:prefs'
@@ -993,6 +995,7 @@ export function ChillRoom({
       let visitor: 'new' | 'returning' | 'same-day' | 'within-week' | 'later' = hadPrefs ? 'returning' : 'new'
       try {
         const last = Number(localStorage.getItem(LAST_VISIT_KEY))
+        cohortVisit({old: hadPrefs || last > 0, ref: visitRef()})
         if (last) {
           const days = (Date.now() - last) / 86_400_000
           visitor = days < 1 ? 'same-day' : days < 7 ? 'within-week' : 'later'
@@ -1010,6 +1013,15 @@ export function ChillRoom({
       trackEvent({name: 'Chill Visit', props: {visitor, ref: visitRef(), ready, ...(tripVisit.current ? {trip: tripModeNow()} : {})}})
     }
   }, [tracks, allDestinations, tetRoomOn])
+
+  // Khách quay lại (cohort.ts): tab để sẵn từ hôm trước, mở lại không tải trang → vẫn là một lần ghé
+  useEffect(() => {
+    const onShow = () => {
+      if (document.visibilityState === 'visible' && visitTracked.current) cohortVisit({old: true, ref: 'none'})
+    }
+    document.addEventListener('visibilitychange', onShow)
+    return () => document.removeEventListener('visibilitychange', onShow)
+  }, [])
 
   // Khách rời trang khi chưa nghe đủ 1 phút → Chill Leave, để biết họ rơi ở bước nào (xem analytics.ts).
   // Chỉ pagehide (đóng tab, tải lại, sang trang khác), không dùng visibilitychange vì quán nhạc hay
@@ -2171,6 +2183,7 @@ export function ChillRoom({
     setTrip((s) => sendTrip(s, tripOffer, time, todayOf(regular).phins))
     setTripNow(Date.now())
     trackEvent({name: 'Chill Trip', props: {action: 'send', place: tripOffer}})
+    cohortHit('trip')
   }, [tripOffer, time, regular])
 
   const declineCat = useCallback(() => {
@@ -2190,6 +2203,7 @@ export function ChillRoom({
     setTrip(next)
     setPostcard({card: next.cards[next.cards.length - 1], fresh: true})
     trackEvent({name: 'Chill Trip', props: {action: 'collect', place: tr.place, hours}})
+    cohortHit('card')
   }
 
   const closePostcard = useCallback(() => setPostcard(null), [])
@@ -2316,6 +2330,7 @@ export function ChillRoom({
       return
     }
     setRegular((r) => addPhin(r, minutes))
+    cohortHit('phin')
     setBookNudge(true)
     void onQuestDone()
     // Mùa: tuyết rơi 20 giây đúng lúc nghỉ, treo thêm một món lên cây
@@ -2993,6 +3008,23 @@ export function ChillRoom({
       tick()
     }
   }, [playing, markWarm])
+
+  // Ở đủ 15 phút (cohort.ts): đang nghe nhạc, hoặc đang mở quán trước mặt (pha phin không nhạc, ngắm
+  // cảnh). Máy ngủ / tab nền bị bóp nhịp thì mỗi nhịp tính tối đa ~1 phút, như Chill Listen
+  const stayedMs = useRef(0)
+  useEffect(() => {
+    if (!entered) return
+    let last = Date.now()
+    const id = window.setInterval(() => {
+      const now = Date.now()
+      if (playing || document.visibilityState === 'visible') stayedMs.current += Math.min(now - last, 65_000)
+      last = now
+      if (stayedMs.current < COHORT_STAY_MINUTES * 60_000) return
+      window.clearInterval(id)
+      cohortHit('stay')
+    }, 15_000)
+    return () => window.clearInterval(id)
+  }, [entered, playing])
 
   // ---------- Cửa sổ nổi (MiniPlayer.tsx) ----------
 

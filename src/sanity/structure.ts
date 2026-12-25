@@ -1,5 +1,6 @@
 import type {StructureResolver} from 'sanity/structure'
 // @sanity/icons bản 5 tách mỗi icon một đường dẫn riêng
+import {BarChartIcon} from '@sanity/icons/BarChart'
 import {BulbOutlineIcon} from '@sanity/icons/BulbOutline'
 import {CalendarIcon} from '@sanity/icons/Calendar'
 import {CommentIcon} from '@sanity/icons/Comment'
@@ -13,6 +14,7 @@ import {PlayIcon} from '@sanity/icons/Play'
 import {SparklesIcon} from '@sanity/icons/Sparkles'
 import {UserIcon} from '@sanity/icons/User'
 import {WrenchIcon} from '@sanity/icons/Wrench'
+import {ReturnPane} from './components/ReturnPane'
 import {STATION_OPTIONS} from './schemaTypes/chillTrack'
 
 // Tài liệu đơn (1 bản duy nhất, mở thẳng) — sanity.config.ts ẩn chúng khỏi nút "+ Tạo mới"
@@ -31,6 +33,12 @@ export const structure: StructureResolver = (S) =>
         .id('chillSettings')
         .icon(ControlsIcon)
         .child(S.document().title('Cài đặt').schemaType('chillSettings').documentId('chillSettings')),
+      // Khách mới mỗi tuần, bao nhiêu người quay lại (chỉ đọc)
+      S.listItem()
+        .title('Khách quay lại')
+        .id('chillReturn')
+        .icon(BarChartIcon)
+        .child(S.component(ReturnPane).id('chillReturn').title('Khách quay lại')),
       // Góp ý người xem gửi từ khung Wishlist (tạo qua API, không tạo tay ở đây)
       S.listItem()
         .title('Wishlist')
