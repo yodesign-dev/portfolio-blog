@@ -42,6 +42,8 @@ SEATS = [
 
 
 CELLS = 81, 121  # số khung của sheet hi (×2) / lo (×1)
+# Cằm vẽ sẵn thò xuống dưới viền laptop: màn động của phòng này vẽ dưới ảnh nội thất nên khoét là lộ màn
+CHIN = {'room-desk.webp': [(985, 437, 1052, 462)]}
 GAP = 3  # khe hẹp cỡ này (px ảnh 1280) vẫn tính là nằm trong thân người
 
 
@@ -90,12 +92,12 @@ def body_holes(solid):
     return (~outside(closed) & ~pad)[cut, cut]
 
 
-def seat_mask(inside, clip, sheet, aw, ah, torso):
+def seat_mask(inside, clip, sheet, aw, ah, torso, chin):
     frames = list(painted(sheet, aw, ah))
     union = np.any(frames, axis=0)
     mask = grow(union, 2) & clip & inside
     if torso is None:
-        return mask
+        return mask | (union & chin & inside)
     # Bỏ chỗ thủng khỏi mặt nạ có thể khép kín thêm chỗ khác: lặp tới khi hết
     while True:
         holes = np.zeros_like(mask)
@@ -103,7 +105,7 @@ def seat_mask(inside, clip, sheet, aw, ah, torso):
             holes |= body_holes(f | (inside & ~mask)) & mask
         holes &= torso
         if not holes.any():
-            return mask
+            return mask | (union & chin & inside)
         mask &= ~holes
 
 
@@ -134,7 +136,7 @@ def job(seat, kind, preview):
     ia = np.asarray(img.crop(box))
     crop = lambda boxes: area(boxes)[box[1]:box[3], box[0]:box[2]]
     name = sheet if kind == 'base' else f'{sheet}-noel'
-    m = seat_mask(ia[..., 3] > 0, crop(clips), name, aw, ah, torso and crop([torso]))
+    m = seat_mask(ia[..., 3] > 0, crop(clips), name, aw, ah, torso and crop([torso]), crop(CHIN.get(interior, [])))
     if preview:
         v = ia.copy()
         v[m] = [255, 0, 0, 255]

@@ -301,14 +301,14 @@ export const THEMES: Theme[] = [
     character: {
       kind: 'video',
       at: {x: 437, y: 136, w: 203, h: 202},
-      hi: {src: '/chill/scenes/room-desk-loop@2x.webp?v=2', scale: 2, cols: 10, frames: 81, fps: 8},
-      lo: {src: '/chill/scenes/room-desk-loop.webp?v=2', scale: 1, cols: 12, frames: 121, fps: 12},
+      hi: {src: '/chill/scenes/room-desk-loop@2x.webp?v=3', scale: 2, cols: 10, frames: 81, fps: 8},
+      lo: {src: '/chill/scenes/room-desk-loop.webp?v=3', scale: 1, cols: 12, frames: 121, fps: 12},
       duration: 121 / 12,
       sip: [1.62, 8.3],
       noel: {
-        hi: '/chill/scenes/room-desk-loop-noel@2x.webp?v=2',
-        lo: '/chill/scenes/room-desk-loop-noel.webp?v=2',
-        glow: {src: '/chill/scenes/room-desk-loop-glow.webp?v=2', scale: 1, cols: 10, frames: 81, fps: 8},
+        hi: '/chill/scenes/room-desk-loop-noel@2x.webp?v=3',
+        lo: '/chill/scenes/room-desk-loop-noel.webp?v=3',
+        glow: {src: '/chill/scenes/room-desk-loop-glow.webp?v=3', scale: 1, cols: 10, frames: 81, fps: 8},
       },
     },
     // Bản nữ (scripts/chill-girl-room-art.py): ô cao hơn ô nam 10 px gốc cho đỉnh tóc, rộng hơn
