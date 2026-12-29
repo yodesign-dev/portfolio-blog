@@ -6,6 +6,7 @@
 // - 3 bậc (P2·7, duyệt 09/12/2026, ~/Developer/Article/thiep-tet-2027/thiep-nhom-noi-dung.md):
 //   Bình an 65% · Cát 27% · Đại cát 8%. Thiệp 1–1 rút cố định theo link; thiệp nhóm mỗi máy tự gieo.
 
+import type {Lang} from '../i18n'
 import {NGUON_LOCS, type NguonLoc} from './que-nguon'
 
 // Lưới 10×10, ký tự là màu trong Pixels (TetFrame.tsx), '.' là trống
@@ -31,6 +32,8 @@ export type LocTier = 'binh-an' | 'cat' | 'dai-cat'
 export type Loc = {icon: LocIcon; text: string; tier: LocTier; src?: NguonLoc['src']}
 
 export const TIER_LABEL: Record<LocTier, string> = {'binh-an': 'Bình an', cat: 'Cát', 'dai-cat': 'Đại cát'}
+export const TIER_LABEL_EN: Record<LocTier, string> = {'binh-an': 'Peaceful', cat: 'Lucky', 'dai-cat': 'Super lucky'}
+export const tierLabel = (tier: LocTier, lang: Lang) => (lang === 'en' ? TIER_LABEL_EN : TIER_LABEL)[tier]
 
 const BY_ICON: Record<LocIcon, string[]> = {
   xu: ['Ví mỏng ra đi, ví dày ghé lại.', 'Năm nay tiền vào như nước, tiền ra nhỏ giọt.', 'Có một khoản thưởng đang trên đường tới.', 'Mua gì cũng gặp đúng đợt giảm giá.'],
@@ -83,8 +86,9 @@ export const LOCS: Loc[] = [
 ]
 
 // Dòng nguồn dưới mảnh quẻ và trên ảnh khoe (Điều 23 Luật SHTT: dẫn xuất xứ). null: lời Mướp
-export function locSource(loc: Loc): string | null {
+export function locSource(loc: Loc, lang: Lang = 'vi'): string | null {
   if (!loc.src) return null
+  if (lang === 'en') return loc.src.kind === 'kieu' ? `The Tale of Kiều · Nguyễn Du · lines ${loc.src.cau}–${loc.src.cau + 1}` : 'Vietnamese proverb · Huỳnh Tịnh Của, 1897'
   return loc.src.kind === 'kieu' ? `Truyện Kiều · Nguyễn Du · câu ${loc.src.cau}–${loc.src.cau + 1}` : 'Tục ngữ · Huỳnh Tịnh Của, 1897'
 }
 

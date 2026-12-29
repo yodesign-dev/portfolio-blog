@@ -1,7 +1,9 @@
 // Link thiệp "Mướp chúc Tết": mọi thứ nằm trong link, không lưu gì trên máy chủ.
-//   /chill/thiep?c=<id câu>&t=<id theme>&n=<tên người gửi>
+//   /chill/thiep?c=<id câu>&t=<id theme>&n=<tên người gửi>[&l=en]
+// l=en: thiệp tiếng Anh (người gửi soạn bằng giao diện EN). Không có l là tiếng Việt, như mọi link đã gửi trước đó.
 // Câu chúc chỉ đi bằng id (không cho gõ câu tự do) → link không chở được nội dung lạ.
 // Tên người gửi là chữ tự do: cắt còn NAME_MAX ký tự, bỏ ký tự điều khiển; React tự escape khi hiện.
+import type {Lang} from '../i18n'
 import {wishById, type TetWish} from './wishes'
 import {defaultThemeFor, themeById, type TetTheme} from './themes'
 
@@ -14,21 +16,22 @@ export function cleanName(raw: string | null | undefined): string {
     .join('')
 }
 
-export type TetCardData = {wish: TetWish; theme: TetTheme; name: string}
+export type TetCardData = {wish: TetWish; theme: TetTheme; name: string; lang: Lang}
 
-export function cardLink(origin: string, d: {wish: TetWish; theme: TetTheme; name: string}): string {
+export function cardLink(origin: string, d: TetCardData): string {
   const q = new URLSearchParams({c: d.wish.id, t: d.theme.id})
   const name = cleanName(d.name)
   if (name) q.set('n', name)
+  if (d.lang === 'en') q.set('l', 'en')
   return `${origin}${TET_PATH}?${q.toString()}`
 }
 
 // Đọc link: câu sai id → null (trang báo thiệp hỏng); theme sai → theme mặc định của nhóm
-export function readCard(params: {c?: string | string[]; t?: string | string[]; n?: string | string[]}): TetCardData | null {
+export function readCard(params: {c?: string | string[]; t?: string | string[]; n?: string | string[]; l?: string | string[]}): TetCardData | null {
   const one = (v?: string | string[]) => (Array.isArray(v) ? v[0] : v)
   const wish = wishById(one(params.c))
   if (!wish) return null
-  return {wish, theme: themeById(one(params.t)) ?? defaultThemeFor(wish.group), name: cleanName(one(params.n))}
+  return {wish, theme: themeById(one(params.t)) ?? defaultThemeFor(wish.group), name: cleanName(one(params.n)), lang: one(params.l) === 'en' ? 'en' : 'vi'}
 }
 
 // Link ngắn cho bài đăng, video: applebin.me/lixi (src/app/lixi/page.tsx). Đưa vào quán với ?ref=lixi để đo.

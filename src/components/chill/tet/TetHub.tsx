@@ -10,7 +10,8 @@ import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import {useEffect, useRef, useState} from 'react'
 import {trackEvent} from '@/lib/analytics'
-import {LOCS, readSelfQue, SELF_QUE, TIER_LABEL} from './loc'
+import {useTetLang, useTr} from './lang'
+import {LOCS, readSelfQue, SELF_QUE, tierLabel} from './loc'
 import {TetComposer, type TetFrom} from './TetComposer'
 import {MuopThay, tetFocus, tetFont, tetGoldBtn} from './TetFrame'
 
@@ -19,7 +20,7 @@ const TetFortune = dynamic(() => import('./TetFortune').then((m) => m.TetFortune
 
 export type TetDoor = 'hub' | 'thiep' | 'que'
 
-const heading = `${tetFont.className} text-[22px] font-black leading-tight tracking-[-0.01em] text-[#fff4dc] outline-none [text-shadow:0_3px_0_#5a0c10]`
+const heading = `${tetFont.className} text-balance text-[22px] font-black leading-tight tracking-[-0.01em] text-[#fff4dc] outline-none [text-shadow:0_3px_0_#5a0c10]`
 const eyebrow = 'text-[10.5px] font-bold uppercase tracking-[0.24em] text-[#ffd877]'
 const backBtn = `flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#f2c14e]/50 bg-black/20 text-[#fff4dc] transition hover:bg-black/30 ${tetFocus}`
 const cream = 'rounded-2xl bg-[#fff3da] text-[#7a1218] shadow-[0_4px_0_#d9a441,0_10px_18px_-8px_rgba(0,0,0,0.65)]'
@@ -45,9 +46,10 @@ function Chevron() {
 }
 
 function CafeLink({onClick}: {onClick: () => void}) {
+  const tr = useTr()
   return (
     <button type="button" onClick={onClick} className={`-mt-1 self-center rounded-md px-1 py-2 text-sm font-bold text-[#ffd877] underline-offset-4 hover:underline ${tetFocus}`}>
-      Vào quán nghe nhạc →
+      {tr('Vào quán nghe nhạc →', 'Just the café and the music →')}
     </button>
   )
 }
@@ -64,6 +66,7 @@ function useSelfQue(): [number | null, (i: number | null) => void] {
 
 function Pick({titleId, onPick, onEnterCafe}: {titleId?: string; onPick: (d: 'thiep' | 'que') => void; onEnterCafe?: () => void}) {
   const headRef = useRef<HTMLHeadingElement>(null)
+  const tr = useTr()
   const [que] = useSelfQue()
   const drawn = que !== null
   useEffect(() => headRef.current?.focus({preventScroll: true}), [])
@@ -71,30 +74,30 @@ function Pick({titleId, onPick, onEnterCafe}: {titleId?: string; onPick: (d: 'th
   return (
     <>
       <div>
-        <p className={eyebrow}>Tết Đinh Mùi · 2027</p>
+        <p className={eyebrow}>{tr('Tết Đinh Mùi · 2027', 'Tết 2027 · Year of the Goat')}</p>
         <h2 ref={headRef} tabIndex={-1} id={titleId} className={`mt-2 ${heading} text-[27px]`}>
-          Đầu năm, bạn muốn…
+          {tr('Đầu năm, bạn muốn…', 'New year! Would you like to…')}
         </h2>
       </div>
       <div className="flex flex-col gap-3">
         <button type="button" onClick={() => onPick('que')} className={door}>
           <MuopThay className="w-[46px] shrink-0" />
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[17px] font-black">Xin quẻ đầu năm</span>
-            <span className="text-[13px] font-medium leading-snug text-[#a5524a]">{drawn ? 'Bạn đã có quẻ, bấm để xem lại' : 'Thầy Mướp lắc ống, phán tuổi và một quẻ lộc'}</span>
+            <span className="text-[17px] font-black">{tr('Xin quẻ đầu năm', 'Draw a New Year fortune')}</span>
+            <span className="text-[13px] font-medium leading-snug text-[#a5524a]">{drawn ? tr('Bạn đã có quẻ, bấm để xem lại', 'You have one already. Tap to see it again') : tr('Thầy Mướp lắc ống, phán tuổi và một quẻ lộc', 'Master Mướp shakes the sticks and reads your year')}</span>
           </span>
           <Chevron />
         </button>
         <button type="button" onClick={() => onPick('thiep')} className={door}>
           <Image src="/chill/tet/muop.png" alt="" width={57} height={89} unoptimized className="w-[46px] shrink-0 [image-rendering:pixelated]" />
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[17px] font-black">Gửi thiệp Tết</span>
-            <span className="text-[13px] font-medium leading-snug text-[#a5524a]">Mướp viết sẵn lời chúc, gửi qua Zalo, Messenger</span>
+            <span className="text-[17px] font-black">{tr('Gửi thiệp Tết', 'Send a Tết card')}</span>
+            <span className="text-[13px] font-medium leading-snug text-[#a5524a]">{tr('Mướp viết sẵn lời chúc, gửi qua Zalo, Messenger', 'Mướp has written the wishes, you share the link')}</span>
           </span>
           <Chevron />
         </button>
       </div>
-      <p className="-mt-1 text-center text-[13px] font-medium text-[#f6c9c0]">Miễn phí, không cần cài app hay đăng nhập.</p>
+      <p className="-mt-1 text-center text-[13px] font-medium text-[#f6c9c0]">{tr('Miễn phí, không cần cài app hay đăng nhập.', 'Free. No app, no sign-in.')}</p>
       {onEnterCafe && <CafeLink onClick={onEnterCafe} />}
     </>
   )
@@ -102,6 +105,7 @@ function Pick({titleId, onPick, onEnterCafe}: {titleId?: string; onPick: (d: 'th
 
 // Cửa "Xin quẻ đầu năm": quẻ của chính mình (gieo một lần trên máy), xong mời gửi thiệp
 function TetQue({titleId, from, onBack, onThiep, onEnterCafe}: {titleId?: string; from: TetFrom; onBack: () => void; onThiep: () => void; onEnterCafe?: () => void}) {
+  const tr = useTr()
   const [que, setQue] = useSelfQue()
   const drawn = que !== null
   const headRef = useRef<HTMLHeadingElement>(null)
@@ -109,12 +113,12 @@ function TetQue({titleId, from, onBack, onThiep, onEnterCafe}: {titleId?: string
   return (
     <>
       <div className="flex items-center gap-3">
-        <Back onClick={onBack} label="Về chọn quẻ hay thiệp" />
-        <p className={eyebrow}>Tết Đinh Mùi · 2027</p>
+        <Back onClick={onBack} label={tr('Về chọn quẻ hay thiệp', 'Back to fortune or card')} />
+        <p className={eyebrow}>{tr('Tết Đinh Mùi · 2027', 'Tết 2027 · Year of the Goat')}</p>
       </div>
       {drawn && (
         <h2 ref={headRef} tabIndex={-1} id={titleId} className={heading}>
-          Quẻ đầu năm của bạn
+          {tr('Quẻ đầu năm của bạn', 'Your New Year fortune')}
         </h2>
       )}
       {/* Tờ giấy, ô nhập và nghi lễ của TetFortune mở đè cả màn; ở đây chỉ là lời mời hoặc hàng quẻ đã gieo */}
@@ -123,7 +127,7 @@ function TetQue({titleId, from, onBack, onThiep, onEnterCafe}: {titleId?: string
           cardKey={SELF_QUE}
           fixedIndex={null}
           color="#b3262c"
-          doneLabel="Xong"
+          doneLabel={tr('Xong', 'Done')}
           onEvent={(e) => {
             if (e.action !== 'khoe') setQue(readSelfQue())
             trackEvent({name: 'Chill Tet', props: {...e, from: 'que'}})
@@ -133,22 +137,22 @@ function TetQue({titleId, from, onBack, onThiep, onEnterCafe}: {titleId?: string
               <MuopThay className="w-[92px]" />
               <div>
                 <h2 ref={headRef} tabIndex={-1} id={titleId} className={heading}>
-                  Thầy Mướp phán quẻ đầu năm
+                  {tr('Thầy Mướp phán quẻ đầu năm', 'Master Mướp reads your New Year')}
                 </h2>
-                <p className="mt-2 text-pretty text-sm font-medium text-[#f6c9c0]">Lắc ống quẻ, xem tuổi, sao chiếu mệnh, màu và số hợp năm Đinh Mùi. Cho vui thôi, miễn phí.</p>
+                <p className="mt-2 text-pretty text-sm font-medium text-[#f6c9c0]">{tr('Lắc ống quẻ, xem tuổi, sao chiếu mệnh, màu và số hợp năm Đinh Mùi. Cho vui thôi, miễn phí.', 'Shake the fortune sticks and see your zodiac animal, guiding star, lucky colors and numbers for the Goat year. Free, and just for fun.')}</p>
               </div>
               <button type="button" onClick={open} className={`h-14 w-full rounded-[18px] text-[17px] ${tetGoldBtn}`}>
-                Xin quẻ
+                {tr('Xin quẻ', 'Draw a fortune')}
               </button>
-              <p className="-mt-1 text-[12px] font-medium text-[#f6c9c0]/90">Ngày sinh bạn nhập chỉ nằm trên máy này. Không muốn nhập thì chỉ gieo quẻ.</p>
+              <p className="-mt-1 text-[12px] font-medium text-[#f6c9c0]/90">{tr('Ngày sinh bạn nhập chỉ nằm trên máy này. Không muốn nhập thì chỉ gieo quẻ.', 'Your birthday stays on this device. Prefer not to share it? Just draw a stick.')}</p>
             </div>
           )}
         />
         {drawn && (
           <div className={`flex flex-col gap-3 px-4 py-4 ${cream}`}>
               <div>
-                <p className="text-[16px] font-black">Lộc này chia cho ai?</p>
-                <p className="text-[13.5px] font-medium leading-snug text-[#a5524a]">Gửi thiệp Tết cho bạn bè, mỗi người mở ra một quẻ của riêng mình.</p>
+                <p className="text-[16px] font-black">{tr('Lộc này chia cho ai?', 'Who will you share the luck with?')}</p>
+                <p className="text-[13.5px] font-medium leading-snug text-[#a5524a]">{tr('Gửi thiệp Tết cho bạn bè, mỗi người mở ra một quẻ của riêng mình.', 'Send your friends a Tết card. Each one opens with a fortune of its own.')}</p>
               </div>
               <button
                 type="button"
@@ -158,7 +162,7 @@ function TetQue({titleId, from, onBack, onThiep, onEnterCafe}: {titleId?: string
                 }}
                 className={`h-13 rounded-[16px] text-[16px] ${tetGoldBtn}`}
               >
-                Gửi thiệp cho bạn bè
+                {tr('Gửi thiệp cho bạn bè', 'Send a card to friends')}
               </button>
           </div>
         )}
@@ -170,19 +174,21 @@ function TetQue({titleId, from, onBack, onThiep, onEnterCafe}: {titleId?: string
 
 // Thẻ ở bước gửi thiệp: mời xin quẻ cho chính mình (đã có thì xem lại)
 function QueNudge({onClick}: {onClick: () => void}) {
+  const lang = useTetLang()
+  const tr = useTr()
   const [i] = useSelfQue()
   const drawn = i !== null
   return (
     <div className={`flex items-center gap-3 px-4 py-3 ${cream}`}>
       <MuopThay className="w-[38px] shrink-0" />
       <div className="min-w-0 flex-1">
-        <p className="text-[15px] font-black leading-tight">{drawn ? 'Quẻ đầu năm của bạn' : 'Còn bạn thì sao?'}</p>
+        <p className="text-[15px] font-black leading-tight">{drawn ? tr('Quẻ đầu năm của bạn', 'Your New Year fortune') : tr('Còn bạn thì sao?', 'And what about you?')}</p>
         <p className="text-[13px] font-medium leading-snug text-[#a5524a]">
-          {i !== null ? `Quẻ số ${i + 1} · ${TIER_LABEL[LOCS[i].tier]}` : 'Xin thầy Mướp một quẻ cho chính mình'}
+          {i !== null ? `${tr('Quẻ số', 'Fortune no.')} ${i + 1} · ${tierLabel(LOCS[i].tier, lang)}` : tr('Xin thầy Mướp một quẻ cho chính mình', 'Ask Master Mướp for a fortune of your own')}
         </p>
       </div>
       <button type="button" onClick={onClick} className={`shrink-0 ${paperBtn}`}>
-        {drawn ? 'Xem' : 'Xin quẻ'}
+        {drawn ? tr('Xem', 'View') : tr('Xin quẻ', 'Draw')}
       </button>
     </div>
   )

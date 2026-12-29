@@ -117,6 +117,8 @@ const en = {
     visit: (day: number, level: string) => `Visit day ${day} · ${level}`,
     // Chọn người ngồi nam / nữ (công tắc Studio seatPickOpen)
     seat: 'Who’s at the counter today?',
+    // 2 ô đỏ mùa Tết (công tắc Studio tetCardOpen)
+    tet: {que: 'Fortune', queSub: 'Ask Master Mướp', queNo: (no: number, tier: string) => `No. ${no} · ${tier}`, thiep: 'Send a card', thiepSub: 'The words are ready', cap: 'TẾT SEASON'},
     // Màn chào kiểu onboarding (công tắc Studio welcomeObOpen, ?ob=1): 1 nút chính + 2 nút phụ
     ob: {
       sub: 'Lo-fi music, street sounds and a sleepy cat.',
@@ -220,6 +222,8 @@ const en = {
     tetTag: 'Tết',
     tetFixed: 'Back home it stays Tết night: time and weather hold still here, and come back when you return to the café.',
     tetNoDest: 'No trips while you are home for Tết. Destinations come back when you return to the café.',
+    tetCard: 'Tết card',
+    tetCardFull: 'Happy Tết from Mướp',
     maiQue: 'Mai tree — draw a New Year fortune',
     maiQueShort: 'Draw a fortune',
     lixiHung: (here: boolean): string => (here ? 'One more red envelope on the mai tree.' : 'I hung one more red envelope on the mai tree back home.'),
@@ -1021,6 +1025,7 @@ const vi: typeof en = {
     home: 'Về trang của Bin Nguyen',
     visit: (day, level) => `Ngày ghé thứ ${day} · ${level}`,
     seat: 'Hôm nay ai ngồi ở quầy?',
+    tet: {que: 'Xin quẻ', queSub: 'Thầy Mướp phán', queNo: (no, tier) => `Quẻ ${no} · ${tier}`, thiep: 'Gửi thiệp', thiepSub: 'Lời chúc viết sẵn', cap: 'MÙA TẾT'},
     ob: {
       sub: 'Nhạc lo-fi, tiếng phố và một chú mèo ngủ gật.',
       music: 'Nghe nhạc',
@@ -1119,6 +1124,8 @@ const vi: typeof en = {
     tetTag: 'Tết',
     tetFixed: 'Ở quê là đêm Tết: giờ và thời tiết giữ nguyên, về quán là chỉnh lại được.',
     tetNoDest: 'Về quê ăn Tết thì không đi đâu. Điểm đến hiện lại khi về quán.',
+    tetCard: 'Thiệp Tết',
+    tetCardFull: 'Mướp chúc Tết',
     maiQue: 'Cây mai — xin quẻ đầu năm',
     maiQueShort: 'Xin quẻ',
     lixiHung: (here) => (here ? 'Treo thêm một bao lì xì lên cây mai nè.' : 'Mướp mới treo thêm một bao lì xì lên cây mai ở quê.'),

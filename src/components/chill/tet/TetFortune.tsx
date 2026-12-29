@@ -12,8 +12,10 @@
 import Image from 'next/image'
 import {useEffect, useId, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode, type Ref} from 'react'
 import {createPortal} from 'react-dom'
+import {CHI_EN, CHOT_EN, fortuneEn, locText, tuoiMenhEn} from './en'
+import {useTetLang, useTr} from './lang'
 import {cleanName, NAME_MAX} from './link'
-import {drawLocIndex, LOC_ICONS, LOC_TILE, locGiai, LOCS, locSource, TIER_LABEL, type LocTier} from './loc'
+import {drawLocIndex, LOC_ICONS, LOC_TILE, locGiai, LOCS, locSource, tierLabel, type LocTier} from './loc'
 import {isTopModal, MuopThay, Pixels, tetFont, tetGoldBtn, tetPanel} from './TetFrame'
 import {chotOf, type Chot} from './chot'
 import {soundOff} from './sound'
@@ -62,14 +64,18 @@ const LABEL = 'block text-[max(10px,2.7cqw)] font-extrabold uppercase tracking-[
 // Câu có nguồn (18/12): nhãn ghi loại (Tục ngữ / Kiều); full (tờ giấy cuộn) hiện đủ câu, dòng nguồn và lời giải của sách
 // (màn thấp ≤360px như điện thoại nhỏ xoay ngang: bỏ lời giải để nút Đóng không bị đẩy khỏi màn)
 function LocSlip({i, className = '', trail, full = false}: {i: number; className?: string; trail?: ReactNode; full?: boolean}) {
+  const lang = useTetLang()
+  const tr = useTr()
   const loc = LOCS[i]
   const dai = loc.tier === 'dai-cat'
-  const source = locSource(loc)
-  const giai = full ? locGiai(loc) : null
-  const kind = loc.src ? (loc.src.kind === 'kieu' ? 'Kiều' : 'Tục ngữ') : null
+  const source = locSource(loc, lang)
+  // Bản tiếng Anh: câu dịch nghĩa ở trên, câu gốc nguyên văn ở dưới thay cho "Sách giải"
+  const goc = full && lang === 'en' && loc.src ? loc.text : null
+  const giai = full && lang === 'vi' ? locGiai(loc) : null
+  const kind = loc.src ? (loc.src.kind === 'kieu' ? tr('Kiều', 'Kiều') : tr('Tục ngữ', 'Proverb')) : null
   return (
     <aside
-      aria-label={`Quẻ số ${i + 1}, ${TIER_LABEL[loc.tier]}${source ? `, ${source}` : ''}`}
+      aria-label={`${tr('Quẻ số', 'Fortune no.')} ${i + 1}, ${tierLabel(loc.tier, lang)}${source ? `, ${source}` : ''}`}
       className={`relative flex items-center gap-[3cqw] overflow-hidden px-[3.5cqw] py-[2.6cqw] ${CREAM} ${dai ? 'outline outline-[3px] -outline-offset-[3px] outline-[#e9b949]' : ''} ${className}`}
     >
       {dai && <span aria-hidden className="tet-shine pointer-events-none absolute inset-0" />}
@@ -78,10 +84,15 @@ function LocSlip({i, className = '', trail, full = false}: {i: number; className
       </span>
       <p className="min-w-0 flex-1">
         <span className={`${LABEL} ${dai ? '!text-[#a8650a]' : ''}`}>
-          Quẻ số {i + 1} · {TIER_LABEL[loc.tier]}
+          {tr('Quẻ số', 'Fortune no.')} {i + 1} · {tierLabel(loc.tier, lang)}
           {kind && !full && ` · ${kind}`}
         </span>
-        <span className={`${full ? '' : 'line-clamp-2'} block whitespace-pre-line text-pretty text-[max(14px,4cqw)] font-bold leading-snug`}>{loc.text}</span>
+        <span className={`${full ? '' : 'line-clamp-2'} block whitespace-pre-line text-pretty text-[max(14px,4cqw)] font-bold leading-snug`}>{locText(i, lang)}</span>
+        {goc && (
+          <span lang="vi" className="mt-[0.8cqw] block whitespace-pre-line text-pretty text-[max(12px,3.4cqw)] font-semibold italic leading-snug">
+            {goc}
+          </span>
+        )}
         {full && source && <span className="mt-[0.8cqw] block text-[max(11px,3cqw)] font-semibold text-[#a5524a]">{source}</span>}
         {giai && (
           <span className="mt-[1.2cqw] block border-t border-dashed border-[#d9a441] pt-[1.2cqw] text-pretty text-[max(12px,3.3cqw)] font-medium leading-snug [@media(max-height:360px)]:hidden">
@@ -182,33 +193,37 @@ function QueSeal({tier, className = ''}: {tier: LocTier; className?: string}) {
 }
 
 // Thầy nói khi lật que: Bình an (65% lượt) phải nghe như quẻ quý, không như rút trượt
-const REVEAL_LINE: Record<LocTier, string> = {
-  'binh-an': 'An lành cả năm mới là lộc lớn nhất đó!',
-  cat: 'Quẻ tốt! Năm nay thuận buồm xuôi gió nha.',
-  'dai-cat': 'Trời ơi, Đại cát! Cả năm thầy mới thấy một quẻ cỡ này.',
+const REVEAL_LINE: Record<LocTier, [vi: string, en: string]> = {
+  'binh-an': ['An lành cả năm mới là lộc lớn nhất đó!', 'A peaceful year is the biggest luck of all!'],
+  cat: ['Quẻ tốt! Năm nay thuận buồm xuôi gió nha.', 'A good one! Fair winds all year.'],
+  'dai-cat': ['Trời ơi, Đại cát! Cả năm thầy mới thấy một quẻ cỡ này.', 'Oh my, Super lucky! I see one like this maybe once a year.'],
 }
 
 function ChotCard({chot, tier, className = ''}: {chot: Chot; tier: LocTier; className?: string}) {
+  const lang = useTetLang()
+  const tr = useTr()
   return (
-    <section aria-label="Thầy chốt" className={`rounded-xl border border-[#d9a441] bg-[#fbe6bd] px-[3.2cqw] py-[2.4cqw] ${className}`}>
+    <section aria-label={tr('Thầy chốt', 'In short')} className={`rounded-xl border border-[#d9a441] bg-[#fbe6bd] px-[3.2cqw] py-[2.4cqw] ${className}`}>
       <p className="flex items-center justify-between gap-2">
-        <span className={LABEL}>Thầy chốt</span>
-        <span className="rounded-full bg-[#b3262c] px-2 py-px text-[max(10px,2.7cqw)] font-extrabold text-[#fff4dc]">Quẻ {TIER_LABEL[tier]}</span>
+        <span className={LABEL}>{tr('Thầy chốt', 'In short')}</span>
+        <span className="rounded-full bg-[#b3262c] px-2 py-px text-[max(10px,2.7cqw)] font-extrabold text-[#fff4dc]">{lang === 'en' ? tierLabel(tier, lang) : `Quẻ ${tierLabel(tier, lang)}`}</span>
       </p>
       <p className="mt-0.5 text-pretty text-[max(14px,3.9cqw)] font-black leading-snug">{chot.head}</p>
       <ul className="mt-[1.4cqw] flex flex-col gap-[0.8cqw] text-[max(12.5px,3.4cqw)] font-semibold leading-snug">
         <li>
-          <b className="font-extrabold text-[#2f6b3a]">Được: </b>
+          <b className="font-extrabold text-[#2f6b3a]">{tr('Được', 'Good')}: </b>
           {chot.duoc}
         </li>
         <li>
-          <b className="font-extrabold text-[#b3262c]">Tránh: </b>
+          <b className="font-extrabold text-[#b3262c]">{tr('Tránh', 'Avoid')}: </b>
           {chot.tranh}
         </li>
-        <li>
-          <b className="font-extrabold text-[#a8650a]">Mùng 1: </b>
-          {chot.mung1}
-        </li>
+        {chot.mung1 && (
+          <li>
+            <b className="font-extrabold text-[#a8650a]">Mùng 1: </b>
+            {chot.mung1}
+          </li>
+        )}
       </ul>
     </section>
   )
@@ -216,7 +231,11 @@ function ChotCard({chot, tier, className = ''}: {chot: Chot; tier: LocTier; clas
 
 // Lá số 3 tab (duyệt 09/12): Tổng quan · Bốn mặt · Bí kíp. Tên + tuổi luôn hiện; nội dung tab cuộn bên trong
 // để tờ giấy vẫn vừa một màn. Tab theo mẫu WAI-ARIA: mũi tên trái/phải đổi tab.
-const LASO_TABS = ['Tổng quan', 'Bốn mặt', 'Bí kíp'] as const
+const LASO_TABS: [vi: string, en: string][] = [
+  ['Tổng quan', 'Overview'],
+  ['Bốn mặt', 'Four sides'],
+  ['Bí kíp', 'Tips'],
+]
 
 function Row({k, children}: {k: ReactNode; children: ReactNode}) {
   return (
@@ -228,8 +247,9 @@ function Row({k, children}: {k: ReactNode; children: ReactNode}) {
 }
 
 function Stars({n}: {n: number}) {
+  const tr = useTr()
   return (
-    <span role="img" aria-label={`${n} trên 5 sao`} className="ml-2 whitespace-nowrap text-[max(13px,3.6cqw)] tracking-[0.08em]">
+    <span role="img" aria-label={tr(`${n} trên 5 sao`, `${n} out of 5 stars`)} className="ml-2 whitespace-nowrap text-[max(13px,3.6cqw)] tracking-[0.08em]">
       <span className="text-[#e0a526]">{'★'.repeat(n)}</span>
       <span className="text-[#ecd3a6]">{'★'.repeat(5 - n)}</span>
     </span>
@@ -245,6 +265,8 @@ function Verdict({ok}: {ok: boolean}) {
 }
 
 function LaSoTabs({i, fortune, name, onForget, className = '', style}: {i: number; fortune: Fortune; name: string; onForget: () => void; className?: string; style?: CSSProperties}) {
+  const lang = useTetLang()
+  const tr = useTr()
   const [tab, setTab] = useState(0)
   const uid = useId()
   const panelRef = useRef<HTMLDivElement>(null)
@@ -254,16 +276,16 @@ function LaSoTabs({i, fortune, name, onForget, className = '', style}: {i: numbe
     panelRef.current?.scrollTo({top: 0})
     if (focus) tabRefs.current[n]?.focus()
   }
-  const f = fortune
+  const f = lang === 'en' ? fortuneEn(fortune) : fortune
   return (
     <div className={`flex min-h-0 flex-1 flex-col ${className}`} style={style}>
-      <p className="mt-0.5 text-center text-[max(17px,4.8cqw)] font-black leading-tight">{name ? `Cho ${name}` : 'Lá số đầu năm của bạn'}</p>
+      <p className="mt-0.5 text-center text-[max(17px,4.8cqw)] font-black leading-tight">{name ? `${tr('Cho', 'For')} ${name}` : tr('Lá số đầu năm của bạn', 'Your New Year reading')}</p>
       <p className="text-center text-[max(12px,3.4cqw)] font-semibold text-[#a5524a]">
-        Tuổi {f.canChi} · mệnh {f.napAm}
+        {lang === 'en' ? tuoiMenhEn(f) : `Tuổi ${f.canChi} · mệnh ${f.napAm}`}
       </p>
       <div
         role="tablist"
-        aria-label="Lá số đầu năm"
+        aria-label={tr('Lá số đầu năm', 'New Year reading')}
         className="mt-[2.4cqw] grid shrink-0 grid-cols-3 gap-1 rounded-xl bg-[#f1d9ad] p-1"
         onKeyDown={(e) => {
           if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
@@ -271,9 +293,9 @@ function LaSoTabs({i, fortune, name, onForget, className = '', style}: {i: numbe
           pick((tab + (e.key === 'ArrowRight' ? 1 : LASO_TABS.length - 1)) % LASO_TABS.length, true)
         }}
       >
-        {LASO_TABS.map((t, n) => (
+        {LASO_TABS.map(([vi, en], n) => (
           <button
-            key={t}
+            key={vi}
             ref={(el) => {
               tabRefs.current[n] = el
             }}
@@ -286,7 +308,7 @@ function LaSoTabs({i, fortune, name, onForget, className = '', style}: {i: numbe
             onClick={() => pick(n)}
             className={`min-h-9 rounded-lg px-1 text-[max(13px,3.5cqw)] font-extrabold transition ${tab === n ? 'bg-[#b3262c] text-[#fff4dc] shadow-[0_2px_0_#7a1218]' : 'text-[#a5524a] hover:bg-[#fff3da]/60'}`}
           >
-            {t}
+            {tr(vi, en)}
           </button>
         ))}
       </div>
@@ -298,14 +320,20 @@ function LaSoTabs({i, fortune, name, onForget, className = '', style}: {i: numbe
         tabIndex={0}
         className="tet-laso-panel -mr-[2.5cqw] mt-[2.4cqw] min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3 pr-[2.5cqw] text-[max(13px,3.6cqw)] leading-snug outline-none [mask-image:linear-gradient(to_bottom,black_calc(100%-14px),transparent)]"
       >
-        {tab === 0 && <ChotCard chot={chotOf(f, LOCS[i])} tier={LOCS[i].tier} className="mb-[2.4cqw]" />}
+        {tab === 0 && <ChotCard chot={chotOf(f, LOCS[i], lang === 'en' ? CHOT_EN : undefined)} tier={LOCS[i].tier} className="mb-[2.4cqw]" />}
         <dl className="flex flex-col gap-[1.8cqw]">
           {tab === 0 && (
             <>
-              <Row k="Sao chiếu mệnh">{f.saoText ?? 'Chọn Nam hoặc Nữ ở ô nhập tuổi để thầy xem sao và hạn (sao tính riêng nam, nữ).'}</Row>
-              {f.han && <Row k="Hạn năm">{f.han}</Row>}
-              <Row k={`Tuổi ${CHI[f.chi]}`}>{f.tuoi}</Row>
-              <Row k="Mệnh với năm">{f.menh}</Row>
+              <Row k={tr('Sao chiếu mệnh', 'Guiding star')}>
+                {f.saoText ??
+                  tr(
+                    'Chọn Nam hoặc Nữ ở ô nhập tuổi để thầy xem sao và hạn (sao tính riêng nam, nữ).',
+                    'Pick Male or Female in the birthday form to see your star. By tradition it differs for men and women.',
+                  )}
+              </Row>
+              {f.han && <Row k={tr('Hạn năm', 'Watch out for')}>{f.han}</Row>}
+              <Row k={tr(`Tuổi ${CHI[f.chi]}`, `Year of the ${CHI_EN[f.chi]}`)}>{f.tuoi}</Row>
+              <Row k={tr('Mệnh với năm', 'Your element this year')}>{f.menh}</Row>
             </>
           )}
           {tab === 1 &&
@@ -348,21 +376,24 @@ function LaSoTabs({i, fortune, name, onForget, className = '', style}: {i: numbe
                   {f.nha.text}
                 </Row>
               )}
-              <Row k="Xuất hành mùng 1">
-                {XUAT_HANH.ngay} {XUAT_HANH.huong} {XUAT_HANH.gio}
+              {lang === 'vi' && (
+                <Row k="Xuất hành mùng 1">
+                  {XUAT_HANH.ngay} {XUAT_HANH.huong} {XUAT_HANH.gio}
+                </Row>
+              )}
+              <Row k={tr('Màu và số hợp', 'Lucky colors and numbers')}>
+                {f.colors} · {tr('số ', '')}
+                {f.numbers}
               </Row>
-              <Row k="Màu và số hợp">
-                {f.colors} · số {f.numbers}
-              </Row>
-              <Row k="Nên làm">{f.nenLam}</Row>
-              <Row k="Nên tránh">{f.nenTranh}</Row>
+              <Row k={tr('Nên làm', 'Do')}>{f.nenLam}</Row>
+              <Row k={tr('Nên tránh', 'Avoid')}>{f.nenTranh}</Row>
             </>
           )}
         </dl>
         <p className="mt-[2.4cqw] text-[max(11px,3cqw)] font-medium text-[#a5524a]">
-          Mướp phán cho vui. Tuổi bạn nhập chỉ nằm trên máy này.{' '}
+          {tr('Mướp phán cho vui. Tuổi bạn nhập chỉ nằm trên máy này.', 'All in good fun. Your birthday stays on this device.')}{' '}
           <button type="button" onClick={onForget} className="font-bold underline underline-offset-2">
-            Xoá thông tin của tôi
+            {tr('Xoá thông tin của tôi', 'Delete my info')}
           </button>
         </p>
       </div>
@@ -544,7 +575,7 @@ function Ritual({
   instant = false,
   khoe,
   onAskTuvi,
-  doneLabel = 'Cất vào thiệp',
+  doneLabel,
 }: {
   i: number
   fortune: Fortune | null
@@ -558,6 +589,8 @@ function Ritual({
   onAskTuvi?: () => void
   doneLabel?: string
 }) {
+  const lang = useTetLang()
+  const tr = useTr()
   const [beat, setBeat] = useState<Beat>(instant ? 'scroll' : 'shake')
   const [from, setFrom] = useState({x: 0, y: 0})
   const stage = useRef<HTMLDivElement>(null)
@@ -632,7 +665,7 @@ function Ritual({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [beat])
 
-  const caption = {shake: 'Thầy đang lắc quẻ…', throw: 'Cầm lấy nè!', bop: '', laugh: '', reveal: '', scroll: ''}[beat]
+  const caption = {shake: tr('Thầy đang lắc quẻ…', 'Shaking the sticks…'), throw: tr('Cầm lấy nè!', 'Here, catch!'), bop: '', laugh: '', reveal: '', scroll: ''}[beat]
   const preScroll = beat === 'shake' || beat === 'throw' || beat === 'bop' || beat === 'laugh'
 
   return (
@@ -640,7 +673,8 @@ function Ritual({
       ref={stage}
       role="dialog"
       aria-modal="true"
-      aria-label="Thầy Mướp gieo quẻ"
+      aria-label={tr('Thầy Mướp gieo quẻ', 'Master Mướp draws a fortune')}
+      lang={lang}
       onClick={preScroll ? toReveal : undefined}
       className={`${tetFont.className} fixed inset-0 z-50 overflow-x-hidden bg-[#3d070a] bg-[radial-gradient(60%_45%_at_50%_40%,rgba(255,200,90,0.22),transparent_70%),radial-gradient(130%_80%_at_50%_0%,#8a1419,#3d070a_72%)] text-[#fff4dc] ${
         beat === 'scroll' ? 'overflow-y-auto' : 'overflow-hidden'
@@ -652,7 +686,7 @@ function Ritual({
             <div className="relative flex items-end gap-4">
               {beat === 'laugh' && (
                 <span className="tet-pop-in absolute -right-3 -top-[78px] z-10 whitespace-nowrap rounded-xl rounded-bl-none bg-[#fff4dc] px-3 py-1.5 text-[17px] font-black text-[#7a1218] shadow-[0_3px_0_#d9a441]">
-                  Hé hé, trúng chưa?
+                  {tr('Hé hé, trúng chưa?', 'Hehe, got you!')}
                 </span>
               )}
               <div className={`relative w-[150px] origin-bottom ${beat === 'shake' ? 'tet-jiggle' : ''} ${beat === 'laugh' ? 'tet-laugh' : ''}`}>
@@ -702,11 +736,11 @@ function Ritual({
                 ))}
               </div>
               <p aria-live="polite" className="tet-bop pointer-events-none absolute inset-x-0 top-[68%] text-center text-[72px] font-black tracking-tight text-[#ffd24d] [text-shadow:0_6px_0_#5a0c10,0_0_30px_rgba(0,0,0,0.5)]">
-                BỘP!
+                {tr('BỘP!', 'BONK!')}
               </p>
             </>
           )}
-          <p className="absolute inset-x-0 bottom-[max(20px,env(safe-area-inset-bottom))] text-center text-[12px] font-semibold text-[#f6c9c0]/80">Chạm để bỏ qua</p>
+          <p className="absolute inset-x-0 bottom-[max(20px,env(safe-area-inset-bottom))] text-center text-[12px] font-semibold text-[#f6c9c0]/80">{tr('Chạm để bỏ qua', 'Tap to skip')}</p>
         </>
       )}
 
@@ -728,10 +762,10 @@ function Ritual({
           </div>
           <div className="tet-r-side flex w-full max-w-[340px] flex-col items-center gap-[2dvh] text-center">
             <div className="tet-line" style={{animationDelay: '0.8s'}} aria-live="polite">
-              <p className="text-[13px] font-extrabold uppercase tracking-[0.3em] text-[#f6c9c0]">Quẻ số {i + 1}</p>
-              <p className={`text-[34px] font-black leading-tight [text-shadow:0_3px_0_#5a0c10] ${tier === 'dai-cat' ? 'text-[#ffe08a]' : 'text-[#ffd24d]'}`}>{TIER_LABEL[tier]}</p>
+              <p className="text-[13px] font-extrabold uppercase tracking-[0.3em] text-[#f6c9c0]">{tr('Quẻ số', 'Fortune no.')} {i + 1}</p>
+              <p className={`text-[34px] font-black leading-tight [text-shadow:0_3px_0_#5a0c10] ${tier === 'dai-cat' ? 'text-[#ffe08a]' : 'text-[#ffd24d]'}`}>{tierLabel(tier, lang)}</p>
               <p className="mt-1 text-[15px] font-bold text-[#fff4dc]">
-                <span className="text-[#f6c9c0]">Thầy Mướp: </span>“{REVEAL_LINE[tier]}”
+                <span className="text-[#f6c9c0]">{tr('Thầy Mướp', 'Master Mướp')}: </span>“{tr(...REVEAL_LINE[tier])}”
               </p>
             </div>
             <button
@@ -741,7 +775,7 @@ function Ritual({
               className={`tet-line h-14 w-full rounded-2xl text-[17px] [@media(max-height:620px)]:h-12 ${tetGoldBtn}`}
               style={{animationDelay: '1s'}}
             >
-              Mở lời phán
+              {tr('Mở lời phán', 'Open the reading')}
             </button>
           </div>
         </div>
@@ -754,7 +788,7 @@ function Ritual({
           <div className={`tet-scroll-wrap relative w-full max-w-[400px] [container-type:inline-size] ${fortune ? 'flex max-h-[780px] min-h-0 flex-1 flex-col' : ''}`}>
             {/* Mướp ngồi vắt vẻo trên thanh gỗ khoe công (không che nút ở dưới) */}
             <div aria-hidden className="tet-peek pointer-events-none absolute -top-[60px] right-[6%] z-20 flex items-end gap-1 [@media(max-height:620px)]:hidden">
-              <span className="mb-8 rounded-xl rounded-br-none bg-[#fff4dc] px-2.5 py-1.5 text-[12px] font-extrabold text-[#7a1218] shadow-[0_3px_0_#d9a441]">Thầy phán rồi đó!</span>
+              <span className="mb-8 rounded-xl rounded-br-none bg-[#fff4dc] px-2.5 py-1.5 text-[12px] font-extrabold text-[#7a1218] shadow-[0_3px_0_#d9a441]">{tr('Thầy phán rồi đó!', 'The master has spoken!')}</span>
               <div className="relative w-[40px]" style={{aspectRatio: '57 / 96'}}>
                 <PoseImg n={3} />
               </div>
@@ -763,14 +797,14 @@ function Ritual({
             <div className={`tet-unroll overflow-hidden ${fortune ? 'flex min-h-0 flex-1 flex-col' : ''}`}>
               <div className={`tet-paper ${fortune ? 'tet-paper-tabs flex min-h-0 flex-1 flex-col' : ''} border-x-4 border-[#b3262c] bg-[#fff3da] px-[5cqw] pb-[5cqw] pt-[4cqw] text-[#7a1218]`}>
                 <h2 ref={head} tabIndex={-1} className="tet-line text-center text-[max(11px,3cqw)] font-extrabold uppercase tracking-[0.3em] text-[#b3262c] outline-none" style={{animationDelay: '0.35s'}}>
-                  Thầy Mướp phán
+                  {tr('Thầy Mướp phán', 'Master Mướp says')}
                 </h2>
                 {fortune ? (
                   <LaSoTabs i={i} fortune={fortune} name={name} onForget={onForget} className="tet-line tet-p-laso" style={{animationDelay: '0.5s'}} />
                 ) : (
                   <div className="tet-line tet-p-laso" style={{animationDelay: '0.5s'}}>
-                    <p className="mt-2 text-center text-[max(16px,4.6cqw)] font-black">Quẻ đầu năm của bạn</p>
-                    <ChotCard chot={chotOf(null, LOCS[i])} tier={LOCS[i].tier} className="mt-[2.4cqw]" />
+                    <p className="mt-2 text-center text-[max(16px,4.6cqw)] font-black">{tr('Quẻ đầu năm của bạn', 'Your New Year fortune')}</p>
+                    <ChotCard chot={chotOf(null, LOCS[i], lang === 'en' ? CHOT_EN : undefined)} tier={LOCS[i].tier} className="mt-[2.4cqw]" />
                   </div>
                 )}
                 <div className="tet-line tet-p-slip mt-[3cqw] shrink-0" style={{animationDelay: '0.75s'}}>
@@ -778,14 +812,14 @@ function Ritual({
                 </div>
                 {!fortune && onAskTuvi && (
                   <button type="button" onClick={onAskTuvi} className="tet-line tet-p-ask mt-[3cqw] block w-full text-center text-[max(13px,3.6cqw)] font-bold text-[#a5524a] underline underline-offset-4" style={{animationDelay: '0.85s'}}>
-                    Nhờ thầy Mướp xem tuổi
+                    {tr('Nhờ thầy Mướp xem tuổi', 'Ask Master Mướp about my year')}
                   </button>
                 )}
                 {/* Xoay ngang: nút nằm ở cột phải trong tờ giấy cho vừa một màn */}
                 <div className="tet-p-act hidden items-center gap-3">
                   {khoe}
                   <button type="button" onClick={onDone} className={`h-12 flex-1 rounded-2xl text-[16px] ${tetGoldBtn}`}>
-                    {instant ? 'Đóng' : doneLabel}
+                    {instant ? tr('Đóng', 'Close') : (doneLabel ?? tr('Cất vào thiệp', 'Keep it in the card'))}
                   </button>
                 </div>
               </div>
@@ -794,7 +828,7 @@ function Ritual({
             <div className="tet-act-out tet-line mt-6 flex shrink-0 items-center gap-3 [@media(max-height:620px)]:mt-3" style={{animationDelay: '1s'}}>
               {khoe}
               <button type="button" onClick={onDone} className={`h-14 flex-1 rounded-2xl text-[17px] [@media(max-height:620px)]:h-12 ${tetGoldBtn}`}>
-                {instant ? 'Đóng' : doneLabel}
+                {instant ? tr('Đóng', 'Close') : (doneLabel ?? tr('Cất vào thiệp', 'Keep it in the card'))}
               </button>
             </div>
           </div>
@@ -805,6 +839,7 @@ function Ritual({
 }
 
 function FortuneForm({initial, onSubmit, onSkip}: {initial: Profile | null; onSubmit: (p: Profile) => void; onSkip: () => void}) {
+  const tr = useTr()
   const [name, setName] = useState(initial?.name ?? '')
   const [d, setD] = useState(initial ? String(initial.d) : '')
   const [m, setM] = useState(initial ? String(initial.m) : '')
@@ -816,34 +851,34 @@ function FortuneForm({initial, onSubmit, onSkip}: {initial: Profile | null; onSu
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const [dd, mm, yy] = [d, m, y].map((v) => Number(v.trim()))
-    if (!validDate(dd, mm, yy)) return setError('Ngày sinh chưa đúng, ví dụ 15 / 1 / 1990.')
-    if (!g) return setError('Chọn Nam, Nữ hoặc Không muốn nói.')
+    if (!validDate(dd, mm, yy)) return setError(tr('Ngày sinh chưa đúng, ví dụ 15 / 1 / 1990.', 'That date does not look right. Try 15 / 1 / 1990 (day first).'))
+    if (!g) return setError(tr('Chọn Nam, Nữ hoặc Không muốn nói.', 'Please pick one: Male, Female or Rather not say.'))
     onSubmit({name: cleanName(name), d: dd, m: mm, y: yy, g})
   }
   const field =
     'h-12 w-full rounded-xl border border-[#f2c14e]/50 bg-black/20 px-3 text-[16px] font-bold text-[#fff4dc] placeholder:text-[#f6c9c0]/70 outline-none focus:border-[#ffd877] focus:bg-black/30'
   const num = (v: string) => v.replace(/\D/g, '')
   const GENDERS: [Gender, string][] = [
-    ['nam', 'Nam'],
-    ['nu', 'Nữ'],
-    ['khac', 'Không muốn nói'],
+    ['nam', tr('Nam', 'Male')],
+    ['nu', tr('Nữ', 'Female')],
+    ['khac', tr('Không muốn nói', 'Rather not say')],
   ]
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-3">
       <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-[#f6c9c0]">
-        Tên gọi (không bắt buộc)
+        {tr('Tên gọi (không bắt buộc)', 'Your name (optional)')}
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={NAME_MAX} autoComplete="nickname" placeholder="Lan" className={field} />
       </label>
       <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-[13px] font-semibold text-[#f6c9c0]">Ngày sinh (dương lịch)</legend>
+        <legend className="mb-1.5 text-[13px] font-semibold text-[#f6c9c0]">{tr('Ngày sinh (dương lịch)', 'Date of birth')}</legend>
         <div className="grid grid-cols-[1fr_1fr_1.5fr] gap-2">
-          <input aria-label="Ngày" inputMode="numeric" maxLength={2} placeholder="Ngày" value={d} onChange={(e) => (setD(num(e.target.value)), setError(''))} aria-describedby={error ? errId : undefined} autoFocus className={field} />
-          <input aria-label="Tháng" inputMode="numeric" maxLength={2} placeholder="Tháng" value={m} onChange={(e) => (setM(num(e.target.value)), setError(''))} aria-describedby={error ? errId : undefined} className={field} />
-          <input aria-label="Năm" inputMode="numeric" maxLength={4} placeholder="Năm" value={y} onChange={(e) => (setY(num(e.target.value)), setError(''))} aria-describedby={error ? errId : undefined} className={field} />
+          <input aria-label={tr('Ngày', 'Day')} inputMode="numeric" maxLength={2} placeholder={tr('Ngày', 'Day')} value={d} onChange={(e) => (setD(num(e.target.value)), setError(''))} aria-describedby={error ? errId : undefined} autoFocus className={field} />
+          <input aria-label={tr('Tháng', 'Month')} inputMode="numeric" maxLength={2} placeholder={tr('Tháng', 'Month')} value={m} onChange={(e) => (setM(num(e.target.value)), setError(''))} aria-describedby={error ? errId : undefined} className={field} />
+          <input aria-label={tr('Năm', 'Year')} inputMode="numeric" maxLength={4} placeholder={tr('Năm', 'Year')} value={y} onChange={(e) => (setY(num(e.target.value)), setError(''))} aria-describedby={error ? errId : undefined} className={field} />
         </div>
       </fieldset>
-      <div role="radiogroup" aria-label="Giới tính" className="grid grid-cols-[1fr_1fr_1.6fr] gap-2">
+      <div role="radiogroup" aria-label={tr('Giới tính', 'Gender')} className="grid grid-cols-[1fr_1fr_1.6fr] gap-2">
         {GENDERS.map(([v, label]) => (
           <button
             key={v}
@@ -858,7 +893,10 @@ function FortuneForm({initial, onSubmit, onSkip}: {initial: Profile | null; onSu
         ))}
       </div>
       <p className="text-[12px] font-medium leading-snug text-[#f6c9c0]">
-        Sao chiếu mệnh tính riêng cho nam và nữ, nên chọn “Không muốn nói” thì thầy bỏ phần sao. Mướp chỉ tính trên máy bạn, không gửi đi đâu.
+        {tr(
+          'Sao chiếu mệnh tính riêng cho nam và nữ, nên chọn “Không muốn nói” thì thầy bỏ phần sao. Mướp chỉ tính trên máy bạn, không gửi đi đâu.',
+          'By tradition the guiding star differs for men and women, so with “Rather not say” that part is left out. Your birthday is only used on this device.',
+        )}
       </p>
       {error && (
         <p id={errId} role="alert" className="text-[13px] font-bold text-[#ffd877]">
@@ -866,10 +904,10 @@ function FortuneForm({initial, onSubmit, onSkip}: {initial: Profile | null; onSu
         </p>
       )}
       <button type="submit" className={`h-14 rounded-2xl text-[17px] ${tetGoldBtn}`}>
-        Nhờ thầy phán
+        {tr('Nhờ thầy phán', 'Read my year')}
       </button>
       <button type="button" onClick={onSkip} className="min-h-11 text-[14px] font-bold text-[#f6c9c0] underline underline-offset-4">
-        Chỉ gieo quẻ, không xem tuổi
+        {tr('Chỉ gieo quẻ, không xem tuổi', 'Just draw a stick')}
       </button>
     </form>
   )
@@ -877,11 +915,14 @@ function FortuneForm({initial, onSubmit, onSkip}: {initial: Profile | null; onSu
 
 // Link dẫn thẳng cửa "Xin quẻ" (src/app/que), không phải phần soạn thiệp
 const KHOE_TEXT = 'Quẻ đầu năm của mình do thầy Mướp phán 🧧 Xin quẻ ở applebin.me/que?ref=khoe'
+const KHOE_TEXT_EN = 'My New Year fortune, read by Master Mướp the cat 🧧 Draw yours at applebin.me/que?ref=khoe'
 
 // "Khoe quẻ" (P1·5): ảnh dọc 4:5 vẽ ở máy chủ (/chill/thiep/loc?i=<số>[&chi=&sao=]), không tên, không ngày sinh.
 // Điện thoại có bảng chia sẻ nhận ảnh thì chia sẻ thẳng ảnh; còn lại hiện ảnh to để nhấn giữ lưu / tải về.
 // Tải sẵn ảnh: Safari chỉ cho gọi bảng chia sẻ khi cú chạm còn "nóng".
 function KhoeLoc({src, color, label, onDone}: {src: string; color: string; label: string; onDone: (channel: 'native' | 'preview') => void}) {
+  const lang = useTetLang()
+  const tr = useTr()
   const file = useRef<File | null>(null)
   const [preview, setPreview] = useState(false)
   // Esc đóng ảnh (chỉ ảnh, tờ giấy bên dưới còn nguyên)
@@ -915,7 +956,7 @@ function KhoeLoc({src, color, label, onDone}: {src: string; color: string; label
     const f = file.current
     if (f && navigator.canShare?.({files: [f]})) {
       onDone('native')
-      void navigator.share({files: [f], text: KHOE_TEXT}).catch(() => {})
+      void navigator.share({files: [f], text: tr(KHOE_TEXT, KHOE_TEXT_EN)}).catch(() => {})
       return
     }
     onDone('preview')
@@ -938,20 +979,22 @@ function KhoeLoc({src, color, label, onDone}: {src: string; color: string; label
       {/* Portal ra body: mảnh giấy đang xoay (transform) sẽ "nhốt" lớp fixed bên trong nó */}
       {preview &&
         createPortal(
-          <div ref={previewRef} role="dialog" aria-modal="true" aria-label="Ảnh quẻ của bạn" className={`${tetFont.className} fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/[0.88] p-5 text-center text-[#fff4dc]`}>
+          <div ref={previewRef} role="dialog" aria-modal="true" lang={lang} aria-label={tr('Ảnh quẻ của bạn', 'Picture of your fortune')} className={`${tetFont.className} fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/[0.88] p-5 text-center text-[#fff4dc]`}>
             {/* eslint-disable-next-line @next/next/no-img-element -- ảnh PNG vẽ sẵn ở máy chủ, cần nhấn giữ để lưu */}
-            <img src={src} alt="Quẻ của Mướp" width={1080} height={1350} className="max-h-[68dvh] w-auto rounded-2xl shadow-[0_20px_50px_-10px_rgba(0,0,0,0.8)]" />
+            <img src={src} alt={tr('Quẻ của Mướp', 'Fortune from Mướp')} width={1080} height={1350} className="max-h-[68dvh] w-auto rounded-2xl shadow-[0_20px_50px_-10px_rgba(0,0,0,0.8)]" />
             <p className="max-w-xs text-[14px] font-semibold text-[#f6c9c0]">
-              {touch ? 'Nhấn giữ ảnh để lưu, rồi đăng story hoặc gửi vào nhóm chat.' : 'Tải ảnh về rồi đăng lên Facebook hoặc gửi vào nhóm chat.'}
+              {touch
+                ? tr('Nhấn giữ ảnh để lưu, rồi đăng story hoặc gửi vào nhóm chat.', 'Press and hold the picture to save it, then post it or send it to a chat.')
+                : tr('Tải ảnh về rồi đăng lên Facebook hoặc gửi vào nhóm chat.', 'Save the picture, then post it or send it to a chat.')}
             </p>
             <div className="flex gap-2">
               {!touch && (
                 <a href={src} download="que-cua-muop.png" className={`flex h-12 items-center rounded-xl px-5 text-[15px] ${tetGoldBtn}`}>
-                  Tải ảnh
+                  {tr('Tải ảnh', 'Save picture')}
                 </a>
               )}
               <button type="button" autoFocus onClick={() => setPreview(false)} className="h-12 rounded-xl border border-[#f2c14e]/60 px-5 text-[15px] font-bold">
-                Đóng
+                {tr('Đóng', 'Close')}
               </button>
             </div>
           </div>,
@@ -1042,6 +1085,8 @@ export function TetFortune({
   doneLabel?: string
 }) {
   // Chỉ chạy trên trình duyệt: phần này chỉ hiện sau khi mở thiệp
+  const lang = useTetLang()
+  const tr = useTr()
   const [saved, setSaved] = useState<Saved | null>(() => readSaved(cardKey))
   const [profile, setProfile] = useState<Profile | null>(() => readProfile())
   const [sheet, setSheet] = useState<'form' | 'ritual' | 'review' | null>(null)
@@ -1098,8 +1143,8 @@ export function TetFortune({
   // Ảnh khoe chỉ mang số quẻ, con giáp, sao (không tên, không ngày sinh)
   const khoeFor = (q: Saved) => {
     const f = q.tuvi ? fortune : null
-    const src = `/chill/thiep/loc?i=${q.i}${f ? `&chi=${f.chi}${f.sao !== null ? `&sao=${f.sao}` : ''}` : ''}`
-    return <KhoeLoc src={src} color="#ffd877" label="Khoe quẻ" onDone={(channel) => onEvent({action: 'khoe', tier: LOCS[q.i].tier, channel})} />
+    const src = `/chill/thiep/loc?i=${q.i}${f ? `&chi=${f.chi}${f.sao !== null ? `&sao=${f.sao}` : ''}` : ''}${lang === 'en' ? '&l=en' : ''}`
+    return <KhoeLoc src={src} color="#ffd877" label={tr('Khoe quẻ', 'Share')} onDone={(channel) => onEvent({action: 'khoe', tier: LOCS[q.i].tier, channel})} />
   }
   const review = () => {
     if (!saved) return
@@ -1114,24 +1159,24 @@ export function TetFortune({
         entry(() => setSheet('form'))
       ) : !saved ? (
         // Một hàng cho thiệp vừa một màn hình. "Chỉ gieo quẻ, không xem tuổi" nằm trong ô nhập
-        <aside aria-label="Thầy Mướp xem quẻ đầu năm" className={`flex items-center gap-[3cqw] px-[3cqw] py-[2.4cqw] ${CREAM}`}>
+        <aside aria-label={tr('Thầy Mướp xem quẻ đầu năm', 'A New Year fortune from Master Mướp')} className={`flex items-center gap-[3cqw] px-[3cqw] py-[2.4cqw] ${CREAM}`}>
           <Pixels rows={ONG_QUE} className="block h-[max(40px,11cqw)] w-auto shrink-0" />
           <p className="min-w-0 flex-1">
-            <span className={LABEL}>Thầy Mướp xem quẻ</span>
-            <span className="block text-pretty text-[max(13px,3.6cqw)] font-bold leading-snug">Tuổi, sao, màu hợp và một quẻ lộc</span>
+            <span className={LABEL}>{tr('Thầy Mướp xem quẻ', 'Master Mướp')}</span>
+            <span className="block text-pretty text-[max(13px,3.6cqw)] font-bold leading-snug">{tr('Tuổi, sao, màu hợp và một quẻ lộc', 'Your zodiac, your star and a lucky fortune')}</span>
           </p>
           <button type="button" onClick={() => setSheet('form')} className={`min-h-11 shrink-0 rounded-xl px-[4.5cqw] text-[max(14px,3.9cqw)] ${tetGoldBtn}`}>
-            Xin quẻ
+            {tr('Xin quẻ', 'Draw')}
           </button>
         </aside>
       ) : (
         // Đã gieo: chỉ còn hàng quẻ, bấm để mở lại tờ giấy (lá số + khoe quẻ)
-        <button type="button" onClick={review} aria-label={`Quẻ số ${saved.i + 1}. ${showTuvi ? 'Xem lại lá số' : 'Xem lại quẻ'}`} className="tet-drop block w-full text-left">
+        <button type="button" onClick={review} aria-label={`${tr('Quẻ số', 'Fortune no.')} ${saved.i + 1}. ${showTuvi ? tr('Xem lại lá số', 'See the reading again') : tr('Xem lại quẻ', 'See it again')}`} className="tet-drop block w-full text-left">
           <LocSlip
             i={saved.i}
             trail={
               <span aria-hidden className="shrink-0 whitespace-nowrap text-[max(12px,3.3cqw)] font-extrabold" style={{color}}>
-                {showTuvi ? 'Lá số ›' : 'Xem ›'}
+                {showTuvi ? tr('Lá số ›', 'Reading ›') : tr('Xem ›', 'View ›')}
               </span>
             }
           />
@@ -1166,18 +1211,18 @@ export function TetFortune({
       {sheet === 'form' &&
         createPortal(
           <div className={`${tetFont.className} fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center`}>
-            <div ref={formRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className={`relative max-h-dvh w-full max-w-[420px] overflow-y-auto overscroll-contain rounded-t-[28px] px-6 pb-[max(24px,env(safe-area-inset-bottom))] pt-6 text-[#fff4dc] sm:rounded-[28px] ${tetPanel}`}>
+            <div ref={formRef} role="dialog" aria-modal="true" aria-labelledby={titleId} lang={lang} className={`relative max-h-dvh w-full max-w-[420px] overflow-y-auto overscroll-contain rounded-t-[28px] px-6 pb-[max(24px,env(safe-area-inset-bottom))] pt-6 text-[#fff4dc] sm:rounded-[28px] ${tetPanel}`}>
               {
                 <>
-                  <button type="button" aria-label="Đóng" onClick={() => setSheet(null)} className="absolute right-4 top-4 grid size-10 place-items-center rounded-full border border-[#f2c14e]/60 text-[20px] font-bold">
+                  <button type="button" aria-label={tr('Đóng', 'Close')} onClick={() => setSheet(null)} className="absolute right-4 top-4 grid size-10 place-items-center rounded-full border border-[#f2c14e]/60 text-[20px] font-bold">
                     ×
                   </button>
                   <div className="mb-4 flex items-end gap-3 pr-12">
                     <MuopThay className="w-[52px] shrink-0" />
                     <div>
-                      <p className="text-[10.5px] font-bold uppercase tracking-[0.24em] text-[#ffd877]">Tết Đinh Mùi · 2027</p>
+                      <p className="text-[10.5px] font-bold uppercase tracking-[0.24em] text-[#ffd877]">{tr('Tết Đinh Mùi · 2027', 'Year of the Goat')}</p>
                       <h2 id={titleId} className="text-[22px] font-black leading-tight [text-shadow:0_3px_0_#5a0c10]">
-                        Cho thầy xin tuổi nào
+                        {tr('Cho thầy xin tuổi nào', 'When were you born?')}
                       </h2>
                     </div>
                   </div>

@@ -10,6 +10,7 @@
 // nên luôn chép link trước rồi mở Zalo Web / messenger.com.
 // window.open phải gọi ngay trong cú bấm (không đứng sau await) kẻo Safari chặn cửa sổ mới.
 import {useState, type ReactNode} from 'react'
+import {useTr} from './lang'
 import {SOCIAL_PATHS} from './socialIcons'
 import {tetFocus, tetGhostBtn, tetGoldBtn} from './TetFrame'
 
@@ -61,6 +62,7 @@ export function TetShare({
   onShare: (channel: ShareChannel) => void
   onAnother: () => void
 }) {
+  const tr = useTr()
   const [{native, touch, mac}] = useState(detect)
   const [guide, setGuide] = useState<Guide | null>(null)
   const [more, setMore] = useState(false)
@@ -110,13 +112,13 @@ export function TetShare({
     email: () => {
       copyThen('email')
       // mailto mở app thư của máy ngay trong tab này (không mở cửa sổ mới)
-      window.location.assign(`mailto:?subject=${encodeURIComponent('Thiệp Tết cho bạn 🧧')}&body=${encodeURIComponent(`${text}\n\nMở thiệp: ${link}`)}`)
+      window.location.assign(`mailto:?subject=${encodeURIComponent(tr('Thiệp Tết cho bạn 🧧', 'A Tết card for you 🧧'))}&body=${encodeURIComponent(`${text}\n\n${tr('Mở thiệp', 'Open the card')}: ${link}`)}`)
     },
   }
 
   const nativeShare = () => {
     setGuide(null)
-    void navigator.share({title: 'Mướp chúc Tết', text, url: link}).catch(() => {})
+    void navigator.share({title: tr('Mướp chúc Tết', 'Happy Tết from Mướp'), text, url: link}).catch(() => {})
   }
 
   // Hướng dẫn sau khi bấm: nói đúng bước tiếp theo của app vừa chọn
@@ -124,16 +126,21 @@ export function TetShare({
     const name = NAMES[g.channel]
     if (g.channel === 'zalo' || g.channel === 'messenger')
       return touch ? (
-        <>Mở {name}, vào khung chat với người nhận, giữ ngón tay ở ô nhập tin rồi chọn <b>Dán</b>.</>
+        tr(
+          <>Mở {name}, vào khung chat với người nhận, giữ ngón tay ở ô nhập tin rồi chọn <b>Dán</b>.</>,
+          <>Open {name}, go to your chat, hold your finger on the message box and choose <b>Paste</b>.</>,
+        )
       ) : (
         <>
-          {name} vừa mở ở tab mới. Chọn người nhận, bấm vào ô nhập tin rồi nhấn <kbd className="rounded border border-[#f2c14e]/60 bg-black/25 px-1 font-sans text-[11.5px]">{paste}</kbd> để dán và gửi.
+          {tr(<>{name} vừa mở ở tab mới. Chọn người nhận, bấm vào ô nhập tin rồi nhấn</>, <>{name} just opened in a new tab. Pick a person, click the message box and press</>)} <kbd className="rounded border border-[#f2c14e]/60 bg-black/25 px-1 font-sans text-[11.5px]">{paste}</kbd> {tr('để dán và gửi.', 'to paste, then send.')}
         </>
       )
-    if (g.channel === 'facebook') return <>Facebook mở ở tab mới với link thiệp điền sẵn. Viết vài chữ chúc rồi đăng nhé.</>
-    if (g.channel === 'email') return <>Đang mở app thư, link thiệp đã nằm sẵn trong thư. Chỉ cần điền người nhận.</>
-    if (name) return <>{name} mở ở tab mới, link thiệp đã điền sẵn.</>
-    return touch ? <>Mở app chat, giữ ngón tay ở ô nhập tin rồi chọn <b>Dán</b>.</> : <>Dán vào tin nhắn hay email bất kỳ ({paste}) để gửi.</>
+    if (g.channel === 'facebook') return tr('Facebook mở ở tab mới với link thiệp điền sẵn. Viết vài chữ chúc rồi đăng nhé.', 'Facebook opened in a new tab with your card link filled in. Add a few words and post.')
+    if (g.channel === 'email') return tr('Đang mở app thư, link thiệp đã nằm sẵn trong thư. Chỉ cần điền người nhận.', 'Opening your mail app with the card link inside. Just add who it is for.')
+    if (name) return tr(`${name} mở ở tab mới, link thiệp đã điền sẵn.`, `${name} opened in a new tab with your card link filled in.`)
+    return touch
+      ? tr(<>Mở app chat, giữ ngón tay ở ô nhập tin rồi chọn <b>Dán</b>.</>, <>Open your chat app, hold your finger on the message box and choose <b>Paste</b>.</>)
+      : tr(`Dán vào tin nhắn hay email bất kỳ (${paste}) để gửi.`, `Paste it into any message or email (${paste}).`)
   }
 
   const another = (
@@ -141,7 +148,7 @@ export function TetShare({
       <svg viewBox="0 0 24 24" aria-hidden className="size-4 text-[#ffd877]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
         <path d="M12 5v14M5 12h14" />
       </svg>
-      Gửi người khác
+      {tr('Gửi người khác', 'Send another')}
     </button>
   )
   const copyBtn = (primary: boolean) => (
@@ -154,7 +161,7 @@ export function TetShare({
         <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
         <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
       </svg>
-      {guide?.channel === 'copy' && guide.ok ? 'Đã chép ✓' : 'Chép link'}
+      {guide?.channel === 'copy' && guide.ok ? tr('Đã chép ✓', 'Copied ✓') : tr('Chép link', 'Copy link')}
     </button>
   )
 
@@ -165,12 +172,12 @@ export function TetShare({
           <svg viewBox="0 0 24 24" aria-hidden className="size-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
           </svg>
-          Gửi thiệp
+          {tr('Gửi thiệp', 'Send card')}
         </button>
       ) : (
         <>
           {/* Hiện sẵn 2 app chúc Tết phổ biến nhất; app khác gom vào ô "Khác" để màn gọn */}
-          <ul className="grid grid-cols-3 gap-2" aria-label="Gửi qua">
+          <ul className="grid grid-cols-3 gap-2" aria-label={tr('Gửi qua', 'Send with')}>
             {(
               [
                 ['zalo', '#0068FF', <Logo key="z" path={SOCIAL_PATHS.zalo} />],
@@ -202,7 +209,7 @@ export function TetShare({
                   </svg>
                 </span>
                 <span className="flex items-center gap-1 text-[13px] font-bold text-[#fff4dc]">
-                  Khác
+                  {tr('Khác', 'More')}
                   <svg viewBox="0 0 24 24" aria-hidden className={`size-3.5 text-[#ffd877] transition-transform ${more ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
                     <path d="m6 9 6 6 6-6" />
                   </svg>
@@ -211,7 +218,7 @@ export function TetShare({
             </li>
           </ul>
           {more && (
-            <ul id="tet-share-more" className="grid grid-cols-5 gap-1 rounded-2xl border border-[#f2c14e]/35 bg-black/20 px-1.5 py-2.5" aria-label="App khác">
+            <ul id="tet-share-more" className="grid grid-cols-5 gap-1 rounded-2xl border border-[#f2c14e]/35 bg-black/20 px-1.5 py-2.5" aria-label={tr('App khác', 'More apps')}>
               {(
                 [
                   ['facebook', '#0866FF', <Logo key="f" path={SOCIAL_PATHS.facebook} className="size-5" />],
@@ -241,23 +248,25 @@ export function TetShare({
           <div className="rounded-2xl border border-[#ffd877]/70 bg-[#fff3da]/10 px-3.5 py-3 text-[13px] leading-relaxed text-[#fff4dc]">
             {guide.ok ? (
               <>
-                <p className="font-extrabold text-[#ffd877]">✓ Đã chép link thiệp</p>
+                <p className="font-extrabold text-[#ffd877]">{tr('✓ Đã chép link thiệp', '✓ Card link copied')}</p>
                 <p className="mt-0.5 font-medium">{guideText(guide)}</p>
                 {!touch && (guide.channel === 'zalo' || guide.channel === 'messenger') && (
                   <button type="button" onClick={() => go(guide.channel, runs[guide.channel as 'zalo' | 'messenger'])} className={`mt-2 h-9 rounded-lg px-3 text-[12.5px] ${tetGhostBtn}`}>
-                    Mở lại {NAMES[guide.channel]}
+                    {tr('Mở lại', 'Open again:')} {NAMES[guide.channel]}
                   </button>
                 )}
               </>
             ) : (
               <>
-                <p className="font-extrabold text-[#ffd877]">Máy không cho chép tự động</p>
-                <p className="mt-0.5 font-medium">{touch ? 'Giữ ngón tay vào link dưới đây để chép:' : `Link đã được chọn sẵn, nhấn ${mac ? '⌘C' : 'Ctrl+C'} để chép:`}</p>
+                <p className="font-extrabold text-[#ffd877]">{tr('Máy không cho chép tự động', 'Your device blocked the copy')}</p>
+                <p className="mt-0.5 font-medium">{touch
+                    ? tr('Giữ ngón tay vào link dưới đây để chép:', 'Hold your finger on the link below to copy it:')
+                    : tr(`Link đã được chọn sẵn, nhấn ${mac ? '⌘C' : 'Ctrl+C'} để chép:`, `The link is selected. Press ${mac ? '⌘C' : 'Ctrl+C'} to copy:`)}</p>
                 <input
                   readOnly
                   autoFocus
                   value={link}
-                  aria-label="Link thiệp"
+                  aria-label={tr('Link thiệp', 'Card link')}
                   onFocus={(e) => e.currentTarget.select()}
                   className="mt-2 h-10 w-full rounded-lg border border-[#f2c14e]/45 bg-black/25 px-3 font-mono text-[12px] text-[#ffe7b8] focus:border-[#ffd877] focus:outline-none"
                 />

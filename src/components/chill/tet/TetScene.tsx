@@ -4,6 +4,7 @@
 // Mọi kích thước tính theo khung (container query) nên cùng một cảnh dùng được ở thẻ nhỏ khi soạn
 // và thẻ to khi mở thiệp.
 import {useMemo, type ReactNode} from 'react'
+import {useTr} from './lang'
 import {isGroup, type Node, type Particle, type TetTheme} from './themes'
 
 // Sàn của mọi cảnh bắt đầu ở hàng 90 → Mướp đứng cách đáy 15 ô
@@ -57,6 +58,7 @@ const svgClass = 'absolute inset-0 h-full w-full overflow-hidden [shape-renderin
 
 // children: thứ đặt nổi trên cảnh (nút loa ở trang mở thiệp), tự định vị bằng absolute
 export function TetScene({theme, still = false, className = '', children}: {theme: TetTheme; still?: boolean; className?: string; children?: ReactNode}) {
+  const tr = useTr()
   const scene = useMemo(() => theme.scene(), [theme])
   return (
     <div
@@ -73,7 +75,7 @@ export function TetScene({theme, still = false, className = '', children}: {them
       {/* eslint-disable-next-line @next/next/no-img-element -- sprite pixel nhỏ, cần image-rendering: pixelated */}
       <img
         src="/chill/tet/muop.png"
-        alt="Mèo Mướp đội sừng dê, ôm phong bao đỏ"
+        alt={tr('Mèo Mướp đội sừng dê, ôm phong bao đỏ', 'Mướp the cat in goat horns, holding a red envelope')}
         width={57}
         height={89}
         draggable={false}

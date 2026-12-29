@@ -217,6 +217,8 @@ export type Fortune = {
   numbers: string
   tuoiMu: number
   han: string | null
+  // Số thứ tự hạn trong HAN (bản tiếng Anh tra lời theo số này)
+  hanSo: number | null
   aspects: {key: AspectKey; label: string; stars: number; text: string}[]
   // Cưới hỏi, làm nhà theo lệ xem tuổi (Kim Lâu, Hoang Ốc, Tam Tai); null khi chưa tới tuổi
   cuoi: {ok: boolean; text: string} | null
@@ -292,6 +294,7 @@ export function fortuneOf(p: Profile): Fortune {
     numbers: MENH[element].numbers,
     tuoiMu,
     han: han === null ? null : `Hạn ${HAN[han]}: ${HAN_TEXT[han]}`,
+    hanSo: han,
     aspects,
     cuoi,
     nha,

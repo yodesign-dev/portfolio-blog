@@ -4,7 +4,7 @@
 import type {Loc, LocIcon, LocTier} from './loc'
 import type {AspectKey, Fortune} from './tuvi'
 
-export type Chot = {head: string; duoc: string; tranh: string; mung1: string}
+export type Chot = {head: string; duoc: string; tranh: string; mung1: string | null}
 
 const HEAD: Record<AspectKey, string> = {
   cong: 'Năm của công danh: cứ làm đều tay, người cần thấy sẽ thấy.',
@@ -45,24 +45,47 @@ const ICON: Record<LocIcon, [string, string]> = {
   'phao-hoa': ['ngày được vỗ tay, mục tiêu thành', 'ăn mừng sớm quá'],
 }
 
+// Bộ chữ của "Thầy chốt": bản Việt ở trên, bản Anh ở en.ts (CHOT_EN). mung1 null: không hiện dòng Mùng 1
+export type ChotText = {
+  head: Record<AspectKey, string>
+  headDeu: string
+  duoc: Record<AspectKey, string>
+  tranh: Record<AspectKey, string>
+  headTier: Record<LocTier, string>
+  icon: Record<LocIcon, [string, string]>
+  stars: (label: string, n: number) => string
+  mung1: (f: Fortune | null) => string | null
+}
+const CHOT_VI: ChotText = {
+  head: HEAD,
+  headDeu: HEAD_DEU,
+  duoc: DUOC,
+  tranh: TRANH,
+  headTier: HEAD_TIER,
+  icon: ICON,
+  stars: (label, n) => `${label} ${n} sao`,
+  mung1: (f) =>
+    f ? `Mặc màu ${f.colors.split(',')[0].trim()}, xuất hành hướng Đông cầu tài, giờ Thìn 7–9h.` : 'Xuất hành hướng Đông cầu tài, Tây Nam cầu vui, giờ Thìn 7–9h.',
+}
+
 const upper = (t: string) => t[0].toUpperCase() + t.slice(1)
 
-export function chotOf(f: Fortune | null, loc: Loc): Chot {
+export function chotOf(f: Fortune | null, loc: Loc, t: ChotText = CHOT_VI): Chot {
   if (!f) {
-    const [duoc, tranh] = ICON[loc.icon]
-    return {head: HEAD_TIER[loc.tier], duoc: `${upper(duoc)}.`, tranh: `${upper(tranh)}.`, mung1: 'Xuất hành hướng Đông cầu tài, Tây Nam cầu vui, giờ Thìn 7–9h.'}
+    const [duoc, tranh] = t.icon[loc.icon]
+    return {head: t.headTier[loc.tier], duoc: `${upper(duoc)}.`, tranh: `${upper(tranh)}.`, mung1: t.mung1(null)}
   }
   // Hoà sao: lấy mặt đứng trước (công danh, tài lộc, tình duyên, sức khoẻ)
   const best = f.aspects.reduce((a, b) => (b.stars > a.stars ? b : a))
   const worst = f.aspects.reduce((a, b) => (b.stars < a.stars ? b : a))
   const tranh =
     worst.stars <= 3 && worst.key !== best.key
-      ? `${upper(TRANH[worst.key])} (${worst.label} ${worst.stars} sao).`
+      ? `${upper(t.tranh[worst.key])} (${t.stars(worst.label, worst.stars)}).`
       : (f.han ?? f.nenTranh)
   return {
-    head: best.stars <= 3 ? HEAD_DEU : HEAD[best.key],
-    duoc: `${upper(DUOC[best.key])} (${best.label} ${best.stars} sao).`,
+    head: best.stars <= 3 ? t.headDeu : t.head[best.key],
+    duoc: `${upper(t.duoc[best.key])} (${t.stars(best.label, best.stars)}).`,
     tranh,
-    mung1: `Mặc màu ${f.colors.split(',')[0].trim()}, xuất hành hướng Đông cầu tài, giờ Thìn 7–9h.`,
+    mung1: t.mung1(f),
   }
 }

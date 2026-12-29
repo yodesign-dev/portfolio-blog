@@ -17,11 +17,11 @@ import {useEffect, useEffectEvent, useRef, useState, type ReactNode} from 'react
 import {trackEvent} from '@/lib/analytics'
 import {CUSTOM_MAX, CUSTOM_MIN} from './BrewDesk'
 import {QueIcon, ThiepIcon, tetFocus, tetFont} from './tet/TetFrame'
-import {LOCS, readSelfQue, TIER_LABEL} from './tet/loc'
+import {LOCS, readSelfQue, tierLabel} from './tet/loc'
 import {EARLY_TAP_NOTE_ID} from './EarlyTap'
 import {OPTIONS as FOCUS_OPTIONS} from './Focus'
 import {DiscSleeve} from './MusicPixel'
-import {useT} from './i18n'
+import {useLang, useT} from './i18n'
 import {SeatToggle} from './SeatToggle'
 import type {Seat} from './themes'
 
@@ -213,6 +213,7 @@ export function Welcome({
   onTet?: (door: WelcomeTetDoor) => void
 }) {
   const t = useT()
+  const locale = useLang()
   const w = t.welcome.ob
   const tet = Boolean(onTet)
   // Quẻ của mình đã gieo (cửa Xin quẻ): ô Xin quẻ ghi số quẻ thay lời mời
@@ -310,14 +311,14 @@ export function Welcome({
   const tetTiles = (mode: 'tall' | 'cell') =>
     onTet && (
       <>
-        <TetTile door="que" title="Xin quẻ" sub={que !== null ? `Quẻ ${que + 1} · ${TIER_LABEL[LOCS[que].tier]}` : 'Thầy Mướp phán'} onOpen={onTet} tall={mode === 'tall'} cellMode={mode === 'cell'} />
-        <TetTile door="thiep" title="Gửi thiệp" sub="Lời chúc viết sẵn" onOpen={onTet} tall={mode === 'tall'} cellMode={mode === 'cell'} />
+        <TetTile door="que" title={t.welcome.tet.que} sub={que !== null ? t.welcome.tet.queNo(que + 1, tierLabel(LOCS[que].tier, locale)) : t.welcome.tet.queSub} onOpen={onTet} tall={mode === 'tall'} cellMode={mode === 'cell'} />
+        <TetTile door="thiep" title={t.welcome.tet.thiep} sub={t.welcome.tet.thiepSub} onOpen={onTet} tall={mode === 'tall'} cellMode={mode === 'cell'} />
       </>
     )
   // Nhãn "Mùa Tết" giữa 2 ô Tết: thanh ngang 1 hàng (gắn trên mép khay), lưới 4 ô màn dọc
   const tetCap = (place: string) => (
     <span aria-hidden className={`${tetFont.className} pointer-events-none absolute z-10 hidden -translate-x-1/2 whitespace-nowrap rounded-full border border-[#f2c14e]/70 bg-[#7a1218] px-2.5 py-px text-[10px] font-extrabold tracking-[0.2em] text-[#ffd877] ${place}`}>
-      MÙA TẾT
+      {t.welcome.tet.cap}
     </span>
   )
 

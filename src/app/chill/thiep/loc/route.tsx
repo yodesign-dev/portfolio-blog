@@ -1,7 +1,8 @@
 import {ImageResponse} from 'next/og'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
-import {LOC_ICONS, LOC_TILE as ICON_TILE, LOCS, locSource, TIER_LABEL} from '@/components/chill/tet/loc'
+import {LOC_ICONS, LOC_TILE as ICON_TILE, LOCS, locSource, tierLabel} from '@/components/chill/tet/loc'
+import {CHI_EN, locText, saoShortEn} from '@/components/chill/tet/en'
 import {CHI, SAO} from '@/components/chill/tet/tuvi'
 
 // Ảnh "Khoe lộc" (P1·5, duyệt 09/12/2026): /chill/thiep/loc?i=<số thứ tự lộc> → PNG dọc 1080×1350 (4:5,
@@ -49,18 +50,26 @@ export async function GET(request: Request) {
     const v = q.get(k) ?? ''
     return /^\d{1,3}$/.test(v) && Number(v) <= max ? Number(v) : null
   }
+  const lang = q.get('l') === 'en' ? 'en' : 'vi'
+  const tr = (vi: string, en: string) => (lang === 'en' ? en : vi)
   const i = int('i', LOCS.length - 1)
   const loc = i === null ? undefined : LOCS[i]
   if (!loc || i === null) return new Response('Không có quẻ này', {status: 404})
   const chi = int('chi', 11)
   const sao = chi === null ? null : int('sao', 8)
-  const tuvi = chi === null ? null : `Tuổi ${CHI[chi]}${sao === null ? '' : ` · Sao ${SAO[sao]}`}`
+  const tuvi = chi === null ? null : tr(`Tuổi ${CHI[chi]}${sao === null ? '' : ` · Sao ${SAO[sao]}`}`, `Year of the ${CHI_EN[chi]}${sao === null ? '' : ` · ${saoShortEn(sao)}`}`)
   // Bậc lộc (thiệp nhóm đọ lộc): Bình an không ghi; Cát nhãn đỏ; Đại cát nhãn vàng + viền vàng quanh giấy
   const dai = loc.tier === 'dai-cat'
-  const source = locSource(loc)
+  const source = locSource(loc, lang)
+  const text = locText(i, lang)
+  // Bản tiếng Anh của câu có nguồn: ghi thêm câu gốc dưới lời dịch
+  const goc = lang === 'en' && loc.src ? loc.text : null
   const kieu = loc.src?.kind === 'kieu'
   // Giấy gọn (icon nhỏ, đệm ít) khi chữ dài hoặc có thêm dòng tuổi + dòng nguồn: không đè lên tiêu đề
-  const tight = kieu || loc.text.length > 40 || (tuvi !== null && source !== null)
+  // Bản tiếng Anh có thêm câu gốc: icon và khoảng cách nhỏ hơn nữa
+  const extra = goc !== null
+  const longest = Math.max(...text.split('\n').map((l) => l.length))
+  const tight = kieu || goc !== null || text.length > 40 || (tuvi !== null && source !== null)
 
   return new ImageResponse(
     (
@@ -81,8 +90,8 @@ export async function GET(request: Request) {
         <div style={{position: 'absolute', top: 28, left: 28, right: 28, bottom: 28, border: '6px solid #f2c14e', borderRadius: 40, display: 'flex'}} />
         <div style={{position: 'absolute', top: 46, left: 46, right: 46, bottom: 46, border: '3px solid rgba(242,193,78,0.45)', borderRadius: 28, display: 'flex'}} />
 
-        <div style={{marginTop: 70, fontSize: 30, fontWeight: 800, letterSpacing: 9, color: '#ffd877'}}>TẾT ĐINH MÙI · 2027</div>
-        <div style={{marginTop: 14, fontSize: 88, fontWeight: 800, lineHeight: 1.05, textShadow: '0 6px 0 #5a0c10'}}>Thầy Mướp phán</div>
+        <div style={{marginTop: 70, fontSize: 30, fontWeight: 800, letterSpacing: 9, color: '#ffd877'}}>{tr('TẾT ĐINH MÙI · 2027', 'YEAR OF THE GOAT · 2027')}</div>
+        <div style={{marginTop: 14, fontSize: 88, fontWeight: 800, lineHeight: 1.05, textShadow: '0 6px 0 #5a0c10'}}>{tr('Thầy Mướp phán', 'Master Mướp says')}</div>
         {tuvi && <div style={{marginTop: 18, fontSize: 38, fontWeight: 700, color: '#f6c9c0'}}>{tuvi}</div>}
 
         {/* Mảnh giấy lộc: giấy kem, bóng vàng, nghiêng nhẹ */}
@@ -105,30 +114,40 @@ export async function GET(request: Request) {
           <div
             style={{
               display: 'flex',
-              marginBottom: 30,
+              marginBottom: extra ? 22 : 30,
               padding: '10px 34px',
               borderRadius: 999,
               fontSize: 34,
               fontWeight: 800,
-              letterSpacing: 8,
+              letterSpacing: lang === 'en' ? 2 : 8,
+              whiteSpace: 'nowrap',
               background: dai ? '#f2c14e' : loc.tier === 'cat' ? '#b3262c' : '#efc987',
               color: dai ? '#7a1218' : loc.tier === 'cat' ? '#fff4dc' : '#7a1218',
             }}
           >
-            {`QUẺ SỐ ${i + 1}${loc.tier === 'binh-an' ? '' : ` · ${TIER_LABEL[loc.tier].toUpperCase()}`}`}
+            {`${tr('QUẺ SỐ', 'FORTUNE NO.')} ${i + 1}${loc.tier === 'binh-an' ? '' : ` · ${tierLabel(loc.tier, lang).toUpperCase()}`}`}
           </div>
-          <div style={{display: 'flex', padding: 30, borderRadius: 28, background: ICON_TILE}}>
+          <div style={{display: 'flex', padding: extra ? 22 : 30, borderRadius: 28, background: ICON_TILE}}>
             {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse chỉ hiểu thẻ img */}
-            <img src={iconSrc(LOC_ICONS[loc.icon])} width={tight ? 150 : 220} height={tight ? 150 : 220} alt="" />
+            <img src={iconSrc(LOC_ICONS[loc.icon])} width={extra ? 120 : tight ? 150 : 220} height={extra ? 120 : tight ? 150 : 220} alt="" />
           </div>
           {/* Cặp Kiều: mỗi câu một dòng, chữ nhỏ hơn cho vừa giấy. Câu có nguồn ghi nguồn bên dưới */}
-          <div style={{marginTop: tight ? 32 : 46, display: 'flex', flexDirection: 'column', alignItems: 'center', fontSize: kieu ? 38 : loc.text.length > 40 ? 50 : 64, fontWeight: 800, lineHeight: 1.25, textAlign: 'center'}}>
-            {loc.text.split('\n').map((line) => (
+          <div style={{marginTop: extra ? 24 : tight ? 32 : 46, display: 'flex', flexDirection: 'column', alignItems: 'center', fontSize: kieu ? (extra ? Math.min(36, Math.floor(1380 / longest)) : 38) : extra ? (text.length > 60 ? 38 : 44) : text.length > 60 ? 42 : text.length > 40 ? 50 : lang === 'en' && text.length > 32 ? 54 : 64, fontWeight: 800, lineHeight: 1.25, textAlign: 'center'}}>
+            {text.split('\n').map((line) => (
               <div key={line} style={{display: 'flex'}}>
                 {line}
               </div>
             ))}
           </div>
+          {goc && (
+            <div style={{marginTop: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', fontSize: 28, fontWeight: 700, lineHeight: 1.3, textAlign: 'center'}}>
+              {goc.split('\n').map((line) => (
+                <div key={line} style={{display: 'flex'}}>
+                  {line}
+                </div>
+              ))}
+            </div>
+          )}
           {source && <div style={{marginTop: 22, fontSize: 30, fontWeight: 700, color: '#a5524a', display: 'flex'}}>{source}</div>}
         </div>
 
@@ -138,7 +157,7 @@ export async function GET(request: Request) {
           {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse chỉ hiểu thẻ img */}
           <img src={MUOP} width={114} height={178} alt="" style={{imageRendering: 'pixelated'}} />
           <div style={{display: 'flex', flexDirection: 'column', marginBottom: 12}}>
-            <div style={{fontSize: 34, fontWeight: 700, color: '#f6c9c0'}}>Bạn cũng muốn xin quẻ?</div>
+            <div style={{fontSize: 34, fontWeight: 700, color: '#f6c9c0'}}>{tr('Bạn cũng muốn xin quẻ?', 'Want a fortune too?')}</div>
             <div style={{fontSize: 46, fontWeight: 800, color: '#ffd877'}}>applebin.me/lixi</div>
           </div>
         </div>

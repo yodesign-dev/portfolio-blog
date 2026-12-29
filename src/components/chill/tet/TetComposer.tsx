@@ -9,6 +9,8 @@
 import Image from 'next/image'
 import {useEffect, useRef, useState, type ReactNode} from 'react'
 import {trackEvent} from '@/lib/analytics'
+import {GROUP_EN, THEME_EN} from './en'
+import {useTetLang, useTr} from './lang'
 import {cardLink, cleanName, NAME_MAX} from './link'
 import {TetCard} from './TetCard'
 import {TetShare, type ShareChannel} from './TetShare'
@@ -49,6 +51,8 @@ export function TetComposer({
   onBack?: () => void
   after?: ReactNode
 }) {
+  const lang = useTetLang()
+  const tr = useTr()
   const [step, setStep] = useState<Step>('group')
   const [group, setGroup] = useState<TetGroup | null>(null)
   const [wish, setWish] = useState<TetWish | null>(null)
@@ -102,13 +106,16 @@ export function TetComposer({
 
   const signed = cleanName(name)
   // Link tính theo tên đang ký: sửa tên ở bước gửi là link đổi theo (bước gửi chỉ có sau cú bấm, không chạy trên server)
-  const link = step === 'send' && wish ? cardLink(window.location.origin, {wish, theme, name: signed}) : ''
+  const link = step === 'send' && wish ? cardLink(window.location.origin, {wish, theme, name: signed, lang}) : ''
   const shareText =
     wish?.group === 'ca-nhom'
-      ? `${signed ? `${signed} gửi` : 'Gửi'} cả nhóm một thiệp Tết 🧧 Mỗi người mở ra một lộc khác nhau, xem ai hên nhất!`
+      ? tr(
+          `${signed ? `${signed} gửi` : 'Gửi'} cả nhóm một thiệp Tết 🧧 Mỗi người mở ra một lộc khác nhau, xem ai hên nhất!`,
+          `${signed ? `${signed} sent us all a Tết card` : 'A Tết card for all of us'} 🧧 Everyone opens a different fortune. Who is the luckiest?`,
+        )
       : signed
-        ? `${signed} gửi bạn một thiệp Tết 🧧`
-        : 'Bạn có một thiệp Tết 🧧'
+        ? tr(`${signed} gửi bạn một thiệp Tết 🧧`, `${signed} sent you a Tết card 🧧`)
+        : tr('Bạn có một thiệp Tết 🧧', 'A Tết card for you 🧧')
 
   const heading = `${tetFont.className} text-[22px] font-black leading-tight tracking-[-0.01em] text-[#fff4dc] outline-none [text-shadow:0_3px_0_#5a0c10]`
 
@@ -120,15 +127,28 @@ export function TetComposer({
             {/* Mướp cầm phong bao đứng cạnh tiêu đề */}
             <Image src="/chill/tet/muop.png" alt="" width={57} height={89} unoptimized className="absolute bottom-0 right-1 w-[62px] [image-rendering:pixelated]" />
             {onBack && (
-              <button type="button" onClick={onBack} aria-label="Về chọn quẻ hay thiệp" className={`${backBtn} mb-3`}>
+              <button type="button" onClick={onBack} aria-label={tr('Về chọn quẻ hay thiệp', 'Back to fortune or card')} className={`${backBtn} mb-3`}>
                 <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d="M15 18l-6-6 6-6" />
                 </svg>
               </button>
             )}
-            <p className="text-[10.5px] font-bold uppercase tracking-[0.24em] text-[#ffd877]">Tết Đinh Mùi · 2027</p>
+            <p className="text-[10.5px] font-bold uppercase tracking-[0.24em] text-[#ffd877]">{tr('Tết Đinh Mùi · 2027', 'Tết 2027 · Year of the Goat')}</p>
             <h2 ref={headRef} tabIndex={-1} id={titleId} className={`mt-2 ${heading} text-[27px]`}>
-              {replyTo ? (
+              {lang === 'en' ? (
+                replyTo ? (
+                  <>
+                    Send <span className="text-[#ffd24d]">{replyTo}</span>
+                    <br />a Tết card back
+                  </>
+                ) : (
+                  <>
+                    Who is your
+                    <br />
+                    <span className="text-[#ffd24d]">Tết</span> card for?
+                  </>
+                )
+              ) : replyTo ? (
                 <>
                   Gửi lại <span className="text-[#ffd24d]">{replyTo}</span>
                   <br />
@@ -143,7 +163,9 @@ export function TetComposer({
               )}
             </h2>
             <p className="mt-2 text-sm font-medium text-[#f6c9c0]">
-              {replyTo ? `${replyTo} là gia đình, bạn bè hay đồng nghiệp? Mướp viết sẵn lời chúc hợp với từng người.` : 'Mướp viết sẵn lời chúc, bạn chỉ cần chọn người nhận.'}
+              {replyTo
+                ? tr(`${replyTo} là gia đình, bạn bè hay đồng nghiệp? Mướp viết sẵn lời chúc hợp với từng người.`, `Is ${replyTo} family, a friend or a coworker? Mướp has a wish ready for each.`)
+                : tr('Mướp viết sẵn lời chúc, bạn chỉ cần chọn người nhận.', 'Mướp has written the wishes. Just pick who it is for.')}
             </p>
           </div>
           <div className="grid grid-cols-2 gap-2.5">
@@ -156,16 +178,16 @@ export function TetComposer({
               >
                 <GroupIcon group={g.id} className="size-7 shrink-0" />
                 <span className="flex flex-col">
-                  <span className="text-[15px] font-extrabold">{g.label}</span>
-                  <span className="text-[12px] font-medium text-[#a5524a]">{g.hint}</span>
+                  <span className="text-[15px] font-extrabold">{lang === 'en' ? GROUP_EN[g.id].label : g.label}</span>
+                  <span className="text-[12px] font-medium text-[#a5524a]">{lang === 'en' ? GROUP_EN[g.id].hint : g.hint}</span>
                 </span>
               </button>
             ))}
           </div>
           {/* Nói trước kết quả: làm xong có link để gửi bạn bè, gửi qua đâu */}
           <p className="-mt-1 text-balance text-center text-[13px] font-medium leading-relaxed text-[#f6c9c0]">
-            Làm xong, bạn có một link thiệp để gửi bạn bè qua{' '}
-            <b className="font-bold text-[#ffe7b8]">Zalo, Messenger, Facebook, LinkedIn</b> hoặc <b className="font-bold text-[#ffe7b8]">email</b>.
+            {tr('Làm xong, bạn có một link thiệp để gửi bạn bè qua', 'You get a link to share on')}{' '}
+            <b className="font-bold text-[#ffe7b8]">Zalo, Messenger, Facebook, LinkedIn</b> {tr('hoặc', 'or')} <b className="font-bold text-[#ffe7b8]">email</b>.
           </p>
         </>
       )}
@@ -176,7 +198,7 @@ export function TetComposer({
             <button
               type="button"
               onClick={() => setStep('group')}
-              aria-label="Chọn lại người nhận"
+              aria-label={tr('Chọn lại người nhận', 'Pick someone else')}
               className={backBtn}
             >
               <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -184,7 +206,7 @@ export function TetComposer({
               </svg>
             </button>
             <h2 ref={headRef} tabIndex={-1} id={titleId} className={heading}>
-              Thiệp cho {TET_GROUPS.find((g) => g.id === group)?.label.toLowerCase()}
+              {lang === 'en' ? `A card for ${GROUP_EN[group].to}` : `Thiệp cho ${TET_GROUPS.find((g) => g.id === group)?.label.toLowerCase()}`}
             </h2>
           </div>
 
@@ -205,12 +227,12 @@ export function TetComposer({
             <svg viewBox="0 0 24 24" className="size-4 text-[#ffd877]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
             </svg>
-            Đổi câu
+            {tr('Đổi câu', 'Another wish')}
           </button>
 
           <fieldset>
-            <legend className="mb-2 text-[13px] font-bold text-[#ffe7b8]">Cảnh thiệp</legend>
-            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Cảnh thiệp">
+            <legend className="mb-2 text-[13px] font-bold text-[#ffe7b8]">{tr('Cảnh thiệp', 'Scene')}</legend>
+            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={tr('Cảnh thiệp', 'Scene')}>
               {TET_THEMES.map((t) => {
                 const on = t.id === theme.id
                 return (
@@ -227,7 +249,7 @@ export function TetComposer({
                     className={`flex min-h-[58px] flex-col items-start justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-left text-[12.5px] font-bold leading-tight transition ${chip} ${on ? 'border-[#ffd877] bg-[#fff3da] text-[#7a1218] shadow-[0_3px_0_#d9a441]' : 'border-[#f2c14e]/35 bg-black/15 text-[#fff4dc] hover:border-[#f2c14e]/80'}`}
                   >
                     <span aria-hidden className="size-4 shrink-0 border border-[#5a0c10]/40" style={{background: `linear-gradient(135deg, ${t.bg} 50%, ${t.btn} 50%)`}} />
-                    <span className="line-clamp-2">{t.name}</span>
+                    <span className="line-clamp-2">{lang === 'en' ? THEME_EN[t.id].name : t.name}</span>
                   </button>
                 )
               })}
@@ -235,12 +257,12 @@ export function TetComposer({
           </fieldset>
 
           <label className="flex flex-col gap-2">
-            <span className="text-[13px] font-bold text-[#ffe7b8]">Tên bạn (hiện ở cuối thiệp)</span>
+            <span className="text-[13px] font-bold text-[#ffe7b8]">{tr('Tên bạn (hiện ở cuối thiệp)', 'Your name (shown on the card)')}</span>
             <input
               value={name}
               onChange={(e) => setName(Array.from(e.target.value).slice(0, NAME_MAX).join(''))}
               maxLength={NAME_MAX * 2}
-              placeholder="Ví dụ: Lan"
+              placeholder={tr('Ví dụ: Lan', 'For example: Lan')}
               autoComplete="given-name"
               enterKeyHint="send"
               onKeyDown={(e) => e.key === 'Enter' && send()}
@@ -256,7 +278,7 @@ export function TetComposer({
             onClick={send}
             className={`h-14 rounded-[18px] text-[16px] ${tetGoldBtn}`}
           >
-            Gửi thiệp
+            {tr('Gửi thiệp', 'Send card')}
           </button>
         </>
       )}
@@ -267,7 +289,7 @@ export function TetComposer({
             <button
               type="button"
               onClick={() => setStep('compose')}
-              aria-label="Sửa thiệp"
+              aria-label={tr('Sửa thiệp', 'Edit the card')}
               className={backBtn}
             >
               <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -276,9 +298,9 @@ export function TetComposer({
             </button>
             <div>
               <h2 ref={headRef} tabIndex={-1} id={titleId} className={heading}>
-                Thiệp đã sẵn sàng
+                {tr('Thiệp đã sẵn sàng', 'Your card is ready')}
               </h2>
-              <p className="text-sm font-medium text-[#f6c9c0]">Xem lại tên rồi gửi cho bạn bè nhé.</p>
+              <p className="text-sm font-medium text-[#f6c9c0]">{tr('Xem lại tên rồi gửi cho bạn bè nhé.', 'Check your name, then send it.')}</p>
             </div>
           </div>
 
@@ -290,18 +312,18 @@ export function TetComposer({
           {signed && !editName ? (
             <div className="-mt-1 flex items-center justify-between gap-3 rounded-xl border border-[#f2c14e]/45 bg-black/20 py-1 pl-3.5 pr-1">
               <p className="min-w-0 truncate text-[14px] font-medium text-[#f6c9c0]">
-                Ký tên: <b className="font-extrabold text-[#fff4dc]">{signed}</b>
+                {tr('Ký tên', 'Signed')}: <b className="font-extrabold text-[#fff4dc]">{signed}</b>
               </p>
               <button type="button" onClick={() => setEditName(true)} className={`flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-bold text-[#ffd877] hover:bg-black/20 ${chip}`}>
                 <svg viewBox="0 0 24 24" aria-hidden className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />
                 </svg>
-                Sửa
+                {tr('Sửa', 'Edit')}
               </button>
             </div>
           ) : (
             <label className="-mt-1 flex flex-col gap-1.5">
-              <span className="text-[13px] font-bold text-[#ffe7b8]">Ký tên {!signed && <span className="font-medium text-[#f6c9c0]">· để bạn bè biết thiệp của ai</span>}</span>
+              <span className="text-[13px] font-bold text-[#ffe7b8]">{tr('Ký tên', 'Your name')} {!signed && <span className="font-medium text-[#f6c9c0]">· {tr('để bạn bè biết thiệp của ai', 'so they know who it is from')}</span>}</span>
               <input
                 value={name}
                 onChange={(e) => setName(Array.from(e.target.value).slice(0, NAME_MAX).join(''))}
@@ -309,7 +331,7 @@ export function TetComposer({
                 onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
                 autoFocus={editName && !!signed}
                 maxLength={NAME_MAX * 2}
-                placeholder="Tên bạn, ví dụ: Lan"
+                placeholder={tr('Tên bạn, ví dụ: Lan', 'For example: Lan')}
                 autoComplete="given-name"
                 enterKeyHint="done"
                 className="h-12 rounded-xl border-2 border-[#ffd877] bg-[#fff3da] px-4 text-[15px] font-semibold text-[#7a1218] placeholder:font-medium placeholder:text-[#b9796a] focus:outline-none focus:ring-2 focus:ring-[#ffd877]/50"
@@ -327,11 +349,11 @@ export function TetComposer({
             }}
             onAnother={() => setStep('group')}
           />
-          <p className="-mt-2 text-center text-[12px] font-medium text-[#f6c9c0]">Bạn bè bấm link là mở thiệp, không cần cài app hay đăng nhập.</p>
+          <p className="-mt-2 text-center text-[12px] font-medium text-[#f6c9c0]">{tr('Bạn bè bấm link là mở thiệp, không cần cài app hay đăng nhập.', 'One tap on the link opens the card. No app, no sign-in.')}</p>
           {after}
           {onEnterCafe && (
             <button type="button" onClick={onEnterCafe} className={`-mt-1 self-center rounded-md px-1 py-2 text-sm font-bold text-[#ffd877] underline-offset-4 hover:underline ${chip}`}>
-              Vào quán nghe nhạc →
+              {tr('Vào quán nghe nhạc →', 'Just the café and the music →')}
             </button>
           )}
         </>

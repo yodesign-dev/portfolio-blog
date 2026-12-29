@@ -4,13 +4,17 @@
 // Cùng kiểu với Có gì mới (Changelog.tsx): điện thoại trượt từ dưới lên, máy tính là thẻ giữa màn.
 // Đóng ngăn là đang ngồi trong quán, nhạc quán vẫn chạy.
 import {useEffect, useLayoutEffect, useRef} from 'react'
+import {trackEvent} from '@/lib/analytics'
+import type {Lang} from '../i18n'
+import {TetLangProvider} from './lang'
 import {type TetFrom} from './TetComposer'
 import {TetHub, type TetDoor} from './TetHub'
 import {isTopModal, TetBlossoms, TetGarland, tetFocus, tetPanel} from './TetFrame'
 
 // Trang mở thiệp cũng dùng ngăn này (nút "Gửi thiệp ngay"): truyền replyTo + onEnterCafe, bọc trong lớp fixed
 // door: cửa mở sẵn (mặc định màn chọn hai cửa; /lixi → thiệp, /que → quẻ)
-export function TetSheet({open, onClose, from, door, replyTo, onEnterCafe}: {open: boolean; onClose: () => void; from: TetFrom; door?: TetDoor; replyTo?: string; onEnterCafe?: () => void}) {
+// lang, onLang: nút EN / VI nằm ngay trên ngăn vì nút của quán bị ngăn che. Thiệp gửi đi theo ngôn ngữ đang chọn
+export function TetSheet({lang, onLang, open, onClose, from, door, replyTo, onEnterCafe}: {lang: Lang; onLang: (l: Lang) => void; open: boolean; onClose: () => void; from: TetFrom; door?: TetDoor; replyTo?: string; onEnterCafe?: () => void}) {
   const closeRef = useRef<HTMLButtonElement>(null)
   const rootRef = useRef<HTMLElement>(null)
   // Đóng ngăn thì trả focus về nút đã mở nó. Nút đó biến mất (ô ở màn chào, mục trong Thực đơn) thì về
@@ -56,6 +60,7 @@ export function TetSheet({open, onClose, from, door, replyTo, onEnterCafe}: {ope
 
   return (
     <section
+      lang={lang}
       ref={rootRef}
       role="dialog"
       aria-modal="true"
@@ -81,12 +86,31 @@ export function TetSheet({open, onClose, from, door, replyTo, onEnterCafe}: {ope
     >
       <TetGarland reserveRight />
       <TetBlossoms />
-      <div className="relative flex justify-end px-4 pt-4 pb-3">
+      <div className="relative flex items-center justify-end gap-2 px-4 pt-4 pb-3">
+        <div role="group" aria-label={lang === 'en' ? 'Language' : 'Ngôn ngữ'} className="flex h-9 items-center gap-0.5 rounded-xl border border-[#f2c14e]/50 bg-black/20 p-0.5">
+          {(['en', 'vi'] as const).map((l) => (
+            <button
+              key={l}
+              type="button"
+              lang={l}
+              aria-label={l === 'en' ? 'English' : 'Tiếng Việt'}
+              aria-pressed={lang === l}
+              onClick={() => {
+                if (l === lang) return
+                onLang(l)
+                trackEvent({name: 'Chill Lang', props: {lang: l}})
+              }}
+              className={`relative h-full min-w-9 rounded-[9px] px-2 text-[12px] font-extrabold uppercase tracking-[0.08em] transition before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] ${lang === l ? 'bg-[#ffd877] text-[#5a1206]' : 'text-[#fff4dc]/80 hover:text-[#fff4dc]'} ${tetFocus}`}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
         <button
           ref={closeRef}
           type="button"
           onClick={onClose}
-          aria-label="Đóng"
+          aria-label={lang === 'en' ? 'Close' : 'Đóng'}
           className={`flex h-9 w-9 items-center justify-center rounded-xl border border-[#f2c14e]/50 bg-black/20 text-[#fff4dc] transition hover:bg-black/30 ${tetFocus}`}
         >
           <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
@@ -96,7 +120,11 @@ export function TetSheet({open, onClose, from, door, replyTo, onEnterCafe}: {ope
       </div>
       <div className="relative min-h-40 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6">
         {/* Mở lại là bắt đầu lại từ cửa đã chọn */}
-        {open && <TetHub from={from} door={door} titleId="chill-tet-title" replyTo={replyTo} onEnterCafe={onEnterCafe} />}
+        {open && (
+          <TetLangProvider value={lang}>
+            <TetHub from={from} door={door} titleId="chill-tet-title" replyTo={replyTo} onEnterCafe={onEnterCafe} />
+          </TetLangProvider>
+        )}
       </div>
     </section>
   )

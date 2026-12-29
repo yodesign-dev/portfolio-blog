@@ -10,11 +10,13 @@ import dynamic from 'next/dynamic'
 import {useRouter} from 'next/navigation'
 import {useEffect, useId, useRef, useState} from 'react'
 import {trackEvent} from '@/lib/analytics'
+import {setLang, type Lang} from '../i18n'
 import {TetButton, TetCard} from './TetCard'
 import {locIndexFor} from './loc'
 import {TetFortune} from './TetFortune'
 import {CARD_MUSIC, cardMusic, pauseWhenHidden, setSoundOff, soundOff} from './sound'
 import {TetBlossoms, TetGarland, tetFont, tetGoldBtn} from './TetFrame'
+import {TetLangProvider, useTr} from './lang'
 import {themeById, type TetThemeId} from './themes'
 import {wishById} from './wishes'
 
@@ -136,7 +138,21 @@ function TearEnvelope({onTear, className = ''}: {onTear: () => void; className?:
 }
 
 // Mảnh giấy lộc: giấy kem viền vàng, nghiêng nhẹ như tờ giấy kẹp, đọc được trên mọi theme
-export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | null; themeId: TetThemeId | null; name: string; tetOn: boolean}) {
+type ReceiverProps = {wishId: string | null; themeId: TetThemeId | null; name: string; lang: Lang; tetOn: boolean}
+
+// Cả trang theo ngôn ngữ của thiệp (người gửi chọn), không theo máy người nhận
+export function TetReceiver(props: ReceiverProps) {
+  return (
+    <TetLangProvider value={props.lang}>
+      <Receiver {...props} />
+    </TetLangProvider>
+  )
+}
+
+function Receiver({wishId, themeId, name, lang, tetOn}: ReceiverProps) {
+  const tr = useTr()
+  // Ngăn trả lời mở bằng ngôn ngữ của thiệp; người nhận bấm EN / VI thì đổi và quán cũng nhớ
+  const [replyLang, setReplyLang] = useState(lang)
   const router = useRouter()
   const wish = wishById(wishId)
   const theme = themeById(themeId)
@@ -183,12 +199,12 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
 
   if (!wish || !theme) {
     return (
-      <main className={`${tetFont.className} ${PAGE_BG} flex min-h-dvh flex-col items-center justify-center gap-5 px-6 text-center text-[#fff4dc]`}>
+      <main lang={lang} className={`${tetFont.className} ${PAGE_BG} flex min-h-dvh flex-col items-center justify-center gap-5 px-6 text-center text-[#fff4dc]`}>
         <Envelope className="w-20 opacity-60" />
-        <h1 className="text-xl font-extrabold">Link thiệp này bị hỏng</h1>
-        <p className="max-w-xs text-sm font-medium text-[#f6c9c0]">Có thể link bị cắt mất một đoạn khi gửi. Nhờ người gửi gửi lại nhé.</p>
+        <h1 className="text-xl font-extrabold">{tr('Link thiệp này bị hỏng', 'This card link is broken')}</h1>
+        <p className="max-w-xs text-sm font-medium text-[#f6c9c0]">{tr('Có thể link bị cắt mất một đoạn khi gửi. Nhờ người gửi gửi lại nhé.', 'Part of it may have been cut off. Ask the sender to send it again.')}</p>
         <button type="button" onClick={() => router.push('/chill?ref=thiep')} className={`h-12 rounded-[14px] px-6 ${tetGoldBtn}`}>
-          Vào quán Lofi Pixel Cafe
+          {tr('Vào quán Lofi Pixel Cafe', 'Visit Lofi Pixel Cafe')}
         </button>
       </main>
     )
@@ -243,8 +259,8 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
       type="button"
       onClick={toggleSound}
       aria-pressed={musicOn}
-      aria-label={musicOn ? 'Tắt nhạc' : `Bật nhạc: ${CARD_MUSIC.title}, nhạc của quán Lofi Pixel Cafe`}
-      title={musicOn ? `Đang phát: ${CARD_MUSIC.title} · Lofi Pixel Cafe` : 'Bật nhạc'}
+      aria-label={musicOn ? tr('Tắt nhạc', 'Turn music off') : tr(`Bật nhạc: ${CARD_MUSIC.title}, nhạc của quán Lofi Pixel Cafe`, `Play music: ${CARD_MUSIC.title}, from Lofi Pixel Cafe`)}
+      title={musicOn ? `${tr('Đang phát', 'Now playing')}: ${CARD_MUSIC.title} · Lofi Pixel Cafe` : tr('Bật nhạc', 'Play music')}
       className="absolute right-3 top-3 z-10 flex h-10 items-center gap-1.5 rounded-full border border-white/25 bg-black/45 px-2.5 text-[11.5px] font-bold text-white backdrop-blur-sm transition before:absolute before:-inset-1 before:content-[''] hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd877]"
     >
       <svg viewBox="0 0 24 24" aria-hidden className="size-[17px] shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -260,7 +276,7 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
   )
 
   return (
-    <main className={`${tetFont.className} ${PAGE_BG} relative flex h-dvh justify-center overflow-hidden sm:items-center sm:py-6 [@media(orientation:landscape)_and_(max-height:520px)]:py-2.5`}>
+    <main lang={lang} className={`${tetFont.className} ${PAGE_BG} relative flex h-dvh justify-center overflow-hidden sm:items-center sm:py-6 [@media(orientation:landscape)_and_(max-height:520px)]:py-2.5`}>
       <style>{`
         @keyframes tet-in{from{opacity:0;transform:translateY(24px) scale(.96)}to{opacity:1;transform:none}}
         @keyframes tet-out{to{opacity:0;transform:translateY(-40px) scale(.9)}}
@@ -282,33 +298,33 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
           />
           <div className="contents [@media(orientation:landscape)_and_(max-height:520px)]:flex [@media(orientation:landscape)_and_(max-height:520px)]:flex-col [@media(orientation:landscape)_and_(max-height:520px)]:items-start [@media(orientation:landscape)_and_(max-height:520px)]:gap-4">
           <div className="flex flex-col gap-2">
-            <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-[#ffd877]">Mướp chúc Tết</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-[#ffd877]">{tr('Mướp chúc Tết', 'Happy Tết from Mướp')}</p>
             <h1 className="text-balance text-[28px] [@media(orientation:landscape)_and_(max-height:520px)]:text-[24px] font-black leading-tight text-[#fff4dc] [text-shadow:0_3px_0_#5a0c10]">
               {isGroup ? (
                 name ? (
                   <>
-                    Cả nhóm có thiệp Tết
+                    {tr('Cả nhóm có thiệp Tết', 'A Tết card for all of you')}
                     <br />
-                    từ <span className="text-[#ffd24d]">{name}</span>
+                    {tr('từ', 'from')} <span className="text-[#ffd24d]">{name}</span>
                   </>
                 ) : (
-                  'Cả nhóm có một thiệp Tết'
+                  tr('Cả nhóm có một thiệp Tết', 'A Tết card for all of you')
                 )
               ) : name ? (
                 <>
-                  Bạn có thiệp Tết
+                  {tr('Bạn có thiệp Tết', 'A Tết card for you')}
                   <br />
-                  từ <span className="text-[#ffd24d]">{name}</span>
+                  {tr('từ', 'from')} <span className="text-[#ffd24d]">{name}</span>
                 </>
               ) : (
-                'Bạn có một thiệp Tết'
+                tr('Bạn có một thiệp Tết', 'A Tết card for you')
               )}
             </h1>
-            <p className="text-[15px] font-semibold text-[#f6c9c0]">{isGroup ? 'Mỗi người xin thầy Mướp một quẻ riêng' : 'Bên trong có quẻ đầu năm của thầy Mướp'}</p>
+            <p className="text-balance text-[15px] font-semibold text-[#f6c9c0]">{isGroup ? tr('Mỗi người xin thầy Mướp một quẻ riêng', 'Everyone draws their own fortune from Master Mướp') : tr('Bên trong có quẻ đầu năm của thầy Mướp', 'With a New Year fortune from Master Mướp inside')}</p>
           </div>
           <p aria-hidden className="-mt-3 flex items-center gap-2 [@media(orientation:landscape)_and_(max-height:520px)]:mt-0 text-[13px] font-semibold text-[#f6c9c0]">
             <span className="motion-safe:animate-[tet-nudge_1.6s_ease-in-out_infinite]">⟵</span>
-            Vuốt ngang để xé bao
+            {tr('Vuốt ngang để xé bao', 'Swipe across to tear it open')}
             <span className="motion-safe:animate-[tet-nudge_1.6s_ease-in-out_infinite_reverse]">⟶</span>
           </p>
           <button
@@ -320,7 +336,7 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
             autoFocus
             className={`h-16 w-full max-w-xs rounded-[18px] text-[18px] [@media(orientation:landscape)_and_(max-height:520px)]:h-13 ${tetGoldBtn}`}
           >
-            Mở thiệp
+            {tr('Mở thiệp', 'Open the card')}
           </button>
           </div>
         </section>
@@ -344,7 +360,11 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
           footer={
             // Một nút, chữ trên nút là lời mời (thiệp vừa một màn hình nên bỏ dòng hỏi phía trên). Hết mùa (Studio tắt) thì mời ghé quán
             <TetButton theme={theme} onClick={reply} className="truncate px-4">
-              {tetOn ? (name ? `🧧 Gửi lại thiệp cho ${name}` : '🧧 Gửi thiệp Tết cho bạn bè') : 'Ghé quán Lofi Pixel Cafe nghe nhạc'}
+              {tetOn
+                ? name
+                  ? tr(`🧧 Gửi lại thiệp cho ${name}`, `🧧 Send one back to ${name}`)
+                  : tr('🧧 Gửi thiệp Tết cho bạn bè', '🧧 Send a Tết card to friends')
+                : tr('Ghé quán Lofi Pixel Cafe nghe nhạc', 'Visit Lofi Pixel Cafe for music')}
             </TetButton>
           }
         />
@@ -359,7 +379,13 @@ export function TetReceiver({wishId, themeId, name, tetOn}: {wishId: string | nu
             onClick={() => setReplyOpen(false)}
             className={`absolute inset-0 bg-black/55 transition-opacity duration-300 ${replyOpen ? 'opacity-100' : 'opacity-0'}`}
           />
-          <TetSheet open={replyOpen} onClose={() => setReplyOpen(false)} from="link" replyTo={name || undefined} onEnterCafe={enterCafe} />
+          <TetSheet
+            lang={replyLang}
+            onLang={(l) => {
+              setReplyLang(l)
+              setLang(l)
+            }}
+            open={replyOpen} onClose={() => setReplyOpen(false)} from="link" replyTo={name || undefined} onEnterCafe={enterCafe} />
         </div>
       )}
     </main>

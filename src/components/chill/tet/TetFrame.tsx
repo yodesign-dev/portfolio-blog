@@ -82,7 +82,7 @@ export function TetGarland({reserveRight = false}: {reserveRight?: boolean}) {
     ['86%', 12, 3],
   ]
   return (
-    <div aria-hidden className={`pointer-events-none absolute left-0 top-0 h-12 ${reserveRight ? 'right-16' : 'right-0'}`}>
+    <div aria-hidden className={`pointer-events-none absolute left-0 top-0 h-12 ${reserveRight ? 'right-[9.5rem]' : 'right-0'}`}>
       <style>{'@keyframes tet-lantern{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}'}</style>
       {/* Dây: vàng kim, chấm ô như sợi chỉ */}
       <div className="absolute inset-x-4 top-2 h-[2px] bg-[repeating-linear-gradient(90deg,#f2c14e_0_4px,transparent_4px_6px)] opacity-70" />

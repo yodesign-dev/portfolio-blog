@@ -3,6 +3,8 @@
 // chữ co giãn theo bề rộng thẻ (container query).
 import {Lora} from 'next/font/google'
 import type {ReactNode} from 'react'
+import {THEME_EN, wishText} from './en'
+import {useTetLang, useTr} from './lang'
 import {TetScene} from './TetScene'
 import type {TetTheme} from './themes'
 import type {TetWish} from './wishes'
@@ -34,14 +36,17 @@ const FIT_CSS = `
 }
 `
 
-// 2 câu chơi chữ năm Dê: in đậm "dê dàng" để người đọc thấy là cố ý (cau-chuc.md)
+// Câu chơi chữ năm Dê: in đậm "dê dàng" (tiếng Anh: "G.O.A.T.") để người đọc thấy là cố ý (cau-chuc.md)
+const PUN = /(dê dàng|G\.O\.A\.T\.)/
+const isPun = (p: string) => p === 'dê dàng' || p === 'G.O.A.T.'
+
 function WishText({text, reveal, step}: {text: string; reveal: boolean; step: number}) {
-  const parts = text.split(/(dê dàng)/)
-  if (!reveal) return parts.map((p, i) => (p === 'dê dàng' ? <strong key={i} className="font-semibold not-italic tracking-tight">dê dàng</strong> : p))
+  const parts = text.split(PUN)
+  if (!reveal) return parts.map((p, i) => (isPun(p) ? <strong key={i} className="font-semibold not-italic tracking-tight">{p}</strong> : p))
   // Tách thành từng chữ (cụm "dê dàng" giữ nguyên một khối), giữ dấu cách giữa các chữ để vẫn xuống dòng tự nhiên
   const words: {w: string; bold: boolean}[] = []
   parts.forEach((p) => {
-    if (p === 'dê dàng') words.push({w: p, bold: true})
+    if (isPun(p)) words.push({w: p, bold: true})
     else p.split(/\s+/).filter(Boolean).forEach((w) => words.push({w, bold: false}))
   })
   return words.map(({w, bold}, i) => (
@@ -85,24 +90,27 @@ export function TetCard({
   className?: string
 }) {
   // Cả câu hiện trong khoảng 1.6 s, mỗi chữ cách nhau tối đa 0.08 s
-  const n = wordCount(wish.text) + 2
+  const lang = useTetLang()
+  const tr = useTr()
+  const text = wishText(wish, lang)
+  const n = wordCount(text) + 2
   const step = Math.min(0.08, 1.6 / n)
   const after = START + n * step + 0.25
   return (
     <article
       className={`flex flex-col overflow-hidden [container-type:inline-size] ${fit ? 'tet-fit' : ''} ${className}`}
       style={{background: theme.bg, color: theme.fg}}
-      aria-label="Thiệp Tết"
+      aria-label={tr('Thiệp Tết', 'Tết card')}
     >
       {reveal && <style>{REVEAL_CSS}</style>}
       {fit && <style>{FIT_CSS}</style>}
       <div className={`px-[7cqw] ${fit ? 'tet-fit-head shrink-0 pt-[min(8cqw,4.5dvh)] [container-type:inline-size]' : 'pt-[8cqw]'}`}>
         <p className={`flex items-center gap-2 text-[max(10px,3cqw)] font-semibold uppercase tracking-[0.22em] ${reveal ? 'tet-rise' : ''}`} style={{color: theme.eb, ...(reveal ? {animationDelay: '0.25s'} : {})}}>
           <i aria-hidden className="inline-block size-1.5" style={{background: theme.dot}} />
-          {theme.eyebrow}
+          {lang === 'en' ? THEME_EN[theme.id].eyebrow : theme.eyebrow}
         </p>
         <p className={`${lora.className} text-pretty italic leading-[1.42] ${fit ? 'mt-[min(3.5cqw,2dvh)] text-[clamp(14px,min(6.3cqw,3.15dvh),24px)]' : 'mt-[3.5cqw] text-[clamp(15px,6.3cqw,24px)]'}`}>
-          {reveal ? <WishText text={`“${wish.text}”`} reveal step={step} /> : <>“<WishText text={wish.text} reveal={false} step={0} />”</>}
+          {reveal ? <WishText text={`“${text}”`} reveal step={step} /> : <>“<WishText text={text} reveal={false} step={0} />”</>}
         </p>
       </div>
       <TetScene theme={theme} still={still} className={`mx-[4cqw] flex-1 ${fit ? 'tet-fit-scene mt-[min(5cqw,2.5dvh)] min-h-[110px]' : 'mt-[5cqw] min-h-[52cqw]'}`}>
@@ -114,14 +122,14 @@ export function TetCard({
           <span className="max-w-[70%] shrink-0 truncate">
             {name ? (
               <>
-                Từ <b className="font-semibold">{name}</b>
+                {tr('Từ', 'From')} <b className="font-semibold">{name}</b>
               </>
             ) : (
-              <span className="opacity-60">Từ …</span>
+              <span className="opacity-60">{tr('Từ', 'From')} …</span>
             )}
           </span>
           <span className="min-w-0 truncate text-right text-[max(11px,3.3cqw)]" style={{color: theme.eb}}>
-            Mướp chúc Tết · Lofi Pixel Cafe
+            {tr('Mướp chúc Tết', 'Happy Tết')} · Lofi Pixel Cafe
           </span>
         </div>
         {slip && (

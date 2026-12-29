@@ -1,5 +1,6 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import {useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {ChillAudio, type Ambience} from './audio'
@@ -32,7 +33,6 @@ import {MIN_FULL_PHIN, type BrewControls, type BrewInfo} from './BrewDesk'
 import {Welcome} from './Welcome'
 import {type TetFrom} from './tet/TetComposer'
 import type {TetDoor} from './tet/TetHub'
-import {TetSheet} from './tet/TetSheet'
 import {SeatToggle} from './SeatToggle'
 import {onRadioKey} from './radio-keys'
 import {AddTrackButton, MusicChooser, MusicPicker, notifyBrew, useBrewMusic} from './BrewMusic'
@@ -65,6 +65,9 @@ import {PostcardAlbum, PostcardDialog, TripOffer, TripStrip} from './TripPostcar
 import {cohortHit, cohortVisit} from './cohort'
 import {COHORT_STAY_MINUTES} from './cohort-shared'
 import {TRIP_PHINS_DEFAULT, backLabel, canOffer, collectTrip, declineTrip, forceBack, loadSeen, loadTrip, markPlaceSeen, pickPlace, sendTrip, souvenirFor, tripMode, tripModeNow, type Postcard, type TripState} from './trip'
+
+// Ngăn thiệp Tết + xin quẻ (lời chúc, quẻ hai thứ tiếng): chỉ tải trong mùa Tết (tetFlag)
+const TetSheet = dynamic(() => import('./tet/TetSheet').then((m) => m.TetSheet), {ssr: false})
 
 const PREFS_KEY = 'chill:prefs'
 // Đã từng bấm vào mèo → thôi hiện bong bóng gợi ý
@@ -4247,7 +4250,7 @@ export function ChillRoom({
   }, [guide, guideVisible])
   // Điện thoại: nhóm "Khác" trong thực đơn — thay cho các nút đã rút khỏi màn hình
   const menuMore: {id: string; icon: string; label: string; dot?: boolean; run: () => void}[] = [
-    ...(tetFlag ? [{id: 'tet', icon: '🧧', label: 'Mướp chúc Tết', run: () => openTet('menu')}] : []),
+    ...(tetFlag ? [{id: 'tet', icon: '🧧', label: t.room.tetCardFull, run: () => openTet('menu')}] : []),
     {
       id: 'share',
       icon: '↗',
@@ -5412,11 +5415,11 @@ export function ChillRoom({
               data-tet-entry
               aria-haspopup="dialog"
               aria-expanded={tetOpen}
-              title="Mướp chúc Tết"
+              title={t.room.tetCardFull}
               className="flex h-9 items-center gap-1.5 rounded-md border border-[#e8b27d]/60 bg-[#7c161d]/80 px-2.5 text-xs font-semibold text-[#fff1d6] backdrop-blur transition hover:bg-[#9a1d25] focus-visible:outline-2 focus-visible:outline-[#e8b27d] touch:h-11"
             >
               <span aria-hidden>🧧</span>
-              <span className="max-sm:sr-only">Thiệp Tết</span>
+              <span className="max-sm:sr-only">{t.room.tetCard}</span>
             </button>
           )}
           {/* Điện thoại: tên điểm đến nằm hàng riêng dưới hàng nút (chỗ bên trái hẹp); từ sm
@@ -6219,7 +6222,7 @@ export function ChillRoom({
         }}
       />
 
-      {tetFlag && <TetSheet open={tetOpen} onClose={() => setTetOpen(false)} from={tetFrom} door={tetDoor} />}
+      {tetFlag && <TetSheet lang={lang} onLang={setLang} open={tetOpen} onClose={() => setTetOpen(false)} from={tetFrom} door={tetDoor} />}
 
       <Changelog
         open={updatesOpen}
