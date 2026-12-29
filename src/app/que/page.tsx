@@ -13,7 +13,8 @@ type Props = {searchParams: Promise<{ref?: string | string[]}>}
 
 const TITLE = 'Thầy Mướp phán quẻ đầu năm Đinh Mùi'
 const DESCRIPTION = 'Lắc ống quẻ, xem tuổi, sao chiếu mệnh, màu và số hợp năm 2027. Cho vui, miễn phí, không cần cài app. Lofi Pixel Cafe.'
-const IMAGE = {url: '/chill/tet/og.jpg', width: 1200, height: 630}
+// Ảnh riêng của cửa xin quẻ: og.jpg là ảnh "Bạn có một thiệp Tết", chỉ dùng cho /lixi và /chill/thiep
+const IMAGE = {url: '/chill/tet/og-que.jpg', width: 1200, height: 630}
 
 export const metadata: Metadata = {
   // absolute: không gắn " · Bin Nguyen" của mẫu tiêu đề chung (giống ảnh xem trước của thiệp)
