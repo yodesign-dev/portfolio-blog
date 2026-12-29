@@ -20,6 +20,7 @@
 
 import {useEffect, useEffectEvent, useRef, useState, type ReactNode} from 'react'
 import {createPortal} from 'react-dom'
+import {useBackClose} from './back-close'
 import {msPerMinute} from './FocusTidy'
 import {trackEvent} from '@/lib/analytics'
 import {useT} from './i18n'
@@ -406,6 +407,7 @@ export function Focus({
   }
 
   useEffect(() => onOpenChange(open), [open, onOpenChange])
+  useBackClose(open, close)
   // Đóng từ listener của document: luôn dùng close mới nhất (close đọc lite)
   const closeFromOutside = useEffectEvent(() => close())
   useEffect(() => {

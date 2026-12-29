@@ -34,6 +34,7 @@ import {Welcome} from './Welcome'
 import {type TetFrom} from './tet/TetComposer'
 import type {TetDoor} from './tet/TetHub'
 import {SeatToggle} from './SeatToggle'
+import {useBackClose} from './back-close'
 import {onRadioKey} from './radio-keys'
 import {AddTrackButton, MusicChooser, MusicPicker, notifyBrew, useBrewMusic} from './BrewMusic'
 import {addSkip, loadQueue, loadRecent, loadSkips, pushRecent, saveQueue, suggestQueue, totalSeconds, type MusicQueue} from './playlist'
@@ -176,6 +177,10 @@ const PAN_HINT_MS = 8000
 const CAT_GREET_DELAY_MS = 2500
 // Không đụng chuột/phím bao lâu thì giấu giao diện
 const IDLE_MS = 3500
+// Điện thoại xoay ngang: nút nằm đè lên cảnh nên vẫn giấu, nhưng cho lâu hơn vì phải chạm mới gọi lại được
+const IDLE_LOW_MS = 6000
+// Lần chạm đánh thức giao diện: các nút vừa hiện chưa nhận chạm cho tới khi cú chạm đó xong hẳn
+const WAKE_TAP_MS = 350
 // Màn thấp nằm ngang (biến thể Tailwind `lowland:` trong globals.css): thanh nhạc 1 hàng cao 58 px,
 // cách đáy 8 px, lề 2 bên 12 px. Mèo (+ cần câu) thò xuống dưới mép trên thanh thì thanh né sang bên
 // rộng hơn; bên đó hẹp hơn LOW_DOCK_MIN (không đủ chỗ cho các nút + tên bài) thì thanh ở giữa như cũ
@@ -533,6 +538,8 @@ export function ChillRoom({
   const soundRef = useRef<'none' | 'ok' | 'failed'>('none')
   const readyAt = useRef(0)
   const [canPan, setCanPan] = useState(false)
+  // Màn dọc: thanh trên và thanh nhạc nằm ở hai dải trống ngoài cảnh → để yên cũng không giấu
+  const [upright, setUpright] = useState(false)
   const [panSeen, setPanSeen] = useState(true)
   const [panHint, setPanHint] = useState(false)
   // Thẻ khách quen + đồng hồ phin
@@ -1203,6 +1210,7 @@ export function ChillRoom({
       }
       setCatBox(toBox(scene.catHitBox))
       setLowView(window.matchMedia(LOWLAND_QUERY).matches ? {w: cw, h: ch} : null)
+      setUpright(portrait)
       const tripHit = scene.tripHitBox
       setTripBox(tripHit ? toBox(tripHit) : null)
       setToyBox(toBox(scene.toyPropBox))
@@ -4053,20 +4061,56 @@ export function ChillRoom({
   const [fullscreen, setFullscreen] = useState(false)
   const [canFullscreen, setCanFullscreen] = useState(false)
   const idleTimer = useRef<number | undefined>(undefined)
+  // Đang trong cú chạm đánh thức giao diện (WAKE_TAP_MS)
+  const [waking, setWaking] = useState(false)
 
-  // Không đụng chuột/phím một lúc → giấu dock, thanh trên và con trỏ (như YouTube)
+  // Nút Back của điện thoại đóng bảng đang mở (back-close.ts). Bảng phin, bàn nhóm, thiệp tự lo trong file của nó
+  useBackClose(panelOpen, () => setPanelOpen(false))
+  useBackClose(menuOpen, () => setMenuOpen(false))
+  useBackClose(volumeOpen, () => setVolumeOpen(false))
+  useBackClose(sleepOpen, () => setSleepOpen(false))
+  useBackClose(drinkOpen, () => setDrinkOpen(false))
+  useBackClose(wishOpen, () => setWishOpen(false))
+  useBackClose(todayOpen, () => setTodayOpen(false))
+  useBackClose(chatOpen, () => setChatOpen(false))
+  useBackClose(boardOpen, () => setBoardOpen(false))
+  useBackClose(updatesOpen, () => setUpdatesOpen(false))
+  useBackClose(diaryOpen, () => setDiaryOpen(false))
+  useBackClose(shelfOpen, () => setShelfOpen(false))
+  useBackClose(zenList, () => setZenList(false))
+  useBackClose(postcard !== null, closePostcard)
+
+  // Không đụng chuột/phím một lúc → giấu dock, thanh trên và con trỏ (như YouTube). Màn dọc thì chỉ mờ đi
   useEffect(() => {
-    const wake = () => {
+    let asleep = false
+    let wakeTimer: number | undefined
+    const wake = (e?: Event) => {
+      // Chạm đầu tiên lúc nút đang ẩn chỉ để gọi nút lên: không thì ngón tay trúng nút không nhìn thấy
+      if (asleep && e?.type === 'pointerdown' && (e as PointerEvent).pointerType !== 'mouse') setWaking(true)
+      asleep = false
       setIdle(false)
       window.clearTimeout(idleTimer.current)
-      idleTimer.current = window.setTimeout(() => setIdle(true), IDLE_MS)
+      idleTimer.current = window.setTimeout(() => {
+        asleep = true
+        setIdle(true)
+      }, window.matchMedia(LOWLAND_QUERY).matches ? IDLE_LOW_MS : IDLE_MS)
+    }
+    // click tới ngay sau pointerup, nên chờ thêm một nhịp rồi mới cho các nút nhận chạm
+    const awake = () => {
+      window.clearTimeout(wakeTimer)
+      wakeTimer = window.setTimeout(() => setWaking(false), WAKE_TAP_MS)
     }
     const events = ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const
     events.forEach((e) => window.addEventListener(e, wake, {passive: true}))
+    window.addEventListener('pointerup', awake)
+    window.addEventListener('pointercancel', awake)
     wake()
     return () => {
       events.forEach((e) => window.removeEventListener(e, wake))
+      window.removeEventListener('pointerup', awake)
+      window.removeEventListener('pointercancel', awake)
       window.clearTimeout(idleTimer.current)
+      window.clearTimeout(wakeTimer)
     }
   }, [])
 
@@ -4209,9 +4253,11 @@ export function ChillRoom({
   const progress = duration ? Math.min(1, position / duration) : 0
   const stationLabel = queueLabel ?? stationNameOf(playingStation, lang)
   const hideUi = idle && started && !panelOpen && !volumeOpen && !sleepOpen && !sleepNudge && !showHintTip && !wishOpen && !todayOpen && !chatOpen && !boardOpen && !updatesOpen && !diaryOpen && !shelfOpen && !updatesToast && !focusOpen && !drinkOpen && !menuOpen && !(guideHold && activeGuide) && !hovering
+  // hideUi = khách để yên (nhãn, lấp lánh trong cảnh lui đi). Thanh trên và thanh nhạc chỉ giấu hẳn khi nằm đè lên cảnh
+  const barsHidden = hideUi && !upright
   // Chỉ tính là đã mời khi khách thật sự thấy: dải đang hiện và khách đang ở tab này
   const listenSeen = useRef(false)
-  const tripStripSeen = tripStripShown && !listenSent && !hideUi ? tripStripPlace : null
+  const tripStripSeen = tripStripShown && !listenSent && !barsHidden ? tripStripPlace : null
   useEffect(() => {
     if (!tripStripSeen || listenSeen.current) return
     const seen = () => {
@@ -4599,9 +4645,9 @@ export function ChillRoom({
       </li>
     )
   }
-  const fade = `transition-opacity duration-700 ${hideUi || !entered ? 'pointer-events-none opacity-0' : 'opacity-100'}`
+  const fade = `transition-opacity duration-700 ${barsHidden || !entered ? 'pointer-events-none opacity-0' : `${waking && !upright ? 'pointer-events-none' : ''} ${hideUi ? 'opacity-85' : 'opacity-100'}`}`
   // Đang pha phin: thanh trên lui xuống, rê chuột là rõ lại
-  const topFade = brewing && !hideUi && entered && !hovering && !focusOpen && !menuOpen ? 'opacity-60 transition-opacity duration-700 focus-within:opacity-100' : fade
+  const topFade = brewing && !barsHidden && !(waking && !upright) && entered && !hovering && !focusOpen && !menuOpen ? 'opacity-60 transition-opacity duration-700 focus-within:opacity-100' : fade
   // Hàng nhạc trong tấm đồng hồ: như thanh nhạc, gọn hơn
   const brewMusic = (
     <div className="flex items-center gap-2 sm:gap-3">
@@ -4768,7 +4814,7 @@ export function ChillRoom({
       {zen && (
         <div
           className={`absolute right-3 top-3 z-40 flex flex-col items-end gap-2 transition-opacity duration-500 sm:right-5 sm:top-5 ${
-            idle && !zenTip && !zenList ? 'pointer-events-none opacity-0' : 'opacity-100'
+            idle && !zenTip && !zenList ? 'pointer-events-none opacity-0' : waking ? 'pointer-events-none opacity-100' : 'opacity-100'
           }`}
         >
           <ZenToggle on onToggle={toggleZen} floating />

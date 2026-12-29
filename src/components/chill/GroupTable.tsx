@@ -6,6 +6,7 @@ import {PixelIcon, TOKEN_CLASS, TokenChip, TokenLabel, TokenNewDot} from './pixe
 import {trackEvent} from '@/lib/analytics'
 import {CHARACTERS, SEATS, arrangeFriends, type TableMember} from './table-view'
 import {tServer, useLang, useT} from './i18n'
+import {useBackClose} from './back-close'
 import type {Seat} from './themes'
 
 // Bàn nhóm (thử nghiệm) — phía quầy cửa sổ: nút "Mời bạn" trên thanh trên,
@@ -234,6 +235,7 @@ export function GroupTable({
   const {seated, rest} = arrangeFriends(members)
   useEffect(() => onTable?.(tableId ? members : null), [tableId, members, onTable])
 
+  useBackClose(open, () => setOpen(false))
   // Đóng menu khi bấm ra ngoài / Esc
   useEffect(() => {
     if (!open) return
@@ -440,6 +442,7 @@ function CharacterPicker({
   const [character, setCharacter] = useState(() => initialCharacter ?? Math.floor(Math.random() * CHARACTERS.length))
   const [error, setError] = useState('')
 
+  useBackClose(true, onClose)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     document.addEventListener('keydown', onKey)

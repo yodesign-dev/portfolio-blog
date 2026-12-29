@@ -29,6 +29,7 @@ import {
   type MusicSource,
   type SessionMix,
 } from './playlist'
+import {useBackClose} from './back-close'
 import {STATIONS, stationName, stationOf, type StationId, type Track} from './tracks'
 
 const SHOWN_SUGGESTIONS = 4
@@ -452,6 +453,7 @@ export function MusicPicker({api, tracks, playingId, onPreview}: {api: BrewMusic
   const hidden = list.ids.length - found.length
   const totalMin = Math.round(totalSeconds(list.ids, byId) / 60)
   const close = () => api.setPickerOpen(false)
+  useBackClose(true, close)
 
   useEffect(() => {
     // Bắt Esc trước để không đóng luôn bảng phin phía sau

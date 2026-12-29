@@ -6,6 +6,7 @@
 import {useEffect, useLayoutEffect, useRef} from 'react'
 import {trackEvent} from '@/lib/analytics'
 import type {Lang} from '../i18n'
+import {useBackClose} from '../back-close'
 import {TetLangProvider} from './lang'
 import {type TetFrom} from './TetComposer'
 import {TetHub, type TetDoor} from './TetHub'
@@ -47,6 +48,7 @@ export function TetSheet({lang, onLang, open, onClose, from, door, replyTo, onEn
   // Esc: listener gắn 1 lần mỗi lần mở (onClose đọc qua ref). Gắn lại theo onClose (hàm mới mỗi lần
   // quán vẽ lại) thì Esc đầu tiên sau lúc giao diện tự ẩn bị nuốt: phím đánh thức giao diện → quán vẽ
   // lại ngay giữa lúc phát sự kiện → listener cũ bị gỡ trước khi tới lượt
+  useBackClose(open, onClose)
   const close = useRef(onClose)
   useEffect(() => {
     close.current = onClose

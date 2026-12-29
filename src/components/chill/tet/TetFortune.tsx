@@ -13,6 +13,7 @@ import Image from 'next/image'
 import {useEffect, useId, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode, type Ref} from 'react'
 import {createPortal} from 'react-dom'
 import {CHI_EN, CHOT_EN, fortuneEn, locText, tuoiMenhEn} from './en'
+import {useBackClose} from '../back-close'
 import {useTetLang, useTr} from './lang'
 import {cleanName, NAME_MAX} from './link'
 import {drawLocIndex, LOC_ICONS, LOC_TILE, locGiai, LOCS, locSource, tierLabel, type LocTier} from './loc'
@@ -637,6 +638,7 @@ function Ritual({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  useBackClose(true, onDone)
   // Tờ giấy đã mở: đưa tiêu điểm vào, Esc để đóng
   const done = useRef(onDone)
   useEffect(() => {
@@ -925,6 +927,7 @@ function KhoeLoc({src, color, label, onDone}: {src: string; color: string; label
   const tr = useTr()
   const file = useRef<File | null>(null)
   const [preview, setPreview] = useState(false)
+  useBackClose(preview, () => setPreview(false))
   // Esc đóng ảnh (chỉ ảnh, tờ giấy bên dưới còn nguyên)
   const previewRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -1131,6 +1134,7 @@ export function TetFortune({
     }
   }
 
+  useBackClose(sheet === 'form', () => setSheet(null))
   // Esc đóng ô nhập (lúc đang gieo thì không)
   useEffect(() => {
     if (sheet !== 'form') return

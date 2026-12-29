@@ -19,6 +19,7 @@
 import {Be_Vietnam_Pro, Fraunces, Playpen_Sans} from 'next/font/google'
 import {useEffect, useRef, useState} from 'react'
 import {trackEvent} from '@/lib/analytics'
+import {useBackClose} from './back-close'
 import {setLang, useLang, useT, type Lang} from './i18n'
 
 // Không preload: chỉ tải khi thiệp sắp hiện (loadCardArt)
@@ -134,6 +135,7 @@ export function GreetingCard({id, onClose, onPlay}: {id: CardId; onClose: () => 
     trackEvent({name: 'Chill Card', props: {card: id, action: 'close'}})
     onClose()
   }
+  useBackClose(true, close)
   const flip = () => {
     if (!back) trackEvent({name: 'Chill Card', props: {card: id, action: 'read'}})
     setBack(!back)
