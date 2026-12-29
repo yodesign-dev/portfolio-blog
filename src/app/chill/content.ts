@@ -3,7 +3,7 @@ import {NEW_TRACK_DAYS, STATIONS, TRACKS, stationOf, type StationId, type Track}
 import {sanityFetch} from '@/sanity/lib/fetch'
 import type {ChillUpdate} from '@/components/chill/Changelog'
 import type {NeonSign} from '@/components/chill/facade'
-import {ALL_LAYERS, NOEL_2026, TET_2027, activeSeason, type Season, type SeasonLayers, type SeasonMoment} from '@/components/chill/season'
+import {ALL_LAYERS, NOEL_2026, TET_2027, activeSeason, tetCardState, type Season, type TetCardState, type SeasonLayers, type SeasonMoment} from '@/components/chill/season'
 import {isLiveUrl, type ChillLive} from '@/components/chill/live'
 
 // Nội dung của /chill và /chill/embed: nhạc, điểm đến, nhật ký thay đổi.
@@ -346,21 +346,30 @@ export async function getChillContent(revalidate: number) {
   const catTalkOn = content.catTalkOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_CATTALK === '1')
   // Hỏi "Phin này thế nào?" trong tổng kết phin, một chạm là có mẩu trong sổ. Máy dev: CHILL_DEV_PHINMOOD=1
   const phinMoodOn = content.phinMoodOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_PHINMOOD === '1')
-  // Mướp chúc Tết: nút 🧧 trong quán + tab trên màn chào. Công tắc ở Studio › Sự kiện. Máy dev: CHILL_DEV_TET=1
-  const tetCardOn = content.tetCardOpen === true || tetDev()
+  // Mướp chúc Tết: nút 🧧 trong quán + tab trên màn chào. Công tắc ở Studio › Sự kiện, ngày mở / đóng theo
+  // mùa Tết (Chill · Mùa). Đây là trạng thái lúc dựng trang, máy khách tự so giờ lại. Máy dev: CHILL_DEV_TET=1
+  const tetCard: TetCardState = tetDev() ? 'always' : tetCardState(content.tetCardOpen === true, seasons, now)
   // Thiệp của Mướp (Giáng sinh, năm mới), ngày hiện ở GreetingCard.tsx. Máy dev: CHILL_DEV_GREET=1
   const greetCardOn = content.greetCardOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_GREET === '1')
   // Phòng Về quê ăn Tết trong bảng chọn phòng. Máy dev: CHILL_DEV_TETROOM=1
   const tetRoomOn = content.tetRoomOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_TETROOM === '1')
   // Huy hiệu LIVE: công tắc tổng + lịch trong "Chill · Live". Xem trước bằng ?live=1 hoặc ?live=soon
   const lives: ChillLive[] = content.liveOpen === true ? (content.lives ?? []).filter((l) => isLiveUrl(l.url)) : []
-  return {lives, seasons, tracks, destinations, updates, shelfOn, playCountsOn, questOn, catToyOn, seatPickOn, streetMotionOn, stringLightsOn, sketchOn, miniPlayerOn, facadeOn, highlandOn, xomFxOn, marketOn, sleepTimerOn, realTimeOn, favOn, musicPixelOn, stationGridOn, brewDeskOn, welcomeObOn, compactOn, focusLiteOn, focusTidyOn, donateNudgeOn, tripOn, tripPhins, catTalkOn, phinMoodOn, tetCardOn, tetRoomOn, greetCardOn}
+  return {lives, seasons, tracks, destinations, updates, shelfOn, playCountsOn, questOn, catToyOn, seatPickOn, streetMotionOn, stringLightsOn, sketchOn, miniPlayerOn, facadeOn, highlandOn, xomFxOn, marketOn, sleepTimerOn, realTimeOn, favOn, musicPixelOn, stationGridOn, brewDeskOn, welcomeObOn, compactOn, focusLiteOn, focusTidyOn, donateNudgeOn, tripOn, tripPhins, catTalkOn, phinMoodOn, tetCard, tetRoomOn, greetCardOn}
 }
 
 const tetDev = () => process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_TET === '1'
 
-// Trang mở thiệp /chill/thiep chỉ cần biết mùa thiệp còn mở không (nút "Gửi lại một thiệp" hay "Vào quán")
+// /que, /lixi, /chill/thiep chỉ cần biết phần Tết đang mở không: công tắc bật VÀ đang trong mùa Tết.
+// Trang dựng lại mỗi lượt vào nên giờ luôn mới; chỉ dữ liệu Studio là giữ `revalidate` giây
 export async function getTetCardOn(revalidate: number): Promise<boolean> {
-  const open = await sanityFetch<boolean | null>({query: `*[_id == "chillSettings"][0].tetCardOpen`, revalidate}).catch(() => null)
-  return open === true || tetDev()
+  const d = await sanityFetch<{tetCardOpen?: boolean | null; seasonsOpen?: boolean | null; seasons?: {pack: 'tet'; start: string; end: string}[] | null}>({
+    query: `{
+      "tetCardOpen": *[_id == "chillSettings"][0].tetCardOpen,
+      "seasonsOpen": *[_id == "chillSettings"][0].seasonsOpen,
+      "seasons": *[_type == "chillSeason" && enabled == true && pack == "tet" && defined(start) && defined(end) && defined(key.current)]{pack, start, end}
+    }`,
+    revalidate,
+  }).catch(() => null)
+  return tetDev() || tetCardState(d?.tetCardOpen === true, d?.seasonsOpen === true ? (d.seasons ?? []) : [], Date.now()) === 'open'
 }

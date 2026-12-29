@@ -27,7 +27,7 @@ import {Shelf} from './ShelfBook'
 import {useChillApp, useInstall} from './install'
 import {MIX_CHANNELS, MIX_PRESETS, SILENT, parseMix, presetOf, sceneMix, type Mix, type MixChannel, type MixPreset} from './mix'
 import {addItem, loadShelf, markSeen, pickGift, toggleShown, type ShelfState} from './shelf'
-import {TREE_MAX, activeSeason, loadSeasonPref, loadTree, momentOn, readSeasonPreview, saveSeasonPref, saveTree, tetMoment, type Season, type SeasonPref} from './season'
+import {TREE_MAX, activeSeason, loadSeasonPref, loadTree, momentOn, readSeasonPreview, saveSeasonPref, saveTree, tetMoment, type Season, type SeasonPref, type TetCardState} from './season'
 import {Focus} from './Focus'
 import {MIN_FULL_PHIN, type BrewControls, type BrewInfo} from './BrewDesk'
 import {Welcome} from './Welcome'
@@ -307,7 +307,7 @@ export function ChillRoom({
   musicPixelOn = false,
   stationGridOn = false,
   phinMoodOn = false,
-  tetCardOn = false,
+  tetCard = 'off',
   greetCardOn = false,
   tetRoomOn = false,
   brewDeskOn = false,
@@ -377,7 +377,7 @@ export function ChillRoom({
   phinMoodOn?: boolean
   // Mướp chúc Tết (thiệp Tết, xem tet/): Studio "Chill · Cài đặt" › Sự kiện, mặc định tắt.
   // ?tet=1 bật thử và mở sẵn phần soạn thiệp (nút "Gửi lại một thiệp" ở trang mở thiệp dẫn về đây), ?tet=0 tắt
-  tetCardOn?: boolean
+  tetCard?: TetCardState
   // Thiệp của Mướp: dialog chúc Giáng sinh / năm mới lúc khách vào quán (Studio "Chill · Cài đặt" › Sự
   // kiện), mặc định tắt. ?card=noel / ?card=newyear xem thử, ?card=0 tắt. Xem GreetingCard.tsx
   greetCardOn?: boolean
@@ -891,8 +891,8 @@ export function ChillRoom({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- đọc URL sau khi hydrate
     setPixelFlag(param ? param === '1' : musicPixelOn)
   }, [musicPixelOn])
-  // Lấy luôn công tắc Studio từ máy chủ để 2 ô Tết trên màn chào có ngay khi trang hiện (không nhảy bố cục); ?tet= đè sau
-  const [tetFlag, setTetFlag] = useState(tetCardOn)
+  // ?tet= đè công tắc và lịch (null = theo Studio, xem tetFlag ở phần theme theo mùa)
+  const [tetForce, setTetForce] = useState<boolean | null>(null)
   const [tetOpen, setTetOpen] = useState(false)
   const [tetFrom, setTetFrom] = useState<TetFrom>('topbar')
   // Cửa mở sẵn của ngăn Tết: màn chọn hai cửa (🧧, Thực đơn), thiệp (/lixi, trả lời thiệp), quẻ (/que)
@@ -900,7 +900,7 @@ export function ChillRoom({
   useEffect(() => {
     const param = new URLSearchParams(window.location.search).get('tet')
     /* eslint-disable react-hooks/set-state-in-effect -- đọc URL sau khi hydrate */
-    setTetFlag(param ? param === '1' || param === 'que' : tetCardOn)
+    if (param) setTetForce(param === '1' || param === 'que')
     // ?tet=1: link /lixi hoặc "Gửi thiệp ngay" từ thiệp nhận được → mở sẵn phần soạn thiệp
     // ?tet=que: link /que (ảnh Khoe quẻ) → mở sẵn cửa Xin quẻ
     if (param === '1' || param === 'que') {
@@ -916,7 +916,7 @@ export function ChillRoom({
       window.history.replaceState(window.history.state, '', url)
     }
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [tetCardOn])
+  }, [])
   const [phinMoodFlag, setPhinMoodFlag] = useState(false)
   useEffect(() => {
     const param = new URLSearchParams(window.location.search).get('phinmood')
@@ -1372,6 +1372,9 @@ export function ChillRoom({
   // Mỗi gói chỉ bật lớp của mình: Noel (tuyết, cây thông…) / Tết (pháo hoa, lì xì, Phòng Tết)
   const noelSeason = season?.pack === 'noel' ? season : null
   const tetSeason = season?.pack === 'tet' ? season : null
+  // Mướp chúc Tết mở theo mùa Tết, không phụ thuộc khách có tắt trang trí. Trước khi máy khách so giờ
+  // (seasonNow = 0) lấy trạng thái máy chủ, để 2 ô Tết trên màn chào có ngay khi trang hiện (không nhảy bố cục)
+  const tetFlag = tetForce ?? (tetCard === 'always' || (tetCard !== 'off' && (seasonNow ? !!tetSeason : tetCard === 'open')))
   const tetNow = tetSeason ? tetMoment(tetSeason, seasonNow) : null
   const tetFx = seasonOn && seasonPref !== 'quiet' && tetSeason?.layers.fireworks ? (tetNow?.fireworks ?? null) : null
 
@@ -6284,7 +6287,8 @@ export function ChillRoom({
         }}
       />
 
-      {tetFlag && (
+      {/* Hết mùa lúc khách đang soạn dở: giữ ngăn tới khi khách tự đóng */}
+      {(tetFlag || tetOpen) && (
         <TetSheet
           lang={lang}
           onLang={setLang}

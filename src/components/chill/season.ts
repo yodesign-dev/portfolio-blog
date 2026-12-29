@@ -84,6 +84,15 @@ export function activeSeason(seasons: Season[], now: number) {
   return seasons.find((s) => Date.parse(s.start) <= now && now < Date.parse(s.end)) ?? null
 }
 
+// Mướp chúc Tết (Xin quẻ + Gửi thiệp) mở theo mùa Tết trong Studio, công tắc tetCardOpen để cho phép / tắt gấp.
+// off: công tắc tắt · wait: đã bật, chưa tới (hoặc đã qua) mùa · open: đang trong mùa · always: máy dev, bỏ qua lịch
+export type TetCardState = 'off' | 'wait' | 'open' | 'always'
+
+export function tetCardState(allowed: boolean, seasons: Pick<Season, 'pack' | 'start' | 'end'>[], now: number): 'off' | 'wait' | 'open' {
+  if (!allowed) return 'off'
+  return seasons.some((s) => s.pack === 'tet' && Date.parse(s.start) <= now && now < Date.parse(s.end)) ? 'open' : 'wait'
+}
+
 export const momentOn = (season: Season, kind: SeasonMomentKind, now: number) =>
   season.moments.some((m) => m.kind === kind && Date.parse(m.start) <= now && now < Date.parse(m.end))
 
