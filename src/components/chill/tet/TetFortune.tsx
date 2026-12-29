@@ -62,6 +62,11 @@ function store(key: string, value: unknown) {
 
 const CREAM = 'rounded-[10px] bg-[#fff3da] text-[#7a1218] shadow-[0_4px_0_#d9a441,0_14px_24px_-14px_rgba(0,0,0,0.7)]'
 const LABEL = 'block text-[max(10px,2.7cqw)] font-extrabold uppercase tracking-[0.2em] text-[#b3262c]'
+// Chữ trên tờ quẻ (29/12): nội dung nâu đậm, nét vừa để tách khỏi nhãn đỏ; chỉ câu quẻ, câu chốt và nhãn in đậm.
+// Cỡ px cố định, nhỏ nhất 12px. Hàng quẻ thu gọn trên thiệp vẫn dùng LABEL và màu của CREAM
+const INK = 'text-[#3b1710]'
+const SUB = 'text-[#7a4a3a]'
+const PAPER_LABEL = 'text-[12px] font-bold uppercase tracking-[0.1em] text-[#b3262c]'
 
 // Mảnh giấy quẻ. Bậc: Bình an giữ như cũ; Cát ghi thêm chữ; Đại cát giấy viền vàng + vệt sáng lướt qua.
 // Câu có nguồn (18/12): nhãn ghi loại (Tục ngữ / Kiều); full (tờ giấy cuộn) hiện đủ câu, dòng nguồn và lời giải của sách
@@ -86,20 +91,20 @@ function LocSlip({i, className = '', trail, full = false}: {i: number; className
         <Pixels rows={[...LOC_ICONS[loc.icon]]} className="block size-[max(30px,8.6cqw)]" />
       </span>
       <p className="min-w-0 flex-1">
-        <span className={`${LABEL} ${dai ? '!text-[#a8650a]' : ''}`}>
+        <span className={`${full ? `block ${PAPER_LABEL}` : LABEL} ${dai ? '!text-[#8a5200]' : ''}`}>
           {tr('Quẻ số', 'Fortune no.')} {i + 1} · {tierLabel(loc.tier, lang)}
           {kind && !full && ` · ${kind}`}
         </span>
-        <span className={`${full ? '' : 'line-clamp-2'} block whitespace-pre-line text-pretty text-[max(14px,4cqw)] font-bold leading-snug`}>{locText(i, lang)}</span>
+        <span className={`${full ? `text-[17px] ${INK}` : 'line-clamp-2 text-[max(14px,4cqw)]'} block whitespace-pre-line text-pretty font-bold leading-snug`}>{locText(i, lang)}</span>
         {goc && (
-          <span lang="vi" className="mt-[0.8cqw] block whitespace-pre-line text-pretty text-[max(12px,3.4cqw)] font-semibold italic leading-snug">
+          <span lang="vi" className={`mt-[0.8cqw] block whitespace-pre-line text-pretty text-[15px] font-medium italic leading-snug ${INK}`}>
             {goc}
           </span>
         )}
-        {full && source && <span className="mt-[0.8cqw] block text-[max(11px,3cqw)] font-semibold text-[#a5524a]">{source}</span>}
+        {full && source && <span className={`mt-[0.8cqw] block text-[13px] font-medium ${SUB}`}>{source}</span>}
         {giai && (
-          <span className="mt-[1.2cqw] block border-t border-dashed border-[#d9a441] pt-[1.2cqw] text-pretty text-[max(12px,3.3cqw)] font-medium leading-snug [@media(max-height:360px)]:hidden">
-            <span className="font-extrabold">Sách giải:</span> {giai}
+          <span className={`mt-[1.2cqw] block border-t border-dashed border-[#d9a441] pt-[1.2cqw] text-pretty text-[15px] font-medium leading-[1.45] ${INK} [@media(max-height:360px)]:hidden`}>
+            <span className="font-bold">Sách giải:</span> {giai}
           </span>
         )}
       </p>
@@ -208,22 +213,22 @@ function ChotCard({chot, tier, className = ''}: {chot: Chot; tier: LocTier; clas
   return (
     <section aria-label={tr('Thầy chốt', 'In short')} className={`rounded-xl border border-[#d9a441] bg-[#fbe6bd] px-[3.2cqw] py-[2.4cqw] ${className}`}>
       <p className="flex items-center justify-between gap-2">
-        <span className={LABEL}>{tr('Thầy chốt', 'In short')}</span>
-        <span className="rounded-full bg-[#b3262c] px-2 py-px text-[max(10px,2.7cqw)] font-extrabold text-[#fff4dc]">{lang === 'en' ? tierLabel(tier, lang) : `Quẻ ${tierLabel(tier, lang)}`}</span>
+        <span className={PAPER_LABEL}>{tr('Thầy chốt', 'In short')}</span>
+        <span className="rounded-full bg-[#b3262c] px-2 py-px text-[12px] font-bold text-[#fff4dc]">{lang === 'en' ? tierLabel(tier, lang) : `Quẻ ${tierLabel(tier, lang)}`}</span>
       </p>
-      <p className="mt-0.5 text-pretty text-[max(14px,3.9cqw)] font-black leading-snug">{chot.head}</p>
-      <ul className="mt-[1.4cqw] flex flex-col gap-[0.8cqw] text-[max(12.5px,3.4cqw)] font-semibold leading-snug">
+      <p className={`mt-0.5 text-pretty text-[16px] font-bold leading-snug ${INK}`}>{chot.head}</p>
+      <ul className={`mt-[1.4cqw] flex flex-col gap-[0.8cqw] text-[15px] font-medium leading-[1.45] ${INK}`}>
         <li>
-          <b className="font-extrabold text-[#2f6b3a]">{tr('Được', 'Good')}: </b>
+          <b className="font-bold text-[#2f6b3a]">{tr('Được', 'Good')}: </b>
           {chot.duoc}
         </li>
         <li>
-          <b className="font-extrabold text-[#b3262c]">{tr('Tránh', 'Avoid')}: </b>
+          <b className="font-bold text-[#b3262c]">{tr('Tránh', 'Avoid')}: </b>
           {chot.tranh}
         </li>
         {chot.mung1 && (
           <li>
-            <b className="font-extrabold text-[#a8650a]">Mùng 1: </b>
+            <b className="font-bold text-[#8a5200]">Mùng 1: </b>
             {chot.mung1}
           </li>
         )}
@@ -243,8 +248,8 @@ const LASO_TABS: [vi: string, en: string][] = [
 function Row({k, children}: {k: ReactNode; children: ReactNode}) {
   return (
     <div className="border-t border-[#e8c99a] pt-[1.6cqw] first:border-t-0 first:pt-0">
-      <dt className="text-[max(11px,3cqw)] font-extrabold uppercase tracking-[0.08em] text-[#b3262c]">{k}</dt>
-      <dd className="font-semibold">{children}</dd>
+      <dt className={PAPER_LABEL}>{k}</dt>
+      <dd className={`font-medium ${INK}`}>{children}</dd>
     </div>
   )
 }
@@ -252,16 +257,16 @@ function Row({k, children}: {k: ReactNode; children: ReactNode}) {
 function Stars({n}: {n: number}) {
   const tr = useTr()
   return (
-    <span role="img" aria-label={tr(`${n} trên 5 sao`, `${n} out of 5 stars`)} className="ml-2 whitespace-nowrap text-[max(13px,3.6cqw)] tracking-[0.08em]">
-      <span className="text-[#e0a526]">{'★'.repeat(n)}</span>
-      <span className="text-[#ecd3a6]">{'★'.repeat(5 - n)}</span>
+    <span role="img" aria-label={tr(`${n} trên 5 sao`, `${n} out of 5 stars`)} className="ml-2 whitespace-nowrap text-[14px] tracking-[0.08em]">
+      <span className="text-[#b87400]">{'★'.repeat(n)}</span>
+      <span className="text-[#d8bd8f]">{'★'.repeat(5 - n)}</span>
     </span>
   )
 }
 
 function Verdict({ok}: {ok: boolean}) {
   return (
-    <span className={`ml-2 rounded-full px-2 py-px align-[1px] text-[max(10px,2.7cqw)] font-extrabold normal-case tracking-normal ${ok ? 'bg-[#2f7d4a]/15 text-[#2f6b3a]' : 'bg-[#b3262c]/12 text-[#b3262c]'}`}>
+    <span className={`ml-2 rounded-full px-2 py-px align-[1px] text-[12px] font-bold normal-case tracking-normal ${ok ? 'bg-[#2f7d4a]/15 text-[#2f6b3a]' : 'bg-[#b3262c]/12 text-[#b3262c]'}`}>
       {ok ? 'Hợp' : 'Xem kỹ'}
     </span>
   )
@@ -280,8 +285,8 @@ function LaSoTabs({i, fortune, name, onForget, className = '', style}: {i: numbe
   const f = lang === 'en' ? fortuneEn(fortune) : fortune
   return (
     <div className={`flex flex-col ${className}`} style={style}>
-      <p className="mt-0.5 text-center text-[max(17px,4.8cqw)] font-black leading-tight">{name ? `${tr('Cho', 'For')} ${name}` : tr('Lá số đầu năm của bạn', 'Your New Year reading')}</p>
-      <p className="text-center text-[max(12px,3.4cqw)] font-semibold text-[#a5524a]">
+      <p className={`mt-0.5 text-center text-[18px] font-extrabold leading-tight ${INK}`}>{name ? `${tr('Cho', 'For')} ${name}` : tr('Lá số đầu năm của bạn', 'Your New Year reading')}</p>
+      <p className={`text-center text-[14px] font-medium ${SUB}`}>
         {lang === 'en' ? tuoiMenhEn(f) : `Tuổi ${f.canChi} · mệnh ${f.napAm}`}
       </p>
       <div
@@ -307,7 +312,7 @@ function LaSoTabs({i, fortune, name, onForget, className = '', style}: {i: numbe
             aria-controls={`${uid}-p`}
             tabIndex={tab === n ? 0 : -1}
             onClick={() => pick(n)}
-            className={`min-h-9 rounded-lg px-1 text-[max(13px,3.5cqw)] font-extrabold transition ${tab === n ? 'bg-[#b3262c] text-[#fff4dc] shadow-[0_2px_0_#7a1218]' : 'text-[#a5524a] hover:bg-[#fff3da]/60'}`}
+            className={`min-h-9 rounded-lg px-1 text-[14px] font-bold transition ${tab === n ? 'bg-[#b3262c] text-[#fff4dc] shadow-[0_2px_0_#7a1218]' : 'text-[#7a3b2e] hover:bg-[#fff3da]/60'}`}
           >
             {tr(vi, en)}
           </button>
@@ -318,7 +323,7 @@ function LaSoTabs({i, fortune, name, onForget, className = '', style}: {i: numbe
         id={`${uid}-p`}
         aria-labelledby={`${uid}-t${tab}`}
         tabIndex={0}
-        className="tet-laso-panel mt-[2.4cqw] text-[max(13px,3.6cqw)] leading-snug outline-none"
+        className="tet-laso-panel mt-[2.4cqw] text-[15px] leading-[1.45] outline-none"
       >
         {tab === 0 && <ChotCard chot={chotOf(f, LOCS[i], lang === 'en' ? CHOT_EN : undefined)} tier={LOCS[i].tier} className="mb-[2.4cqw]" />}
         <dl className="flex flex-col gap-[1.8cqw]">
@@ -390,7 +395,7 @@ function LaSoTabs({i, fortune, name, onForget, className = '', style}: {i: numbe
               </>
             )}
           </dl>
-          <p className="mt-[2.4cqw] text-[max(11px,3cqw)] font-medium text-[#a5524a]">
+          <p className={`mt-[2.4cqw] text-[13px] font-medium leading-snug ${SUB}`}>
             {tr('Mướp phán cho vui. Tuổi bạn nhập chỉ nằm trên máy này.', 'All in good fun. Your birthday stays on this device.')}{' '}
             <button type="button" onClick={onForget} className="font-bold underline underline-offset-2">
               {tr('Xoá thông tin của tôi', 'Delete my info')}
@@ -817,7 +822,7 @@ function LaSoTabs({i, fortune, name, onForget, className = '', style}: {i: numbe
                       <LocSlip i={i} full />
                     </div>
                     {note && (
-                      <p className="tet-line tet-p-note mt-[3cqw] text-center text-[max(12px,3.3cqw)] font-semibold text-[#a5524a]" style={{animationDelay: '0.6s'}}>
+                      <p className={`tet-line tet-p-note mt-[3cqw] text-center text-[13px] font-medium ${SUB}`} style={{animationDelay: '0.6s'}}>
                         {note}
                       </p>
                     )}
@@ -829,7 +834,7 @@ function LaSoTabs({i, fortune, name, onForget, className = '', style}: {i: numbe
                       </div>
                     )}
                     {!fortune && onAskTuvi && (
-                      <button type="button" onClick={onAskTuvi} className="tet-line tet-p-ask mt-[2cqw] block min-h-11 w-full text-center text-[max(13px,3.6cqw)] font-bold text-[#a5524a] underline underline-offset-4" style={{animationDelay: '0.85s'}}>
+                      <button type="button" onClick={onAskTuvi} className="tet-line tet-p-ask mt-[2cqw] block min-h-11 w-full text-center text-[14px] font-bold text-[#7a3b2e] underline underline-offset-4" style={{animationDelay: '0.85s'}}>
                         {tr('Nhờ thầy Mướp xem tuổi', 'Ask Master Mướp about my year')}
                       </button>
                     )}
@@ -1104,10 +1109,9 @@ const FORTUNE_CSS = `
 .tet-paper>h2{grid-column:1/-1;font-size:12px!important;line-height:1.2!important}
 .tet-rod{display:none!important}
 .tet-p-slip{grid-column:1;grid-row:2;container-type:inline-size;margin-top:8px!important}
-.tet-p-note{grid-column:1;grid-row:3;font-size:12px!important;margin-top:8px!important}
-.tet-p-ask{grid-column:1;grid-row:4;font-size:13px!important;margin-top:4px!important}
+.tet-p-note{grid-column:1;grid-row:3;margin-top:8px!important}
+.tet-p-ask{grid-column:1;grid-row:4;margin-top:4px!important}
 .tet-p-laso{grid-column:2;grid-row:2/span 4;container-type:inline-size;margin-top:8px!important}
-.tet-laso-panel{font-size:13px!important;line-height:1.35!important}
 }
 @media (prefers-reduced-motion:reduce){.tet-shine,.tet-pop-in,.tet-shake-hard,.tet-jiggle,.tet-glint,.tet-slide,.tet-laugh,.tet-fly,.tet-quake,.tet-flash,.tet-bop,.tet-spin,.tet-unroll,.tet-line,.tet-peek,.tet-stick-in,.tet-stamp,.tet-rays{animation:none}}
 `
