@@ -66,8 +66,10 @@ export function ChillEmbed({tracks, destinations, seasons = []}: {tracks: Track[
 
   // Theo lịch mùa nhưng chỉ có đèn và trang trí tĩnh: khung nhúng nằm trong trang của người khác
   useEffect(() => {
+    // Chỉ mùa Noel: mùa Tết không có đồ trang trí tĩnh cho khung nhúng, lấy nhầm là hiện tuyết và khăn Noel
+    const noelSeasons = seasons.filter((s) => s.pack === 'noel')
     const tick = () => {
-      const season = activeSeason(seasons, Date.now())
+      const season = activeSeason(noelSeasons, Date.now())
       sceneRef.current?.setNoel(season ? {layers: {...season.layers, snow: false, meteors: false, tree: false, shelf: false, seat: false, santa: false}, quiet: false, foam: false, shower: false, fast: false} : null)
     }
     const first = setTimeout(tick, 1500)
