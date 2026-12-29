@@ -173,6 +173,8 @@ const STAY_MINUTES = [5, 15, 30, 60]
 const PAN_SEEN_KEY = 'chill:pan-seen'
 const PAN_HINT_DELAY_MS = 1500
 const PAN_HINT_MS = 8000
+// Màn dọc: vào quán đứng ở người ngồi một lúc (700ms phóng cảnh + 1,5 giây) rồi tự lia sang mèo
+const CAT_PAN_DELAY_MS = 2200
 // Mèo chào khách quen sau khi vào quán bao lâu
 const CAT_GREET_DELAY_MS = 2500
 // Không đụng chuột/phím bao lâu thì giấu giao diện
@@ -3648,13 +3650,26 @@ export function ChillRoom({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (guide?.forced && guideBusy) setGuide(null)
   }, [guide, guideBusy])
-  // Màn dọc mặc định đứng ở phía người ngồi; mèo + phin thường nằm ngoài khung → lia cảnh tới
+  // Màn dọc chỉ thấy một phần quán; món đang mời có thể nằm ngoài khung → lia cảnh tới
   useEffect(() => {
     const scene = sceneRef.current
     if (!scene) return
     const hit = activeGuide === 'drink' ? scene.drinkHitBox : activeGuide === 'cat' ? scene.catHitBox : activeGuide === 'shelf' ? scene.shelfFirstSlotBox : null
     if (hit) panTo(hit)
   }, [activeGuide, panTo])
+  // Vào quán (hoặc đổi phòng) thì lia sang mèo rồi đứng đó, để khách thấy mèo mà không phải tự kéo tìm.
+  // Khách đã kéo, hoặc lời mời đã lia tới món khác → thôi. Mèo đi chơi xa, bàn nhóm, phòng có khung riêng
+  // (focusX, Phòng Tết) → đứng yên
+  const catHome = catTrip !== 'away'
+  useEffect(() => {
+    if (!entered || groupView || !catHome || themeById(theme).focusX !== undefined) return
+    const start = panRef.current
+    const id = window.setTimeout(() => {
+      const hit = sceneRef.current?.catHitBox
+      if (hit && Math.abs(panRef.current - start) < 0.02) panTo(hit)
+    }, CAT_PAN_DELAY_MS)
+    return () => window.clearTimeout(id)
+  }, [entered, groupView, catHome, theme, panTo])
   const pointAt = (step: GuideStep) => {
     setMenuOpen(false)
     setGuideMuted(false)
