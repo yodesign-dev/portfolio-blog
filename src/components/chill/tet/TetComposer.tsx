@@ -1,7 +1,7 @@
 'use client'
 
 // Soạn thiệp "Mướp chúc Tết" (khung xám G1–G3, duyệt 04/12/2026; bỏ giọng đọc 08/12):
-// G1 chọn 1 trong 5 nhóm → G2 một màn: câu ngẫu nhiên + "Đổi câu", 6 theme, ô tên, "Gửi thiệp"
+// G1 chọn 1 trong 6 nhóm → G2 một màn: câu ngẫu nhiên + ‹ Câu 3/11 › và danh sách câu, 6 theme, ô tên, "Xem lại thiệp"
 // → G3 gửi đi (phương án A, 09/12/2026): thiệp lớn + dòng ký tên, một nút "Gửi thiệp" (bảng chia sẻ
 //   của máy) trên điện thoại; máy tính là Zalo / Messenger / Facebook + "Chép link" (xem TetShare).
 // Dùng trong ngăn 🧧 (TetSheet: nút trên thanh, ô "Gửi thiệp" của màn chào, trang mở thiệp), qua cửa "Gửi thiệp Tết" của TetHub.
@@ -11,7 +11,7 @@ import {useEffect, useRef, useState, type ReactNode} from 'react'
 import {trackEvent} from '@/lib/analytics'
 import {useBackClose} from '../back-close'
 import {readDraft, saveDraft} from './draft'
-import {GROUP_EN, THEME_EN} from './en'
+import {GROUP_EN, THEME_EN, wishText} from './en'
 import {useTetLang, useTr} from './lang'
 import {cardLink, cleanName, NAME_MAX} from './link'
 import {TetCard} from './TetCard'
@@ -28,8 +28,9 @@ export type TetFrom = 'welcome' | 'topbar' | 'menu' | 'link' | 'lixi' | 'que' | 
 
 type Step = 'group' | 'compose' | 'send'
 
-function pickWish(group: TetGroup, not?: TetWish): TetWish {
-  const list = wishesOf(group).filter((w) => w.id !== not?.id)
+// Câu đầu tiên lấy ngẫu nhiên, sau đó khách lật từng câu bằng ‹ › hoặc mở cả danh sách
+function pickWish(group: TetGroup): TetWish {
+  const list = wishesOf(group)
   return list[Math.floor(Math.random() * list.length)]
 }
 
@@ -64,7 +65,13 @@ export function TetComposer({
   const [name, setName] = useState(draft?.name ?? '')
   // Đã gửi hoặc chép link: thiệp này xong, không còn là bản nháp cho tới khi sửa tiếp
   const [sent, setSent] = useState(false)
-  const [editName, setEditName] = useState(false)
+  // Mở lại thiệp dở ở bước gửi mà chưa có tên thì ô ký tên mở sẵn, như lúc bấm "Xem lại thiệp"
+  const [editName, setEditName] = useState(draft ? !draft.name : false)
+  const [listOpen, setListOpen] = useState(false)
+  // Đã nhắc ký tên một lần: bấm gửi lần nữa thì gửi luôn
+  const [nudged, setNudged] = useState(false)
+  const nameRef = useRef<HTMLInputElement>(null)
+  const cardRef = useRef<HTMLDivElement>(null)
   const headRef = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
@@ -103,7 +110,9 @@ export function TetComposer({
       setWish(pickWish(g))
       setTheme(defaultThemeFor(g))
       setSent(false)
+      setNudged(false)
     }
+    setListOpen(false)
     setStep('compose')
     track('group', {group: g})
   }
@@ -112,6 +121,17 @@ export function TetComposer({
     setName(Array.from(v).slice(0, NAME_MAX).join(''))
     setSent(false)
   }
+
+  // Lật câu trong nhóm: danh sách cố định nên lùi lại được câu vừa thích
+  const wishes = group ? wishesOf(group) : []
+  const at = wish ? wishes.findIndex((w) => w.id === wish.id) : 0
+  const chooseWish = (w: TetWish) => {
+    playSfx('paper')
+    setWish(w)
+    setSent(false)
+    track('shuffle', {group: w.group})
+  }
+  const turn = (by: 1 | -1) => chooseWish(wishes[(at + by + wishes.length) % wishes.length])
 
   const saveName = () => {
     const clean = cleanName(name)
@@ -132,6 +152,14 @@ export function TetComposer({
   }
 
   const signed = cleanName(name)
+  // Chưa ký tên thì chặn lần gửi đầu để nhắc, người nhận khỏi thấy một link lạ không rõ của ai
+  const holdUnsigned = () => {
+    if (signed || nudged) return false
+    setNudged(true)
+    setEditName(true)
+    nameRef.current?.focus()
+    return true
+  }
   // Link tính theo tên đang ký: sửa tên ở bước gửi là link đổi theo (bước gửi chỉ có sau cú bấm, không chạy trên server)
   const link = step === 'send' && wish ? cardLink(window.location.origin, {wish, theme, name: signed, lang}) : ''
   const shareText =
@@ -238,25 +266,48 @@ export function TetComposer({
           </div>
 
           {/* Thẻ đặt trên "giấy kem" viền vàng để theme đỏ (Phong bao) không chìm vào nền đỏ */}
-          <div className="mx-auto w-full max-w-[276px] rounded-[14px] bg-[#fff3da] p-2 shadow-[0_5px_0_#d9a441,0_24px_50px_-20px_rgba(0,0,0,0.9)]">
+          <div ref={cardRef} className="mx-auto w-full max-w-[276px] rounded-[14px] bg-[#fff3da] p-2 shadow-[0_5px_0_#d9a441,0_24px_50px_-20px_rgba(0,0,0,0.9)]">
             <TetCard theme={theme} wish={wish} name={cleanName(name)} still className="h-[400px] rounded-lg" />
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              playSfx('paper')
-              setWish(pickWish(group, wish))
-              setSent(false)
-              track('shuffle', {group})
-            }}
-            className={`mx-auto flex h-11 items-center gap-2 rounded-xl px-4 text-sm ${tetGhostBtn}`}
-          >
-            <svg viewBox="0 0 24 24" className="size-4 text-[#ffd877]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
-            </svg>
-            {tr('Đổi câu', 'Another wish')}
-          </button>
+          <div className="flex flex-col gap-2.5">
+            <div className="mx-auto flex w-full max-w-[276px] items-stretch gap-2">
+              <button type="button" onClick={() => turn(-1)} aria-label={tr('Câu trước', 'Previous wish')} className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${tetGhostBtn}`}>
+                <svg viewBox="0 0 24 24" className="size-4 text-[#ffd877]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M15 18l-6-6 6-6" />
+                </svg>
+              </button>
+              <button type="button" onClick={() => setListOpen((v) => !v)} aria-expanded={listOpen} aria-controls="tet-wishes" className={`flex h-11 min-w-0 flex-1 items-center justify-center rounded-xl px-2 text-sm ${tetGhostBtn}`}>
+                {tr(`Câu ${at + 1}/${wishes.length} · Xem hết`, `Wish ${at + 1}/${wishes.length} · See all`)}
+              </button>
+              <button type="button" onClick={() => turn(1)} aria-label={tr('Câu sau', 'Next wish')} className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${tetGhostBtn}`}>
+                <svg viewBox="0 0 24 24" className="size-4 text-[#ffd877]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M9 6l6 6-6 6" />
+                </svg>
+              </button>
+            </div>
+            {listOpen && (
+              <ul id="tet-wishes" className="flex flex-col gap-1.5">
+                {wishes.map((w) => (
+                  <li key={w.id}>
+                    <button
+                      type="button"
+                      aria-pressed={w.id === wish.id}
+                      onClick={() => {
+                        chooseWish(w)
+                        setListOpen(false)
+                        // Danh sách đóng lại thì đưa thiệp vừa đổi câu về giữa mắt
+                        cardRef.current?.scrollIntoView({block: 'nearest'})
+                      }}
+                      className={`min-h-11 w-full rounded-xl border px-3.5 py-2.5 text-left text-[14px] font-medium leading-snug transition ${chip} ${w.id === wish.id ? 'border-[#ffd877] bg-[#fff3da] text-[#7a1218]' : 'border-[#f2c14e]/35 bg-black/15 text-[#fff4dc] hover:border-[#f2c14e]/80'}`}
+                    >
+                      {wishText(w, lang)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
 
           <fieldset>
             <legend className="mb-2 text-[13px] font-bold text-[#ffe7b8]">{tr('Cảnh thiệp', 'Scene')}</legend>
@@ -293,7 +344,7 @@ export function TetComposer({
               maxLength={NAME_MAX * 2}
               placeholder={tr('Ví dụ: Lan', 'For example: Lan')}
               autoComplete="given-name"
-              enterKeyHint="send"
+              enterKeyHint="next"
               onKeyDown={(e) => e.key === 'Enter' && send()}
               className="h-12 rounded-xl border-2 border-[#f2c14e]/60 bg-[#fff3da] px-4 text-[15px] font-semibold text-[#7a1218] placeholder:font-medium placeholder:text-[#b9796a] focus:border-[#ffd877] focus:outline-none focus:ring-2 focus:ring-[#ffd877]/50"
             />
@@ -307,7 +358,7 @@ export function TetComposer({
             onClick={send}
             className={`h-14 rounded-[18px] text-[16px] ${tetGoldBtn}`}
           >
-            {tr('Gửi thiệp', 'Send card')}
+            {tr('Xem lại thiệp', 'Review card')}
           </button>
         </>
       )}
@@ -354,10 +405,17 @@ export function TetComposer({
             <label className="-mt-1 flex flex-col gap-1.5">
               <span className="text-[13px] font-bold text-[#ffe7b8]">{tr('Ký tên', 'Your name')} {!signed && <span className="font-medium text-[#f6c9c0]">· {tr('để bạn bè biết thiệp của ai', 'so they know who it is from')}</span>}</span>
               <input
+                ref={nameRef}
                 value={name}
                 onChange={(e) => typeName(e.target.value)}
-                onBlur={() => saveName() && setEditName(false)}
-                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                // Rời ô chỉ lưu tên, không thu ô lại: ô co lúc đang chạm nút Gửi thì nút chạy chỗ khác, cú chạm bị hụt
+                onBlur={() => saveName()}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return
+                  e.currentTarget.blur()
+                  if (signed) setEditName(false)
+                }}
+                aria-describedby={nudged && !signed && !sent ? 'tet-name-nudge' : undefined}
                 autoFocus={editName && !!signed}
                 maxLength={NAME_MAX * 2}
                 placeholder={tr('Tên bạn, ví dụ: Lan', 'For example: Lan')}
@@ -365,10 +423,16 @@ export function TetComposer({
                 enterKeyHint="done"
                 className="h-12 rounded-xl border-2 border-[#ffd877] bg-[#fff3da] px-4 text-[15px] font-semibold text-[#7a1218] placeholder:font-medium placeholder:text-[#b9796a] focus:outline-none focus:ring-2 focus:ring-[#ffd877]/50"
               />
+              {nudged && !signed && !sent && (
+                <span id="tet-name-nudge" role="alert" className="text-[13px] font-bold leading-snug text-[#ffd877]">
+                  {tr('Thiệp chưa có tên, người nhận sẽ không biết của ai. Bấm lần nữa để gửi luôn.', "No name yet, so they won't know who sent it. Tap again to send anyway.")}
+                </span>
+              )}
             </label>
           )}
 
           <TetShare
+            hold={holdUnsigned}
             link={link}
             text={shareText}
             onShare={(channel) => {
@@ -382,6 +446,7 @@ export function TetComposer({
               setGroup(null)
               setWish(null)
               setSent(false)
+              setNudged(false)
               setStep('group')
             }}
           />

@@ -52,12 +52,15 @@ function detect() {
 }
 
 export function TetShare({
+  hold,
   link,
   text,
   onShare,
   onSent,
   onAnother,
 }: {
+  // Trả về true: khoan gửi (chưa ký tên, nhắc một lần), không mở app, không chép link
+  hold: () => boolean
   link: string
   text: string
   onShare: (channel: ShareChannel) => void
@@ -79,6 +82,7 @@ export function TetShare({
   }
   const open = (url: string) => window.open(url, '_blank', 'noopener,noreferrer')
   const go = (channel: ShareChannel, run: () => void) => {
+    if (hold()) return
     run()
     onShare(channel)
   }
@@ -121,7 +125,13 @@ export function TetShare({
 
   const nativeShare = () => {
     setGuide(null)
-    void navigator.share({title: tr('Mướp chúc Tết', 'Happy Tết from Mướp'), text, url: link}).then(onSent, () => {})
+    void navigator.share({title: tr('Mướp chúc Tết', 'Happy Tết from Mướp'), text, url: link}).then(
+      () => {
+        setGuide({channel: 'native', ok: true})
+        onSent()
+      },
+      () => {}, // khách đóng bảng chia sẻ: chưa gửi, không báo gì
+    )
   }
 
   // Hướng dẫn sau khi bấm: nói đúng bước tiếp theo của app vừa chọn
@@ -249,7 +259,10 @@ export function TetShare({
       <div aria-live="polite">
         {guide && (
           <div className="rounded-2xl border border-[#ffd877]/70 bg-[#fff3da]/10 px-3.5 py-3 text-[13px] leading-relaxed text-[#fff4dc]">
-            {guide.ok ? (
+            {guide.channel === 'native' ? (
+              // Web chỉ biết thiệp đã sang app khách chọn, không biết khách có bấm gửi trong đó không
+              <p className="font-extrabold text-[#ffd877]">{tr('✓ Đã chuyển thiệp sang app bạn chọn', '✓ Card handed to the app you picked')}</p>
+            ) : guide.ok ? (
               <>
                 <p className="font-extrabold text-[#ffd877]">{tr('✓ Đã chép link thiệp', '✓ Card link copied')}</p>
                 <p className="mt-0.5 font-medium">{guideText(guide)}</p>
