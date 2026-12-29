@@ -6283,7 +6283,24 @@ export function ChillRoom({
         }}
       />
 
-      {tetFlag && <TetSheet lang={lang} onLang={setLang} open={tetOpen} onClose={() => setTetOpen(false)} from={tetFrom} door={tetDoor} />}
+      {tetFlag && (
+        <TetSheet
+          lang={lang}
+          onLang={setLang}
+          open={tetOpen}
+          onClose={() => setTetOpen(false)}
+          from={tetFrom}
+          door={tetDoor}
+          onListen={
+            playing
+              ? undefined
+              : () => {
+                  setTetOpen(false)
+                  togglePlay()
+                }
+          }
+        />
+      )}
 
       <Changelog
         open={updatesOpen}

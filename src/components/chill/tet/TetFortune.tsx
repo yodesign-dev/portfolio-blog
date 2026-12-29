@@ -19,7 +19,7 @@ import {useBackClose} from '../back-close'
 import {useTetLang, useTr} from './lang'
 import {cleanName, NAME_MAX} from './link'
 import {drawLocIndex, LOC_ICONS, LOC_TILE, locGiai, LOCS, locSource, tierLabel, type LocTier} from './loc'
-import {isTopModal, MuopThay, Pixels, tetFont, tetGoldBtn, tetPanel} from './TetFrame'
+import {isTopModal, MuopThay, Pixels, tetFont, tetGhostBtn, tetGoldBtn, tetPanel} from './TetFrame'
 import {chotOf, type Chot} from './chot'
 import {soundOff} from './sound'
 import {CHI, fortuneOf, validDate, XUAT_HANH, type Fortune, type Gender, type Profile} from './tuvi'
@@ -232,8 +232,8 @@ function ChotCard({chot, tier, className = ''}: {chot: Chot; tier: LocTier; clas
   )
 }
 
-// Lá số 3 tab (duyệt 09/12): Tổng quan · Bốn mặt · Bí kíp. Tên + tuổi luôn hiện; nội dung tab cuộn bên trong
-// để tờ giấy vẫn vừa một màn. Tab theo mẫu WAI-ARIA: mũi tên trái/phải đổi tab.
+// Lá số 3 tab (duyệt 09/12): Tổng quan · Bốn mặt · Bí kíp. Nằm dưới thẻ quẻ, cuộn chung với cả tờ giấy
+// (29/12; trước đó tab cuộn riêng bên trong, quẻ bị chìm ở cuối). Tab theo mẫu WAI-ARIA: mũi tên trái/phải đổi tab.
 const LASO_TABS: [vi: string, en: string][] = [
   ['Tổng quan', 'Overview'],
   ['Bốn mặt', 'Four sides'],
@@ -272,16 +272,14 @@ function LaSoTabs({i, fortune, name, onForget, className = '', style}: {i: numbe
   const tr = useTr()
   const [tab, setTab] = useState(0)
   const uid = useId()
-  const panelRef = useRef<HTMLDivElement>(null)
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
   const pick = (n: number, focus = false) => {
     setTab(n)
-    panelRef.current?.scrollTo({top: 0})
     if (focus) tabRefs.current[n]?.focus()
   }
   const f = lang === 'en' ? fortuneEn(fortune) : fortune
   return (
-    <div className={`flex min-h-0 flex-1 flex-col ${className}`} style={style}>
+    <div className={`flex flex-col ${className}`} style={style}>
       <p className="mt-0.5 text-center text-[max(17px,4.8cqw)] font-black leading-tight">{name ? `${tr('Cho', 'For')} ${name}` : tr('Lá số đầu năm của bạn', 'Your New Year reading')}</p>
       <p className="text-center text-[max(12px,3.4cqw)] font-semibold text-[#a5524a]">
         {lang === 'en' ? tuoiMenhEn(f) : `Tuổi ${f.canChi} · mệnh ${f.napAm}`}
@@ -316,442 +314,444 @@ function LaSoTabs({i, fortune, name, onForget, className = '', style}: {i: numbe
         ))}
       </div>
       <div
-        ref={panelRef}
         role="tabpanel"
         id={`${uid}-p`}
         aria-labelledby={`${uid}-t${tab}`}
         tabIndex={0}
-        className="tet-laso-panel -mr-[2.5cqw] mt-[2.4cqw] min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3 pr-[2.5cqw] text-[max(13px,3.6cqw)] leading-snug outline-none [mask-image:linear-gradient(to_bottom,black_calc(100%-14px),transparent)]"
+        className="tet-laso-panel mt-[2.4cqw] text-[max(13px,3.6cqw)] leading-snug outline-none"
       >
         {tab === 0 && <ChotCard chot={chotOf(f, LOCS[i], lang === 'en' ? CHOT_EN : undefined)} tier={LOCS[i].tier} className="mb-[2.4cqw]" />}
         <dl className="flex flex-col gap-[1.8cqw]">
           {tab === 0 && (
             <>
-              <Row k={tr('Sao chiếu mệnh', 'Guiding star')}>
-                {f.saoText ??
-                  tr(
-                    'Chọn Nam hoặc Nữ ở ô nhập tuổi để thầy xem sao và hạn (sao tính riêng nam, nữ).',
-                    'Pick Male or Female in the birthday form to see your star. By tradition it differs for men and women.',
-                  )}
-              </Row>
-              {f.han && <Row k={tr('Hạn năm', 'Watch out for')}>{f.han}</Row>}
-              <Row k={tr(`Tuổi ${CHI[f.chi]}`, `Year of the ${CHI_EN[f.chi]}`)}>{f.tuoi}</Row>
-              <Row k={tr('Mệnh với năm', 'Your element this year')}>{f.menh}</Row>
-            </>
-          )}
-          {tab === 1 &&
-            f.aspects.map((a) => (
-              <Row
-                key={a.label}
-                k={
-                  <>
-                    {a.label}
-                    <Stars n={a.stars} />
-                  </>
-                }
-              >
-                {a.text}
-              </Row>
-            ))}
-          {tab === 2 && (
-            <>
-              {f.cuoi && (
+                <Row k={tr('Sao chiếu mệnh', 'Guiding star')}>
+                  {f.saoText ??
+                    tr(
+                      'Chọn Nam hoặc Nữ ở ô nhập tuổi để thầy xem sao và hạn (sao tính riêng nam, nữ).',
+                      'Pick Male or Female in the birthday form to see your star. By tradition it differs for men and women.',
+                    )}
+                </Row>
+                {f.han && <Row k={tr('Hạn năm', 'Watch out for')}>{f.han}</Row>}
+                <Row k={tr(`Tuổi ${CHI[f.chi]}`, `Year of the ${CHI_EN[f.chi]}`)}>{f.tuoi}</Row>
+                <Row k={tr('Mệnh với năm', 'Your element this year')}>{f.menh}</Row>
+              </>
+            )}
+            {tab === 1 &&
+              f.aspects.map((a) => (
                 <Row
+                  key={a.label}
                   k={
                     <>
-                      Cưới hỏi
-                      <Verdict ok={f.cuoi.ok} />
+                      {a.label}
+                      <Stars n={a.stars} />
                     </>
                   }
                 >
-                  {f.cuoi.text}
+                  {a.text}
                 </Row>
-              )}
-              {f.nha && (
-                <Row
-                  k={
-                    <>
-                      Làm nhà
-                      <Verdict ok={f.nha.ok} />
-                    </>
-                  }
-                >
-                  {f.nha.text}
+              ))}
+            {tab === 2 && (
+              <>
+                {f.cuoi && (
+                  <Row
+                    k={
+                      <>
+                        Cưới hỏi
+                        <Verdict ok={f.cuoi.ok} />
+                      </>
+                    }
+                  >
+                    {f.cuoi.text}
+                  </Row>
+                )}
+                {f.nha && (
+                  <Row
+                    k={
+                      <>
+                        Làm nhà
+                        <Verdict ok={f.nha.ok} />
+                      </>
+                    }
+                  >
+                    {f.nha.text}
+                  </Row>
+                )}
+                {lang === 'vi' && (
+                  <Row k="Xuất hành mùng 1">
+                    {XUAT_HANH.ngay} {XUAT_HANH.huong} {XUAT_HANH.gio}
+                  </Row>
+                )}
+                <Row k={tr('Màu và số hợp', 'Lucky colors and numbers')}>
+                  {f.colors} · {tr('số ', '')}
+                  {f.numbers}
                 </Row>
-              )}
-              {lang === 'vi' && (
-                <Row k="Xuất hành mùng 1">
-                  {XUAT_HANH.ngay} {XUAT_HANH.huong} {XUAT_HANH.gio}
-                </Row>
-              )}
-              <Row k={tr('Màu và số hợp', 'Lucky colors and numbers')}>
-                {f.colors} · {tr('số ', '')}
-                {f.numbers}
-              </Row>
-              <Row k={tr('Nên làm', 'Do')}>{f.nenLam}</Row>
-              <Row k={tr('Nên tránh', 'Avoid')}>{f.nenTranh}</Row>
-            </>
-          )}
-        </dl>
-        <p className="mt-[2.4cqw] text-[max(11px,3cqw)] font-medium text-[#a5524a]">
-          {tr('Mướp phán cho vui. Tuổi bạn nhập chỉ nằm trên máy này.', 'All in good fun. Your birthday stays on this device.')}{' '}
-          <button type="button" onClick={onForget} className="font-bold underline underline-offset-2">
-            {tr('Xoá thông tin của tôi', 'Delete my info')}
-          </button>
-        </p>
+                <Row k={tr('Nên làm', 'Do')}>{f.nenLam}</Row>
+                <Row k={tr('Nên tránh', 'Avoid')}>{f.nenTranh}</Row>
+              </>
+            )}
+          </dl>
+          <p className="mt-[2.4cqw] text-[max(11px,3cqw)] font-medium text-[#a5524a]">
+            {tr('Mướp phán cho vui. Tuổi bạn nhập chỉ nằm trên máy này.', 'All in good fun. Your birthday stays on this device.')}{' '}
+            <button type="button" onClick={onForget} className="font-bold underline underline-offset-2">
+              {tr('Xoá thông tin của tôi', 'Delete my info')}
+            </button>
+          </p>
+        </div>
       </div>
-    </div>
-  )
-}
+    )
+  }
 
-// Ống quẻ pixel: thân đỏ hai đai vàng, que tre đầu đỏ ló lên
-const ONG_QUE = [
-  '...r...r....',
-  '...Y.r.Y..r.',
-  '.r.Y.Y.Y..Y.',
-  '.Y.Y.Y.Y.rY.',
-  '.Y.YYY.YYYY.',
-  '.YYYYYYYYYY.',
-  'RrrrrrrrrrrR',
-  'RyyyyyyyyyyR',
-  'RrrrrrrrrrrR',
-  'RrrrryyrrrrR',
-  'RrrryyyyrrrR',
-  'RrrrryyrrrrR',
-  'RrrrrrrrrrrR',
-  'RrrrrrrrrrrR',
-  'RyyyyyyyyyyR',
-  'RrrrrrrrrrrR',
-  'RRRRRRRRRRRR',
-  '.RRRRRRRRRR.',
-]
+  // Ống quẻ pixel: thân đỏ hai đai vàng, que tre đầu đỏ ló lên
+  const ONG_QUE = [
+    '...r...r....',
+    '...Y.r.Y..r.',
+    '.r.Y.Y.Y..Y.',
+    '.Y.Y.Y.Y.rY.',
+    '.Y.YYY.YYYY.',
+    '.YYYYYYYYYY.',
+    'RrrrrrrrrrrR',
+    'RyyyyyyyyyyR',
+    'RrrrrrrrrrrR',
+    'RrrrryyrrrrR',
+    'RrrryyyyrrrR',
+    'RrrrryyrrrrR',
+    'RrrrrrrrrrrR',
+    'RrrrrrrrrrrR',
+    'RyyyyyyyyyyR',
+    'RrrrrrrrrrrR',
+    'RRRRRRRRRRRR',
+    '.RRRRRRRRRR.',
+  ]
 
-// Ba dáng thầy Mướp lúc gieo (vẽ bằng Nano Banana 2.1 trên Weave từ muop.png, thu về lưới pixel và bảng màu
-// của sprite gốc): 1 giơ que lấy đà, 2 vung tay ném, 3 cười đắc ý. Kích thước tính theo cùng cỡ pixel với muop.png
-const POSES = [
-  {src: '/chill/tet/muop-thay-1.png', w: 61, h: 103},
-  {src: '/chill/tet/muop-thay-2.png', w: 63, h: 96},
-  {src: '/chill/tet/muop-thay-3.png', w: 61, h: 96},
-]
+  // Ba dáng thầy Mướp lúc gieo (vẽ bằng Nano Banana 2.1 trên Weave từ muop.png, thu về lưới pixel và bảng màu
+  // của sprite gốc): 1 giơ que lấy đà, 2 vung tay ném, 3 cười đắc ý. Kích thước tính theo cùng cỡ pixel với muop.png
+  const POSES = [
+    {src: '/chill/tet/muop-thay-1.png', w: 61, h: 103},
+    {src: '/chill/tet/muop-thay-2.png', w: 63, h: 96},
+    {src: '/chill/tet/muop-thay-3.png', w: 61, h: 96},
+  ]
 
-function PoseImg({n, className = '', imgRef}: {n: 1 | 2 | 3; className?: string; imgRef?: Ref<HTMLImageElement>}) {
-  const p = POSES[n - 1]
-  return (
-    <Image
-      ref={imgRef}
-      src={p.src}
-      alt=""
-      width={p.w}
-      height={p.h}
-      unoptimized
-      className={`pointer-events-none absolute bottom-0 left-1/2 h-auto max-w-none -translate-x-1/2 [image-rendering:pixelated] ${className}`}
-      style={{width: `${(p.w / 57) * 100}%`}}
-    />
-  )
-}
+  function PoseImg({n, className = '', imgRef}: {n: 1 | 2 | 3; className?: string; imgRef?: Ref<HTMLImageElement>}) {
+    const p = POSES[n - 1]
+    return (
+      <Image
+        ref={imgRef}
+        src={p.src}
+        alt=""
+        width={p.w}
+        height={p.h}
+        unoptimized
+        className={`pointer-events-none absolute bottom-0 left-1/2 h-auto max-w-none -translate-x-1/2 [image-rendering:pixelated] ${className}`}
+        style={{width: `${(p.w / 57) * 100}%`}}
+      />
+    )
+  }
 
-// Âm thanh tạo bằng code (không cần file, không nhạc cụ): que tre lách cách, "cạch" khi rớt,
-// "vút" khi ném, "bộp" khi trúng. Đi qua một nút âm lượng chung để bỏ qua là tắt được ngay
-function noiseBuf(ctx: AudioContext, sec: number, decay: number) {
-  const len = Math.floor(ctx.sampleRate * sec)
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate)
-  const data = buf.getChannelData(0)
-  for (let k = 0; k < len; k++) data[k] = (Math.random() * 2 - 1) * Math.pow(1 - k / len, decay)
-  return buf
-}
+  // Âm thanh tạo bằng code (không cần file, không nhạc cụ): que tre lách cách, "cạch" khi rớt,
+  // "vút" khi ném, "bộp" khi trúng. Đi qua một nút âm lượng chung để bỏ qua là tắt được ngay
+  function noiseBuf(ctx: AudioContext, sec: number, decay: number) {
+    const len = Math.floor(ctx.sampleRate * sec)
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate)
+    const data = buf.getChannelData(0)
+    for (let k = 0; k < len; k++) data[k] = (Math.random() * 2 - 1) * Math.pow(1 - k / len, decay)
+    return buf
+  }
 
-function playRitualSfx(ctx: AudioContext): GainNode {
-  const out = ctx.createGain()
-  out.connect(ctx.destination)
-  const t0 = ctx.currentTime + 0.05
-  const click = noiseBuf(ctx, 0.05, 6)
-  const hit = (t: number, freq: number, vol: number) => {
+  function playRitualSfx(ctx: AudioContext): GainNode {
+    const out = ctx.createGain()
+    out.connect(ctx.destination)
+    const t0 = ctx.currentTime + 0.05
+    const click = noiseBuf(ctx, 0.05, 6)
+    const hit = (t: number, freq: number, vol: number) => {
+      const src = ctx.createBufferSource()
+      src.buffer = click
+      const bp = ctx.createBiquadFilter()
+      bp.type = 'bandpass'
+      bp.frequency.value = freq
+      bp.Q.value = 4
+      const g = ctx.createGain()
+      g.gain.value = vol
+      src.connect(bp).connect(g).connect(out)
+      src.start(t)
+    }
+    // Lắc: nhặt dần như lắc mạnh dần
+    for (let k = 0; k < 8; k++) hit(t0 + k * 0.095 + Math.random() * 0.02, 1700 + Math.random() * 900, 0.4 + k * 0.06)
+    // Ném: "vút"
+    const swoosh = ctx.createBufferSource()
+    swoosh.buffer = noiseBuf(ctx, 0.4, 1.5)
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'bandpass'
+    lp.Q.value = 1.2
+    const tw = t0 + RITUAL.throw / 1000 + 0.15
+    lp.frequency.setValueAtTime(500, tw)
+    lp.frequency.exponentialRampToValueAtTime(3500, tw + 0.34)
+    const sg = ctx.createGain()
+    sg.gain.value = 0.7
+    swoosh.connect(lp).connect(sg).connect(out)
+    swoosh.start(tw)
+    // Trúng: "bộp" trầm
+    const tb = t0 + RITUAL.bop / 1000
+    const osc = ctx.createOscillator()
+    osc.frequency.setValueAtTime(150, tb)
+    osc.frequency.exponentialRampToValueAtTime(55, tb + 0.2)
+    const og = ctx.createGain()
+    og.gain.setValueAtTime(0.9, tb)
+    og.gain.exponentialRampToValueAtTime(0.001, tb + 0.25)
+    osc.connect(og).connect(out)
+    osc.start(tb)
+    osc.stop(tb + 0.3)
+    hit(tb, 420, 1)
+    // Que tuột khỏi kính rơi "cạch"
+    hit(t0 + RITUAL.laugh / 1000 + 0.45, 850, 0.8)
+    return out
+  }
+
+  // Dấu son đóng "cộp" (gỗ trầm). Đại cát thêm ba tiếng ngân sáng (sóng sin, không phải nhạc cụ dân tộc)
+  function playStamp(ctx: AudioContext, dai: boolean) {
+    const t = ctx.currentTime + 0.02
+    const out = ctx.createGain()
+    out.connect(ctx.destination)
     const src = ctx.createBufferSource()
-    src.buffer = click
+    src.buffer = noiseBuf(ctx, 0.08, 4)
     const bp = ctx.createBiquadFilter()
     bp.type = 'bandpass'
-    bp.frequency.value = freq
-    bp.Q.value = 4
-    const g = ctx.createGain()
-    g.gain.value = vol
-    src.connect(bp).connect(g).connect(out)
+    bp.frequency.value = 320
+    bp.Q.value = 3
+    src.connect(bp).connect(out)
     src.start(t)
-  }
-  // Lắc: nhặt dần như lắc mạnh dần
-  for (let k = 0; k < 8; k++) hit(t0 + k * 0.095 + Math.random() * 0.02, 1700 + Math.random() * 900, 0.4 + k * 0.06)
-  // Ném: "vút"
-  const swoosh = ctx.createBufferSource()
-  swoosh.buffer = noiseBuf(ctx, 0.4, 1.5)
-  const lp = ctx.createBiquadFilter()
-  lp.type = 'bandpass'
-  lp.Q.value = 1.2
-  const tw = t0 + RITUAL.throw / 1000 + 0.15
-  lp.frequency.setValueAtTime(500, tw)
-  lp.frequency.exponentialRampToValueAtTime(3500, tw + 0.34)
-  const sg = ctx.createGain()
-  sg.gain.value = 0.7
-  swoosh.connect(lp).connect(sg).connect(out)
-  swoosh.start(tw)
-  // Trúng: "bộp" trầm
-  const tb = t0 + RITUAL.bop / 1000
-  const osc = ctx.createOscillator()
-  osc.frequency.setValueAtTime(150, tb)
-  osc.frequency.exponentialRampToValueAtTime(55, tb + 0.2)
-  const og = ctx.createGain()
-  og.gain.setValueAtTime(0.9, tb)
-  og.gain.exponentialRampToValueAtTime(0.001, tb + 0.25)
-  osc.connect(og).connect(out)
-  osc.start(tb)
-  osc.stop(tb + 0.3)
-  hit(tb, 420, 1)
-  // Que tuột khỏi kính rơi "cạch"
-  hit(t0 + RITUAL.laugh / 1000 + 0.45, 850, 0.8)
-  return out
-}
-
-// Dấu son đóng "cộp" (gỗ trầm). Đại cát thêm ba tiếng ngân sáng (sóng sin, không phải nhạc cụ dân tộc)
-function playStamp(ctx: AudioContext, dai: boolean) {
-  const t = ctx.currentTime + 0.02
-  const out = ctx.createGain()
-  out.connect(ctx.destination)
-  const src = ctx.createBufferSource()
-  src.buffer = noiseBuf(ctx, 0.08, 4)
-  const bp = ctx.createBiquadFilter()
-  bp.type = 'bandpass'
-  bp.frequency.value = 320
-  bp.Q.value = 3
-  src.connect(bp).connect(out)
-  src.start(t)
-  const osc = ctx.createOscillator()
-  osc.frequency.setValueAtTime(110, t)
-  osc.frequency.exponentialRampToValueAtTime(60, t + 0.12)
-  const og = ctx.createGain()
-  og.gain.setValueAtTime(0.7, t)
-  og.gain.exponentialRampToValueAtTime(0.001, t + 0.16)
-  osc.connect(og).connect(out)
-  osc.start(t)
-  osc.stop(t + 0.2)
-  if (!dai) return
-  ;[1318.5, 1568, 2093].forEach((f, k) => {
-    const o = ctx.createOscillator()
-    o.type = 'sine'
-    o.frequency.value = f
-    const g = ctx.createGain()
-    const s0 = t + 0.18 + k * 0.11
-    g.gain.setValueAtTime(0, s0)
-    g.gain.linearRampToValueAtTime(0.16, s0 + 0.02)
-    g.gain.exponentialRampToValueAtTime(0.001, s0 + 0.9)
-    o.connect(g).connect(out)
-    o.start(s0)
-    o.stop(s0 + 1)
-  })
-}
-
-// Kịch bản (ms): lắc → thầy vứt quẻ vào mặt → BỘP → que tuột khỏi kính, thầy cười đắc ý → lật que (số + dấu son
-// theo bậc, chờ bấm "Mở lời phán", duyệt 1A 10/12) → tờ giấy cuộn
-const RITUAL = {throw: 800, bop: 1300, laugh: 1800, reveal: 2600}
-const STAMP_AT = 600
-type Beat = 'shake' | 'throw' | 'bop' | 'laugh' | 'reveal' | 'scroll'
-
-// Vết nứt màn hình quanh chỗ trúng (còn lại mờ mờ sau khi que tuột xuống)
-function CrackPaths() {
-  return (
-    <>
-      <path d="M6 -8 L22 -30 L18 -46 L34 -70 M22 -30 L44 -36" />
-      <path d="M10 6 L38 14 L52 36 L80 44 M38 14 L60 6" />
-      <path d="M-6 8 L-18 34 L-12 52 L-30 84" />
-      <path d="M-8 -4 L-36 -10 L-50 -34 L-78 -40 M-36 -10 L-60 4" />
-    </>
-  )
-}
-
-// Sao choáng quanh chỗ trúng
-const STAR = ['..y..', '.yyy.', 'yyYyy', '.yyy.', '..y..']
-
-function Ritual({
-  i,
-  fortune,
-  name,
-  audio,
-  onReveal,
-  onCancel,
-  onDone,
-  onForget,
-  instant = false,
-  khoe,
-  onAskTuvi,
-  doneLabel,
-}: {
-  i: number
-  fortune: Fortune | null
-  name: string
-  audio: AudioContext | null
-  // Que vừa lật ra số: cất quẻ
-  onReveal: () => void
-  // Bấm Back lúc thầy còn đang lắc: coi như chưa gieo
-  onCancel: () => void
-  onDone: () => void
-  onForget: () => void
-  // Xem lại lá số từ thiệp: mở thẳng tờ giấy, không ném, không tiếng
-  instant?: boolean
-  khoe?: ReactNode
-  onAskTuvi?: () => void
-  doneLabel?: string
-}) {
-  const lang = useTetLang()
-  const tr = useTr()
-  const [beat, setBeat] = useState<Beat>(instant ? 'scroll' : 'shake')
-  const [from, setFrom] = useState({x: 0, y: 0})
-  const stage = useRef<HTMLDivElement>(null)
-  const paw = useRef<HTMLImageElement>(null)
-  const timers = useRef<number[]>([])
-  const sfx = useRef<GainNode | null>(null)
-  const head = useRef<HTMLHeadingElement>(null)
-
-  const stop = () => {
-    timers.current.forEach((t) => window.clearTimeout(t))
-    timers.current = []
-  }
-  // Chạm để bỏ qua: nhảy tới lúc lật que (không bỏ qua phần xem số quẻ)
-  const toReveal = () => {
-    stop()
-    if (sfx.current && audio) sfx.current.gain.setTargetAtTime(0, audio.currentTime, 0.02)
-    setBeat('reveal')
+    const osc = ctx.createOscillator()
+    osc.frequency.setValueAtTime(110, t)
+    osc.frequency.exponentialRampToValueAtTime(60, t + 0.12)
+    const og = ctx.createGain()
+    og.gain.setValueAtTime(0.7, t)
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.16)
+    osc.connect(og).connect(out)
+    osc.start(t)
+    osc.stop(t + 0.2)
+    if (!dai) return
+    ;[1318.5, 1568, 2093].forEach((f, k) => {
+      const o = ctx.createOscillator()
+      o.type = 'sine'
+      o.frequency.value = f
+      const g = ctx.createGain()
+      const s0 = t + 0.18 + k * 0.11
+      g.gain.setValueAtTime(0, s0)
+      g.gain.linearRampToValueAtTime(0.16, s0 + 0.02)
+      g.gain.exponentialRampToValueAtTime(0.001, s0 + 0.9)
+      o.connect(g).connect(out)
+      o.start(s0)
+      o.stop(s0 + 1)
+    })
   }
 
-  useEffect(() => {
-    if (instant) return
-    const fast = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (fast) {
-      timers.current = [window.setTimeout(() => setBeat('reveal'), 200)]
-      return stop
+  // Kịch bản (ms): lắc → thầy vứt quẻ vào mặt → BỘP → que tuột khỏi kính, thầy cười đắc ý → lật que (số + dấu son
+  // theo bậc, chờ bấm "Mở lời phán", duyệt 1A 10/12) → tờ giấy cuộn
+  const RITUAL = {throw: 800, bop: 1300, laugh: 1800, reveal: 2600}
+  const STAMP_AT = 600
+  type Beat = 'shake' | 'throw' | 'bop' | 'laugh' | 'reveal' | 'scroll'
+
+  // Vết nứt màn hình quanh chỗ trúng (còn lại mờ mờ sau khi que tuột xuống)
+  function CrackPaths() {
+    return (
+      <>
+        <path d="M6 -8 L22 -30 L18 -46 L34 -70 M22 -30 L44 -36" />
+        <path d="M10 6 L38 14 L52 36 L80 44 M38 14 L60 6" />
+        <path d="M-6 8 L-18 34 L-12 52 L-30 84" />
+        <path d="M-8 -4 L-36 -10 L-50 -34 L-78 -40 M-36 -10 L-60 4" />
+      </>
+    )
+  }
+
+  // Sao choáng quanh chỗ trúng
+  const STAR = ['..y..', '.yyy.', 'yyYyy', '.yyy.', '..y..']
+
+  function Ritual({
+    i,
+    fortune,
+    name,
+    audio,
+    onReveal,
+    onCancel,
+    onDone,
+    onForget,
+    instant = false,
+    khoe,
+    onAskTuvi,
+    doneLabel,
+    note,
+  }: {
+    i: number
+    fortune: Fortune | null
+    name: string
+    audio: AudioContext | null
+    // Que vừa lật ra số: cất quẻ
+    onReveal: () => void
+    // Bấm Back lúc thầy còn đang lắc: coi như chưa gieo
+    onCancel: () => void
+    onDone: () => void
+    onForget: () => void
+    // Xem lại lá số từ thiệp: mở thẳng tờ giấy, không ném, không tiếng
+    instant?: boolean
+    khoe?: ReactNode
+    onAskTuvi?: () => void
+    doneLabel?: string
+    // Dòng nhỏ dưới thẻ quẻ (gieo cho người khác: quẻ không lưu)
+    note?: string
+  }) {
+    const lang = useTetLang()
+    const tr = useTr()
+    const [beat, setBeat] = useState<Beat>(instant ? 'scroll' : 'shake')
+    const [from, setFrom] = useState({x: 0, y: 0})
+    const stage = useRef<HTMLDivElement>(null)
+    const paw = useRef<HTMLImageElement>(null)
+    const timers = useRef<number[]>([])
+    const sfx = useRef<GainNode | null>(null)
+    const head = useRef<HTMLHeadingElement>(null)
+
+    const stop = () => {
+      timers.current.forEach((t) => window.clearTimeout(t))
+      timers.current = []
     }
-    if (audio) sfx.current = playRitualSfx(audio)
-    const at = (ms: number, fn: () => void) => timers.current.push(window.setTimeout(fn, ms))
-    at(RITUAL.throw, () => {
-      // Que bay ra từ tay thầy đang giơ cao (dáng 1), về giữa màn hình
-      const g = paw.current?.getBoundingClientRect()
-      const st = stage.current?.getBoundingClientRect()
-      if (g && st) setFrom({x: g.left + g.width * 0.29 - (st.left + st.width / 2), y: g.top + g.height * 0.18 - (st.top + st.height / 2)})
-      setBeat('throw')
+    // Chạm để bỏ qua: nhảy tới lúc lật que (không bỏ qua phần xem số quẻ)
+    const toReveal = () => {
+      stop()
+      if (sfx.current && audio) sfx.current.gain.setTargetAtTime(0, audio.currentTime, 0.02)
+      setBeat('reveal')
+    }
+
+    useEffect(() => {
+      if (instant) return
+      const fast = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (fast) {
+        timers.current = [window.setTimeout(() => setBeat('reveal'), 200)]
+        return stop
+      }
+      if (audio) sfx.current = playRitualSfx(audio)
+      const at = (ms: number, fn: () => void) => timers.current.push(window.setTimeout(fn, ms))
+      at(RITUAL.throw, () => {
+        // Que bay ra từ tay thầy đang giơ cao (dáng 1), về giữa màn hình
+        const g = paw.current?.getBoundingClientRect()
+        const st = stage.current?.getBoundingClientRect()
+        if (g && st) setFrom({x: g.left + g.width * 0.29 - (st.left + st.width / 2), y: g.top + g.height * 0.18 - (st.top + st.height / 2)})
+        setBeat('throw')
+      })
+      at(RITUAL.bop, () => {
+        setBeat('bop')
+        navigator.vibrate?.(70)
+      })
+      at(RITUAL.laugh, () => setBeat('laugh'))
+      at(RITUAL.reveal, () => setBeat('reveal'))
+      return stop
+      // Chạy một lần khi mở màn gieo
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+
+    // Tờ giấy đã mở: đưa tiêu điểm vào, Esc để đóng
+    const done = useRef(onDone)
+    useEffect(() => {
+      done.current = onDone
     })
-    at(RITUAL.bop, () => {
-      setBeat('bop')
-      navigator.vibrate?.(70)
-    })
-    at(RITUAL.laugh, () => setBeat('laugh'))
-    at(RITUAL.reveal, () => setBeat('reveal'))
-    return stop
-    // Chạy một lần khi mở màn gieo
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    useEffect(() => {
+      if (beat !== 'scroll') return
+      head.current?.focus({preventScroll: true})
+      const onKey = (e: KeyboardEvent) => e.key === 'Escape' && isTopModal(stage.current) && done.current()
+      window.addEventListener('keydown', onKey)
+      return () => window.removeEventListener('keydown', onKey)
+    }, [beat])
 
-  // Tờ giấy đã mở: đưa tiêu điểm vào, Esc để đóng
-  const done = useRef(onDone)
-  useEffect(() => {
-    done.current = onDone
-  })
-  useEffect(() => {
-    if (beat !== 'scroll') return
-    head.current?.focus({preventScroll: true})
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && isTopModal(stage.current) && done.current()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [beat])
+    const tier = LOCS[i].tier
+    // Lật que: dấu son đóng xuống kèm tiếng "cộp" và rung; tiêu điểm vào nút mở
+    const openBtn = useRef<HTMLButtonElement>(null)
+    useEffect(() => {
+      if (beat !== 'reveal') return
+      onReveal()
+      openBtn.current?.focus({preventScroll: true})
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      const t = window.setTimeout(() => {
+        if (audio) playStamp(audio, tier === 'dai-cat')
+        navigator.vibrate?.(tier === 'dai-cat' ? [50, 60, 140] : 40)
+      }, STAMP_AT)
+      return () => window.clearTimeout(t)
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [beat])
 
-  const tier = LOCS[i].tier
-  // Lật que: dấu son đóng xuống kèm tiếng "cộp" và rung; tiêu điểm vào nút mở
-  const openBtn = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (beat !== 'reveal') return
-    onReveal()
-    openBtn.current?.focus({preventScroll: true})
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const t = window.setTimeout(() => {
-      if (audio) playStamp(audio, tier === 'dai-cat')
-      navigator.vibrate?.(tier === 'dai-cat' ? [50, 60, 140] : 40)
-    }, STAMP_AT)
-    return () => window.clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [beat])
+    const caption = {shake: tr('Thầy đang lắc quẻ…', 'Shaking the sticks…'), throw: tr('Cầm lấy nè!', 'Here, catch!'), bop: '', laugh: '', reveal: '', scroll: ''}[beat]
+    const preScroll = beat === 'shake' || beat === 'throw' || beat === 'bop' || beat === 'laugh'
+    useBackClose(true, preScroll ? onCancel : onDone)
 
-  const caption = {shake: tr('Thầy đang lắc quẻ…', 'Shaking the sticks…'), throw: tr('Cầm lấy nè!', 'Here, catch!'), bop: '', laugh: '', reveal: '', scroll: ''}[beat]
-  const preScroll = beat === 'shake' || beat === 'throw' || beat === 'bop' || beat === 'laugh'
-  useBackClose(true, preScroll ? onCancel : onDone)
-
-  return (
-    <div
-      ref={stage}
-      role="dialog"
-      aria-modal="true"
-      aria-label={tr('Thầy Mướp gieo quẻ', 'Master Mướp draws a fortune')}
-      lang={lang}
-      onClick={preScroll ? toReveal : undefined}
-      className={`${tetFont.className} fixed inset-0 z-50 overflow-x-hidden bg-[#3d070a] bg-[radial-gradient(60%_45%_at_50%_40%,rgba(255,200,90,0.22),transparent_70%),radial-gradient(130%_80%_at_50%_0%,#8a1419,#3d070a_72%)] text-[#fff4dc] ${
-        beat === 'scroll' ? 'overflow-y-auto' : 'overflow-hidden'
-      } ${beat === 'bop' ? 'tet-quake' : ''}`}
-    >
-      {preScroll && (
-        <>
-          <div className={`absolute inset-x-0 top-[16%] flex flex-col items-center transition-[filter,opacity,transform] duration-200 ${beat === 'bop' ? 'scale-95 opacity-45 blur-[3px]' : ''}`}>
-            <div className="relative flex items-end gap-4">
-              {beat === 'laugh' && (
-                <span className="tet-pop-in absolute -right-3 -top-[78px] z-10 whitespace-nowrap rounded-xl rounded-bl-none bg-[#fff4dc] px-3 py-1.5 text-[17px] font-black text-[#7a1218] shadow-[0_3px_0_#d9a441]">
-                  {tr('Hé hé, trúng chưa?', 'Hehe, got you!')}
-                </span>
-              )}
-              <div className={`relative w-[150px] origin-bottom ${beat === 'shake' ? 'tet-jiggle' : ''} ${beat === 'laugh' ? 'tet-laugh' : ''}`}>
-                <MuopThay className={`w-full ${beat === 'shake' ? '' : 'invisible'}`} />
-                {beat === 'shake' && <span aria-hidden className="tet-glint absolute left-[30%] top-[23%] h-[7%] w-[44%]" />}
-                {/* Giơ que rồi vung tay: đổi dáng giữa chừng bằng CSS, ảnh đã tải sẵn từ đầu */}
-                <PoseImg n={1} imgRef={paw} className={beat === 'throw' ? 'tet-swap-out' : 'invisible'} />
-                <PoseImg n={2} className={beat === 'throw' ? 'tet-swap-in' : beat === 'bop' ? '' : 'invisible'} />
-                <PoseImg n={3} className={beat === 'laugh' ? '' : 'invisible'} />
+    return (
+      <div
+        ref={stage}
+        role="dialog"
+        aria-modal="true"
+        aria-label={tr('Thầy Mướp gieo quẻ', 'Master Mướp draws a fortune')}
+        lang={lang}
+        onClick={preScroll ? toReveal : undefined}
+        className={`${tetFont.className} fixed inset-0 z-50 overflow-hidden bg-[#3d070a] bg-[radial-gradient(60%_45%_at_50%_40%,rgba(255,200,90,0.22),transparent_70%),radial-gradient(130%_80%_at_50%_0%,#8a1419,#3d070a_72%)] text-[#fff4dc] ${
+          beat === 'bop' ? 'tet-quake' : ''
+        }`}
+      >
+        {preScroll && (
+          <>
+            <div className={`absolute inset-x-0 top-[16%] flex flex-col items-center transition-[filter,opacity,transform] duration-200 ${beat === 'bop' ? 'scale-95 opacity-45 blur-[3px]' : ''}`}>
+              <div className="relative flex items-end gap-4">
+                {beat === 'laugh' && (
+                  <span className="tet-pop-in absolute -right-3 -top-[78px] z-10 whitespace-nowrap rounded-xl rounded-bl-none bg-[#fff4dc] px-3 py-1.5 text-[17px] font-black text-[#7a1218] shadow-[0_3px_0_#d9a441]">
+                    {tr('Hé hé, trúng chưa?', 'Hehe, got you!')}
+                  </span>
+                )}
+                <div className={`relative w-[150px] origin-bottom ${beat === 'shake' ? 'tet-jiggle' : ''} ${beat === 'laugh' ? 'tet-laugh' : ''}`}>
+                  <MuopThay className={`w-full ${beat === 'shake' ? '' : 'invisible'}`} />
+                  {beat === 'shake' && <span aria-hidden className="tet-glint absolute left-[30%] top-[23%] h-[7%] w-[44%]" />}
+                  {/* Giơ que rồi vung tay: đổi dáng giữa chừng bằng CSS, ảnh đã tải sẵn từ đầu */}
+                  <PoseImg n={1} imgRef={paw} className={beat === 'throw' ? 'tet-swap-out' : 'invisible'} />
+                  <PoseImg n={2} className={beat === 'throw' ? 'tet-swap-in' : beat === 'bop' ? '' : 'invisible'} />
+                  <PoseImg n={3} className={beat === 'laugh' ? '' : 'invisible'} />
+                </div>
+                <div className="relative mb-3">
+                  <span className={`block origin-bottom ${beat === 'shake' ? 'tet-shake-hard' : ''}`}>
+                    <Pixels rows={ONG_QUE} className="block h-[96px] w-auto" />
+                  </span>
+                </div>
               </div>
-              <div className="relative mb-3">
-                <span className={`block origin-bottom ${beat === 'shake' ? 'tet-shake-hard' : ''}`}>
-                  <Pixels rows={ONG_QUE} className="block h-[96px] w-auto" />
-                </span>
-              </div>
+              <p aria-live="polite" className="mt-6 min-h-8 text-[24px] font-black text-[#ffd24d] [text-shadow:0_3px_0_#5a0c10]">
+                {caption}
+              </p>
             </div>
-            <p aria-live="polite" className="mt-6 min-h-8 text-[24px] font-black text-[#ffd24d] [text-shadow:0_3px_0_#5a0c10]">
-              {caption}
-            </p>
-          </div>
-          {(beat === 'throw' || beat === 'bop' || beat === 'laugh') && (
-            <span
-              aria-hidden
-              className={`absolute left-1/2 top-1/2 flex h-14 w-3 flex-col items-center bg-[#e9a93a] pt-[9px] shadow-[inset_0_8px_0_#d22b32,inset_-2px_0_0_#b9761f] outline outline-1 outline-[#5a0c10] ${beat === 'laugh' ? 'tet-slide' : 'tet-fly'}`}
-              style={{'--sx': `${from.x}px`, '--sy': `${from.y}px`} as CSSProperties}
-            >
-              <span className="text-[6px] font-black leading-none text-[#7a1218] [writing-mode:vertical-rl]">{i + 1}</span>
-            </span>
-          )}
-          {beat === 'laugh' && (
-            <svg aria-hidden viewBox="-100 -100 200 200" className="pointer-events-none absolute left-1/2 top-1/2 size-[300px] -translate-x-1/2 -translate-y-1/2" fill="none" stroke="#fff4dc" strokeOpacity=".5" strokeWidth="2" strokeLinejoin="bevel">
-              <CrackPaths />
-            </svg>
-          )}
-          {beat === 'bop' && (
-            <>
-              <span aria-hidden className="tet-flash pointer-events-none absolute inset-0 bg-[#fff4dc]" />
-              {/* Vết nứt màn hình quanh chỗ trúng */}
-              <svg aria-hidden viewBox="-100 -100 200 200" className="tet-pop-in pointer-events-none absolute left-1/2 top-1/2 size-[300px] -translate-x-1/2 -translate-y-1/2" fill="none" stroke="#fff4dc" strokeOpacity=".75" strokeWidth="2" strokeLinejoin="bevel">
+            {(beat === 'throw' || beat === 'bop' || beat === 'laugh') && (
+              <span
+                aria-hidden
+                className={`absolute left-1/2 top-1/2 flex h-14 w-3 flex-col items-center bg-[#e9a93a] pt-[9px] shadow-[inset_0_8px_0_#d22b32,inset_-2px_0_0_#b9761f] outline outline-1 outline-[#5a0c10] ${beat === 'laugh' ? 'tet-slide' : 'tet-fly'}`}
+                style={{'--sx': `${from.x}px`, '--sy': `${from.y}px`} as CSSProperties}
+              >
+                <span className="text-[6px] font-black leading-none text-[#7a1218] [writing-mode:vertical-rl]">{i + 1}</span>
+              </span>
+            )}
+            {beat === 'laugh' && (
+              <svg aria-hidden viewBox="-100 -100 200 200" className="pointer-events-none absolute left-1/2 top-1/2 size-[300px] -translate-x-1/2 -translate-y-1/2" fill="none" stroke="#fff4dc" strokeOpacity=".5" strokeWidth="2" strokeLinejoin="bevel">
                 <CrackPaths />
               </svg>
-              <div aria-hidden className="tet-spin pointer-events-none absolute left-1/2 top-1/2 size-0">
-                {[0, 120, 240].map((deg) => (
-                  <span key={deg} className="absolute" style={{transform: `rotate(${deg}deg) translate(150px) rotate(-${deg}deg) translate(-50%,-50%)`}}>
-                    <Pixels rows={STAR} className="block size-7" />
-                  </span>
-                ))}
-              </div>
-              <p aria-live="polite" className="tet-bop pointer-events-none absolute inset-x-0 top-[68%] text-center text-[72px] font-black tracking-tight text-[#ffd24d] [text-shadow:0_6px_0_#5a0c10,0_0_30px_rgba(0,0,0,0.5)]">
-                {tr('BỘP!', 'BONK!')}
-              </p>
-            </>
-          )}
-          <p className="absolute inset-x-0 bottom-[max(20px,env(safe-area-inset-bottom))] text-center text-[12px] font-semibold text-[#f6c9c0]/80">{tr('Chạm để bỏ qua', 'Tap to skip')}</p>
+            )}
+            {beat === 'bop' && (
+              <>
+                <span aria-hidden className="tet-flash pointer-events-none absolute inset-0 bg-[#fff4dc]" />
+                {/* Vết nứt màn hình quanh chỗ trúng */}
+                <svg aria-hidden viewBox="-100 -100 200 200" className="tet-pop-in pointer-events-none absolute left-1/2 top-1/2 size-[300px] -translate-x-1/2 -translate-y-1/2" fill="none" stroke="#fff4dc" strokeOpacity=".75" strokeWidth="2" strokeLinejoin="bevel">
+                  <CrackPaths />
+                </svg>
+                <div aria-hidden className="tet-spin pointer-events-none absolute left-1/2 top-1/2 size-0">
+                  {[0, 120, 240].map((deg) => (
+                    <span key={deg} className="absolute" style={{transform: `rotate(${deg}deg) translate(150px) rotate(-${deg}deg) translate(-50%,-50%)`}}>
+                      <Pixels rows={STAR} className="block size-7" />
+                    </span>
+                  ))}
+                </div>
+                <p aria-live="polite" className="tet-bop pointer-events-none absolute inset-x-0 top-[68%] text-center text-[72px] font-black tracking-tight text-[#ffd24d] [text-shadow:0_6px_0_#5a0c10,0_0_30px_rgba(0,0,0,0.5)]">
+                  {tr('BỘP!', 'BONK!')}
+                </p>
+              </>
+            )}
+            <p className="absolute inset-x-0 bottom-[max(20px,env(safe-area-inset-bottom))] text-center text-[12px] font-semibold text-[#f6c9c0]/80">{tr('Chạm để bỏ qua', 'Tap to skip')}</p>
         </>
       )}
 
@@ -793,50 +793,54 @@ function Ritual({
       )}
 
       {beat === 'scroll' && (
-        <div className={`flex ${fortune ? 'h-full' : 'min-h-full'} flex-col items-center justify-center px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[min(72px,9.5dvh)] [@media(max-height:620px)]:pb-3 [@media(max-height:620px)]:pt-2`}>
-          {/* Tờ giấy cuộn: thanh gỗ trên, giấy kem viền đỏ mở dần xuống, thanh gỗ dưới đi theo mép giấy */}
-          {/* Có lá số: tờ giấy cao đúng phần màn còn lại (tối đa 780px), nội dung tab cuộn bên trong */}
-          <div className={`tet-scroll-wrap relative w-full max-w-[400px] [container-type:inline-size] ${fortune ? 'flex max-h-[780px] min-h-0 flex-1 flex-col' : ''}`}>
-            {/* Mướp ngồi vắt vẻo trên thanh gỗ khoe công (không che nút ở dưới) */}
-            <div aria-hidden className="tet-peek pointer-events-none absolute -top-[60px] right-[6%] z-20 flex items-end gap-1 [@media(max-height:620px)]:hidden">
-              <span className="mb-8 rounded-xl rounded-br-none bg-[#fff4dc] px-2.5 py-1.5 text-[12px] font-extrabold text-[#7a1218] shadow-[0_3px_0_#d9a441]">{tr('Thầy phán rồi đó!', 'The master has spoken!')}</span>
-              <div className="relative w-[40px]" style={{aspectRatio: '57 / 96'}}>
-                <PoseImg n={3} />
-              </div>
-            </div>
-            <div aria-hidden className="tet-rod relative z-10 shrink-0 mx-auto h-4 w-[104%] -translate-x-[2%] rounded-full bg-[#8a4b1c] shadow-[inset_0_3px_0_#b06a2c,0_4px_8px_rgba(0,0,0,0.5)] before:absolute before:-left-1 before:top-[-3px] before:size-[22px] before:rounded-full before:bg-[#e9a93a] after:absolute after:-right-1 after:top-[-3px] after:size-[22px] after:rounded-full after:bg-[#e9a93a]" />
-            <div className={`tet-unroll overflow-hidden ${fortune ? 'flex min-h-0 flex-1 flex-col' : ''}`}>
-              <div className={`tet-paper ${fortune ? 'tet-paper-tabs flex min-h-0 flex-1 flex-col' : ''} border-x-4 border-[#b3262c] bg-[#fff3da] px-[5cqw] pb-[5cqw] pt-[4cqw] text-[#7a1218]`}>
-                <h2 ref={head} tabIndex={-1} className="tet-line text-center text-[max(11px,3cqw)] font-extrabold uppercase tracking-[0.3em] text-[#b3262c] outline-none" style={{animationDelay: '0.35s'}}>
-                  {tr('Thầy Mướp phán', 'Master Mướp says')}
-                </h2>
-                {fortune ? (
-                  <LaSoTabs i={i} fortune={fortune} name={name} onForget={onForget} className="tet-line tet-p-laso" style={{animationDelay: '0.5s'}} />
-                ) : (
-                  <div className="tet-line tet-p-laso" style={{animationDelay: '0.5s'}}>
-                    <p className="mt-2 text-center text-[max(16px,4.6cqw)] font-black">{tr('Quẻ đầu năm của bạn', 'Your New Year fortune')}</p>
-                    <ChotCard chot={chotOf(null, LOCS[i], lang === 'en' ? CHOT_EN : undefined)} tier={LOCS[i].tier} className="mt-[2.4cqw]" />
+        // Cả tờ giấy cuộn chung một mạch, hai nút luôn nằm ở đáy màn
+        <div className="flex h-full flex-col">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [mask-image:linear-gradient(to_bottom,black_calc(100%-18px),transparent)]">
+            <div className="flex min-h-full flex-col items-center justify-center px-4 pb-5 pt-[max(72px,env(safe-area-inset-top))] [@media(max-height:620px)]:pt-3">
+              {/* Tờ giấy cuộn: thanh gỗ trên, giấy kem viền đỏ mở dần xuống, thanh gỗ dưới đi theo mép giấy */}
+              <div className="tet-scroll-wrap relative w-full max-w-[400px] [container-type:inline-size]">
+                {/* Mướp ngồi vắt vẻo trên thanh gỗ khoe công (không che nút ở dưới) */}
+                <div aria-hidden className="tet-peek pointer-events-none absolute -top-[60px] right-[6%] z-20 flex items-end gap-1 [@media(max-height:620px)]:hidden">
+                  <span className="mb-8 rounded-xl rounded-br-none bg-[#fff4dc] px-2.5 py-1.5 text-[12px] font-extrabold text-[#7a1218] shadow-[0_3px_0_#d9a441]">{tr('Thầy phán rồi đó!', 'The master has spoken!')}</span>
+                  <div className="relative w-[40px]" style={{aspectRatio: '57 / 96'}}>
+                    <PoseImg n={3} />
                   </div>
-                )}
-                <div className="tet-line tet-p-slip mt-[3cqw] shrink-0" style={{animationDelay: '0.75s'}}>
-                  <LocSlip i={i} full />
                 </div>
-                {!fortune && onAskTuvi && (
-                  <button type="button" onClick={onAskTuvi} className="tet-line tet-p-ask mt-[3cqw] block w-full text-center text-[max(13px,3.6cqw)] font-bold text-[#a5524a] underline underline-offset-4" style={{animationDelay: '0.85s'}}>
-                    {tr('Nhờ thầy Mướp xem tuổi', 'Ask Master Mướp about my year')}
-                  </button>
-                )}
-                {/* Xoay ngang: nút nằm ở cột phải trong tờ giấy cho vừa một màn */}
-                <div className="tet-p-act hidden items-center gap-3">
-                  {khoe}
-                  <button type="button" onClick={onDone} className={`h-12 flex-1 rounded-2xl text-[16px] ${tetGoldBtn}`}>
-                    {instant ? tr('Đóng', 'Close') : (doneLabel ?? tr('Cất vào thiệp', 'Keep it in the card'))}
-                  </button>
+                <div aria-hidden className="tet-rod relative z-10 shrink-0 mx-auto h-4 w-[104%] -translate-x-[2%] rounded-full bg-[#8a4b1c] shadow-[inset_0_3px_0_#b06a2c,0_4px_8px_rgba(0,0,0,0.5)] before:absolute before:-left-1 before:top-[-3px] before:size-[22px] before:rounded-full before:bg-[#e9a93a] after:absolute after:-right-1 after:top-[-3px] after:size-[22px] after:rounded-full after:bg-[#e9a93a]" />
+                <div className="tet-unroll overflow-hidden">
+                  <div className="tet-paper border-x-4 border-[#b3262c] bg-[#fff3da] px-[5cqw] pb-[5cqw] pt-[4cqw] text-[#7a1218]">
+                    <h2 ref={head} tabIndex={-1} className="tet-line text-center text-[max(11px,3cqw)] font-extrabold uppercase tracking-[0.3em] text-[#b3262c] outline-none" style={{animationDelay: '0.35s'}}>
+                      {tr('Thầy Mướp phán', 'Master Mướp says')}
+                    </h2>
+                    {/* Thẻ quẻ đứng đầu: thứ khách tới để xin. Lá số nằm dưới */}
+                    <div className="tet-line tet-p-slip mt-[2.4cqw]" style={{animationDelay: '0.5s'}}>
+                      <LocSlip i={i} full />
+                    </div>
+                    {note && (
+                      <p className="tet-line tet-p-note mt-[3cqw] text-center text-[max(12px,3.3cqw)] font-semibold text-[#a5524a]" style={{animationDelay: '0.6s'}}>
+                        {note}
+                      </p>
+                    )}
+                    {fortune ? (
+                      <LaSoTabs i={i} fortune={fortune} name={name} onForget={onForget} className="tet-line tet-p-laso mt-[4cqw]" style={{animationDelay: '0.75s'}} />
+                    ) : (
+                      <div className="tet-line tet-p-laso mt-[4cqw]" style={{animationDelay: '0.75s'}}>
+                        <ChotCard chot={chotOf(null, LOCS[i], lang === 'en' ? CHOT_EN : undefined)} tier={LOCS[i].tier} />
+                      </div>
+                    )}
+                    {!fortune && onAskTuvi && (
+                      <button type="button" onClick={onAskTuvi} className="tet-line tet-p-ask mt-[2cqw] block min-h-11 w-full text-center text-[max(13px,3.6cqw)] font-bold text-[#a5524a] underline underline-offset-4" style={{animationDelay: '0.85s'}}>
+                        {tr('Nhờ thầy Mướp xem tuổi', 'Ask Master Mướp about my year')}
+                      </button>
+                    )}
+                  </div>
                 </div>
+                <div aria-hidden className="tet-rod relative z-10 shrink-0 mx-auto h-4 w-[104%] -translate-x-[2%] rounded-full bg-[#8a4b1c] shadow-[inset_0_3px_0_#b06a2c,0_4px_8px_rgba(0,0,0,0.5)] before:absolute before:-left-1 before:top-[-3px] before:size-[22px] before:rounded-full before:bg-[#e9a93a] after:absolute after:-right-1 after:top-[-3px] after:size-[22px] after:rounded-full after:bg-[#e9a93a]" />
               </div>
             </div>
-            <div aria-hidden className="tet-rod relative z-10 shrink-0 mx-auto h-4 w-[104%] -translate-x-[2%] rounded-full bg-[#8a4b1c] shadow-[inset_0_3px_0_#b06a2c,0_4px_8px_rgba(0,0,0,0.5)] before:absolute before:-left-1 before:top-[-3px] before:size-[22px] before:rounded-full before:bg-[#e9a93a] after:absolute after:-right-1 after:top-[-3px] after:size-[22px] after:rounded-full after:bg-[#e9a93a]" />
-            <div className="tet-act-out tet-line mt-6 flex shrink-0 items-center gap-3 [@media(max-height:620px)]:mt-3" style={{animationDelay: '1s'}}>
+          </div>
+          <div className="shrink-0 px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-2 [@media(max-height:620px)]:pb-[max(10px,env(safe-area-inset-bottom))]">
+            <div className="tet-line mx-auto flex w-full max-w-[400px] items-center gap-3 [container-type:inline-size]" style={{animationDelay: '1s'}}>
               {khoe}
               <button type="button" onClick={onDone} className={`h-14 flex-1 rounded-2xl text-[17px] [@media(max-height:620px)]:h-12 ${tetGoldBtn}`}>
                 {instant ? tr('Đóng', 'Close') : (doneLabel ?? tr('Cất vào thiệp', 'Keep it in the card'))}
@@ -849,26 +853,51 @@ function Ritual({
   )
 }
 
-function FortuneForm({initial, onSubmit, onSkip}: {initial: Profile | null; onSubmit: (p: Profile) => void; onSkip: () => void}) {
+// Chữ đang gõ dở trong ô khai tuổi: lỡ đóng rồi mở lại thì vẫn còn. Chỉ nằm trong bộ nhớ của trang này, gieo xong là xoá.
+// Tách phần của mình và của người gieo ké
+type FormDraft = {name: string; d: string; m: string; y: string; g: Gender | null}
+const formDrafts = new Map<'me' | 'guest', FormDraft>()
+
+function FortuneForm({who, initial, onSubmit, onSkip}: {who: 'me' | 'guest'; initial: Profile | null; onSubmit: (p: Profile) => void; onSkip: () => void}) {
   const tr = useTr()
-  const [name, setName] = useState(initial?.name ?? '')
-  const [d, setD] = useState(initial ? String(initial.d) : '')
-  const [m, setM] = useState(initial ? String(initial.m) : '')
-  const [y, setY] = useState(initial ? String(initial.y) : '')
-  const [g, setG] = useState<Gender | null>(initial?.g ?? null)
+  const [{name, d, m, y, g}, setForm] = useState<FormDraft>(
+    () => formDrafts.get(who) ?? (initial ? {name: initial.name, d: String(initial.d), m: String(initial.m), y: String(initial.y), g: initial.g} : {name: '', d: '', m: '', y: '', g: null}),
+  )
   const [error, setError] = useState('')
+  const set = (p: Partial<FormDraft>) => {
+    const next = {name, d, m, y, g, ...p}
+    formDrafts.set(who, next)
+    setForm(next)
+    setError('')
+  }
+  const dayRef = useRef<HTMLInputElement>(null)
+  const monthRef = useRef<HTMLInputElement>(null)
+  const yearRef = useRef<HTMLInputElement>(null)
+  // Máy có chuột thì đặt sẵn con trỏ vào ô ngày. Điện thoại thì không: bàn phím bật lên che nửa form và lối "Chỉ gieo quẻ"
+  useEffect(() => {
+    if (!window.matchMedia('(pointer: coarse)').matches) dayRef.current?.focus()
+  }, [])
   const errId = useId()
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const [dd, mm, yy] = [d, m, y].map((v) => Number(v.trim()))
     if (!validDate(dd, mm, yy)) return setError(tr('Ngày sinh chưa đúng, ví dụ 15 / 1 / 1990.', 'That date does not look right. Try 15 / 1 / 1990 (day first).'))
-    if (!g) return setError(tr('Chọn Nam, Nữ hoặc Không muốn nói.', 'Please pick one: Male, Female or Rather not say.'))
-    onSubmit({name: cleanName(name), d: dd, m: mm, y: yy, g})
+    // Giới tính không bắt buộc: bỏ trống thì lá số không có phần sao
+    onSubmit({name: cleanName(name), d: dd, m: mm, y: yy, g: g ?? 'khac'})
   }
   const field =
     'h-12 w-full rounded-xl border border-[#f2c14e]/50 bg-black/20 px-3 text-[16px] font-bold text-[#fff4dc] placeholder:text-[#f6c9c0]/70 outline-none focus:border-[#ffd877] focus:bg-black/30'
   const num = (v: string) => v.replace(/\D/g, '')
+  // Gõ đủ ngày thì nhảy sang tháng, đủ tháng thì sang năm (ngày 4–9, tháng 2–9 một chữ số là đủ). Chỉ khi đang gõ thêm, không phải lúc xoá
+  const typeDay = (v: string) => {
+    set({d: v})
+    if (v.length > d.length && (v.length === 2 || Number(v) > 3)) monthRef.current?.focus()
+  }
+  const typeMonth = (v: string) => {
+    set({m: v})
+    if (v.length > m.length && (v.length === 2 || Number(v) > 1)) yearRef.current?.focus()
+  }
   const GENDERS: [Gender, string][] = [
     ['nam', tr('Nam', 'Male')],
     ['nu', tr('Nữ', 'Female')],
@@ -879,29 +908,33 @@ function FortuneForm({initial, onSubmit, onSkip}: {initial: Profile | null; onSu
     <form onSubmit={submit} noValidate className="flex flex-col gap-3">
       <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-[#f6c9c0]">
         {tr('Tên gọi (không bắt buộc)', 'Your name (optional)')}
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={NAME_MAX} autoComplete="nickname" placeholder="Lan" className={field} />
+        <input value={name} onChange={(e) => set({name: e.target.value})} maxLength={NAME_MAX} autoComplete={who === 'me' ? 'nickname' : 'off'} placeholder="Lan" className={field} />
       </label>
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1.5 text-[13px] font-semibold text-[#f6c9c0]">{tr('Ngày sinh (dương lịch)', 'Date of birth')}</legend>
-        <div className="grid grid-cols-[1fr_1fr_1.5fr] gap-2">
-          <input aria-label={tr('Ngày', 'Day')} inputMode="numeric" maxLength={2} placeholder={tr('Ngày', 'Day')} value={d} onChange={(e) => (setD(num(e.target.value)), setError(''))} aria-describedby={error ? errId : undefined} autoFocus className={field} />
-          <input aria-label={tr('Tháng', 'Month')} inputMode="numeric" maxLength={2} placeholder={tr('Tháng', 'Month')} value={m} onChange={(e) => (setM(num(e.target.value)), setError(''))} aria-describedby={error ? errId : undefined} className={field} />
-          <input aria-label={tr('Năm', 'Year')} inputMode="numeric" maxLength={4} placeholder={tr('Năm', 'Year')} value={y} onChange={(e) => (setY(num(e.target.value)), setError(''))} aria-describedby={error ? errId : undefined} className={field} />
+        {/* Backspace ở ô trống thì lùi về ô trước */}
+        <div className="grid grid-cols-[1fr_1fr_1.5fr] gap-2 max-[359px]:[&>input]:px-2">
+          <input aria-label={tr('Ngày', 'Day')} inputMode="numeric" maxLength={2} placeholder={tr('Ngày', 'Day')} value={d} ref={dayRef} onChange={(e) => typeDay(num(e.target.value))} aria-describedby={error ? errId : undefined} className={field} />
+          <input aria-label={tr('Tháng', 'Month')} inputMode="numeric" maxLength={2} placeholder={tr('Tháng', 'Month')} value={m} ref={monthRef} onChange={(e) => typeMonth(num(e.target.value))} onKeyDown={(e) => e.key === 'Backspace' && !m && (e.preventDefault(), dayRef.current?.focus())} aria-describedby={error ? errId : undefined} className={field} />
+          <input aria-label={tr('Năm', 'Year')} inputMode="numeric" maxLength={4} placeholder={tr('Năm', 'Year')} value={y} ref={yearRef} onChange={(e) => set({y: num(e.target.value)})} onKeyDown={(e) => e.key === 'Backspace' && !y && (e.preventDefault(), monthRef.current?.focus())} aria-describedby={error ? errId : undefined} className={field} />
         </div>
       </fieldset>
-      <div role="radiogroup" aria-label={tr('Giới tính', 'Gender')} className="grid grid-cols-[1fr_1fr_1.6fr] gap-2">
-        {GENDERS.map(([v, label]) => (
-          <button
-            key={v}
-            type="button"
-            role="radio"
-            aria-checked={g === v}
-            onClick={() => (setG(v), setError(''))}
-            className={`h-11 rounded-xl border text-[14px] font-bold transition ${g === v ? 'border-[#ffd877] bg-[#ffd877] text-[#5a1206]' : 'border-[#f2c14e]/50 bg-black/15 text-[#fff4dc]'}`}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="flex flex-col gap-1.5">
+        <p id={`${errId}-g`} className="text-[13px] font-semibold text-[#f6c9c0]">{tr('Giới tính (để xem sao, không bắt buộc)', 'Gender (for your star, optional)')}</p>
+        <div role="radiogroup" aria-labelledby={`${errId}-g`} className="grid grid-cols-[1fr_1fr_1.6fr] gap-2">
+          {GENDERS.map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={g === v}
+              onClick={() => set({g: v})}
+              className={`h-11 rounded-xl border text-[14px] font-bold transition ${g === v ? 'border-[#ffd877] bg-[#ffd877] text-[#5a1206]' : 'border-[#f2c14e]/50 bg-black/15 text-[#fff4dc]'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
       <p className="text-[12px] font-medium leading-snug text-[#f6c9c0]">
         {tr(
@@ -1065,19 +1098,14 @@ const FORTUNE_CSS = `
 .tet-reveal .tet-stamp{width:min(24dvh,96px)!important}
 .tet-reveal .tet-spin{display:none}
 .tet-scroll-wrap{max-width:min(780px,calc(100vw - 32px))!important}
-.tet-paper{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);border-radius:6px;border-top:4px solid #8a4b1c;border-bottom:4px solid #8a4b1c;column-gap:18px;align-items:start;padding:10px 18px 12px!important}
+.tet-paper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);grid-template-rows:auto auto auto auto 1fr;border-radius:6px;border-top:4px solid #8a4b1c;border-bottom:4px solid #8a4b1c;column-gap:18px;align-items:start;padding:10px 18px 12px!important}
 .tet-paper>h2{grid-column:1/-1;font-size:12px!important;line-height:1.2!important}
 .tet-rod{display:none!important}
-.tet-p-laso{grid-column:1;grid-row:2/span 3;container-type:inline-size}
-.tet-p-slip{grid-column:2;grid-row:2;container-type:inline-size;margin-top:8px!important}
-.tet-p-ask{grid-column:2;grid-row:3;font-size:13px!important;margin-top:6px!important}
-.tet-p-act{grid-column:2;grid-row:4;display:flex!important;flex-direction:column-reverse;align-items:stretch!important;gap:8px!important;margin-top:10px}
-.tet-p-act>*{width:100%;flex:none!important}
-.tet-p-act .rounded-full{color:#7a1218!important;border-color:#c98a3a!important;font-size:14px!important;justify-content:center}
-.tet-paper-tabs{display:grid!important;grid-template-rows:auto auto auto minmax(0,1fr)}
-.tet-paper-tabs .tet-p-laso{min-height:0;align-self:stretch}
+.tet-p-slip{grid-column:1;grid-row:2;container-type:inline-size;margin-top:8px!important}
+.tet-p-note{grid-column:1;grid-row:3;font-size:12px!important;margin-top:8px!important}
+.tet-p-ask{grid-column:1;grid-row:4;font-size:13px!important;margin-top:4px!important}
+.tet-p-laso{grid-column:2;grid-row:2/span 4;container-type:inline-size;margin-top:8px!important}
 .tet-laso-panel{font-size:13px!important;line-height:1.35!important}
-.tet-act-out{display:none!important}
 }
 @media (prefers-reduced-motion:reduce){.tet-shine,.tet-pop-in,.tet-shake-hard,.tet-jiggle,.tet-glint,.tet-slide,.tet-laugh,.tet-fly,.tet-quake,.tet-flash,.tet-bop,.tet-spin,.tet-unroll,.tet-line,.tet-peek,.tet-stick-in,.tet-stamp,.tet-rays{animation:none}}
 `
@@ -1089,12 +1117,15 @@ export function TetFortune({
   onEvent,
   entry,
   doneLabel,
+  forOthers = false,
 }: {
   cardKey: string
   color: string
   onEvent: (e: FortuneEvent) => void
   entry?: (open: () => void) => ReactNode
   doneLabel?: string
+  // Hiện nút "Gieo cho người khác" dưới quẻ đã gieo (cửa Xin quẻ)
+  forOthers?: boolean
 }) {
   // Chỉ chạy trên trình duyệt: phần này chỉ hiện sau khi mở thiệp
   const lang = useTetLang()
@@ -1103,12 +1134,22 @@ export function TetFortune({
   const [profile, setProfile] = useState<Profile | null>(() => readProfile())
   const [sheet, setSheet] = useState<'form' | 'ritual' | 'review' | null>(null)
   const formRef = useRef<HTMLDivElement>(null)
+  const formHead = useRef<HTMLHeadingElement>(null)
   const [pending, setPending] = useState<Saved | null>(null)
   const [audio, setAudio] = useState<AudioContext | null>(null)
   const titleId = useId()
-  const fortune = useMemo(() => (profile ? fortuneOf(profile) : null), [profile])
+  // Gieo cho người khác (Tết cả nhà chuyền tay một điện thoại): khai tên tuổi riêng, quẻ và ngày sinh của họ
+  // không lưu, không đè lên quẻ của chủ máy. guest.i: quẻ đã lật của người này, để xem tuổi sau vẫn đúng quẻ đó
+  const [guest, setGuest] = useState<{i: number | null; profile: Profile | null} | null>(null)
+  const who = guest ? 'guest' : 'me'
+  const myFortune = useMemo(() => (profile ? fortuneOf(profile) : null), [profile])
+  const guestProfile = guest?.profile ?? null
+  const guestFortune = useMemo(() => (guestProfile ? fortuneOf(guestProfile) : null), [guestProfile])
+  const person = guest ? guestProfile : profile
+  const fortune = guest ? guestFortune : myFortune
 
   const startRitual = (tuvi: boolean) => {
+    formDrafts.delete(who)
     // Tạo AudioContext ngay trong cú bấm (Safari chỉ cho phát tiếng sau thao tác).
     // Đã tắt tiếng bằng nút loa trên thiệp (sound.ts) thì lễ xin quẻ cũng im
     if (soundOff()) setAudio(null)
@@ -1118,22 +1159,41 @@ export function TetFortune({
         void ctx.resume()
         setAudio(ctx)
       } catch {}
-    setPending({i: saved?.i ?? drawLocIndex(), tuvi})
+    setPending({i: (guest ? guest.i : saved?.i) ?? drawLocIndex(), tuvi})
     setSheet('ritual')
+  }
+  // Que vừa lật ra số
+  const reveal = () => {
+    if (!pending) return
+    if (guest) setGuest({...guest, i: pending.i})
+    else store(queKey(cardKey), pending)
+  }
+  const close = () => {
+    setSheet(null)
+    setGuest(null)
   }
   const finish = () => {
     if (!pending) return
-    store(queKey(cardKey), pending)
-    setSaved(pending)
-    setSheet(null)
+    if (!guest) {
+      store(queKey(cardKey), pending)
+      setSaved(pending)
+    }
+    close()
     onEvent({action: pending.tuvi ? 'phan' : 'gieo', tier: LOCS[pending.i].tier})
   }
+  // Đóng ô khai tuổi. Người gieo ké đã có quẻ thì về lại tờ quẻ, vì quẻ của họ không lưu ở đâu khác
+  const closeForm = () => (guest && guest.i !== null ? setSheet('review') : close())
   const submitProfile = (p: Profile) => {
-    store(PROFILE_KEY, p)
-    setProfile(p)
+    if (guest) setGuest({...guest, profile: p})
+    else {
+      store(PROFILE_KEY, p)
+      setProfile(p)
+    }
     startRitual(true)
   }
   const forget = () => {
+    formDrafts.delete(who)
+    if (guest) return setGuest({...guest, profile: null})
     store(PROFILE_KEY, null)
     setProfile(null)
     if (saved) {
@@ -1143,16 +1203,24 @@ export function TetFortune({
     }
   }
 
-  useBackClose(sheet === 'form', () => setSheet(null))
+  // Ô khai tuổi vừa mở: đưa tiêu điểm vào tiêu đề (điện thoại không tự bật bàn phím, xem FortuneForm)
+  useEffect(() => {
+    if (sheet === 'form' && !formRef.current?.contains(document.activeElement)) formHead.current?.focus({preventScroll: true})
+  }, [sheet])
+  useBackClose(sheet === 'form', closeForm)
   // Esc đóng ô nhập (lúc đang gieo thì không)
+  const closeEsc = useRef(closeForm)
+  useEffect(() => {
+    closeEsc.current = closeForm
+  })
   useEffect(() => {
     if (sheet !== 'form') return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && isTopModal(formRef.current) && setSheet(null)
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && isTopModal(formRef.current) && closeEsc.current()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [sheet])
 
-  const showTuvi = !!(saved?.tuvi && fortune)
+  const showTuvi = !!(saved?.tuvi && myFortune)
   // Ảnh khoe chỉ mang số quẻ, con giáp, sao (không tên, không ngày sinh)
   const khoeFor = (q: Saved) => {
     const f = q.tuvi ? fortune : null
@@ -1184,6 +1252,7 @@ export function TetFortune({
         </aside>
       ) : (
         // Đã gieo: chỉ còn hàng quẻ, bấm để mở lại tờ giấy (lá số + khoe quẻ)
+        <>
         <button type="button" onClick={review} aria-label={`${tr('Quẻ số', 'Fortune no.')} ${saved.i + 1}. ${showTuvi ? tr('Xem lại lá số', 'See the reading again') : tr('Xem lại quẻ', 'See it again')}`} className="tet-drop block w-full text-left">
           <LocSlip
             i={saved.i}
@@ -1194,6 +1263,19 @@ export function TetFortune({
             }
           />
         </button>
+        {forOthers && (
+          <button
+            type="button"
+            onClick={() => {
+              setGuest({i: null, profile: null})
+              setSheet('form')
+            }}
+            className={`-mt-1 flex h-12 w-full items-center justify-center rounded-[16px] px-4 text-[15px] ${tetGhostBtn}`}
+          >
+            {tr('Gieo cho người khác', 'Draw for someone else')}
+          </button>
+        )}
+        </>
       )}
 
       {(sheet === 'ritual' || sheet === 'review') &&
@@ -1203,19 +1285,20 @@ export function TetFortune({
             key={sheet}
             i={pending.i}
             fortune={pending.tuvi ? fortune : null}
-            name={profile?.name ?? ''}
+            name={person?.name ?? ''}
+            note={guest ? tr('Quẻ này không lưu lại. Muốn giữ thì bấm Khoe quẻ.', 'This one is not saved. Tap Share to keep it.') : undefined}
             audio={audio}
-            onReveal={() => store(queKey(cardKey), pending)}
-            onCancel={() => setSheet(null)}
+            onReveal={reveal}
+            onCancel={close}
             instant={sheet === 'review'}
             doneLabel={doneLabel}
             khoe={khoeFor(pending)}
             onAskTuvi={() => {
-              // Lần gieo đầu: cất quẻ trước, để xem tuổi xong vẫn đúng quẻ này (thiệp nhóm gieo ngẫu nhiên)
-              if (sheet === 'ritual') finish()
+              // Lần gieo đầu: cất quẻ trước, để xem tuổi xong vẫn đúng quẻ này (người gieo ké: guest.i đã giữ)
+              if (sheet === 'ritual' && !guest) finish()
               setSheet('form')
             }}
-            onDone={sheet === 'review' ? () => setSheet(null) : finish}
+            onDone={sheet === 'review' ? close : finish}
             onForget={() => {
               forget()
               if (sheet === 'review') setPending({...pending, tuvi: false})
@@ -1229,19 +1312,19 @@ export function TetFortune({
             <div ref={formRef} role="dialog" aria-modal="true" aria-labelledby={titleId} lang={lang} className={`relative max-h-dvh w-full max-w-[420px] overflow-y-auto overscroll-contain rounded-t-[28px] px-6 pb-[max(24px,env(safe-area-inset-bottom))] pt-6 text-[#fff4dc] sm:rounded-[28px] ${tetPanel}`}>
               {
                 <>
-                  <button type="button" aria-label={tr('Đóng', 'Close')} onClick={() => setSheet(null)} className="absolute right-4 top-4 grid size-10 place-items-center rounded-full border border-[#f2c14e]/60 text-[20px] font-bold">
+                  <button type="button" aria-label={tr('Đóng', 'Close')} onClick={closeForm} className="absolute right-4 top-4 grid size-10 place-items-center rounded-full border border-[#f2c14e]/60 text-[20px] font-bold">
                     ×
                   </button>
                   <div className="mb-4 flex items-end gap-3 pr-12">
                     <MuopThay className="w-[52px] shrink-0" />
                     <div>
                       <p className="text-[10.5px] font-bold uppercase tracking-[0.24em] text-[#ffd877]">{tr('Tết Đinh Mùi · 2027', 'Year of the Goat')}</p>
-                      <h2 id={titleId} className="text-[22px] font-black leading-tight [text-shadow:0_3px_0_#5a0c10]">
+                      <h2 ref={formHead} tabIndex={-1} id={titleId} className="text-[22px] font-black leading-tight outline-none [text-shadow:0_3px_0_#5a0c10]">
                         {tr('Cho thầy xin tuổi nào', 'When were you born?')}
                       </h2>
                     </div>
                   </div>
-                  <FortuneForm initial={profile} onSubmit={submitProfile} onSkip={() => startRitual(false)} />
+                  <FortuneForm key={who} who={who} initial={guest ? null : profile} onSubmit={submitProfile} onSkip={() => startRitual(false)} />
                 </>
               }
             </div>

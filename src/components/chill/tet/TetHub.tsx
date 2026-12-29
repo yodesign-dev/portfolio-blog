@@ -107,7 +107,7 @@ function Pick({titleId, onPick, onEnterCafe}: {titleId?: string; onPick: (d: 'th
 }
 
 // Cửa "Xin quẻ đầu năm": quẻ của chính mình (gieo một lần trên máy), xong mời gửi thiệp
-function TetQue({titleId, from, onBack, onThiep, onEnterCafe}: {titleId?: string; from: TetFrom; onBack: () => void; onThiep: () => void; onEnterCafe?: () => void}) {
+function TetQue({titleId, from, onBack, onThiep, onEnterCafe, onListen}: {titleId?: string; from: TetFrom; onBack: () => void; onThiep: () => void; onEnterCafe?: () => void; onListen?: () => void}) {
   const tr = useTr()
   const [que, setQue] = useSelfQue()
   const drawn = que !== null
@@ -130,6 +130,7 @@ function TetQue({titleId, from, onBack, onThiep, onEnterCafe}: {titleId?: string
           cardKey={SELF_QUE}
           color="#b3262c"
           doneLabel={tr('Xong', 'Done')}
+          forOthers
           onEvent={(e) => {
             if (e.action !== 'khoe') setQue(readSelfQue())
             trackEvent({name: 'Chill Tet', props: {...e, from: 'que'}})
@@ -169,7 +170,7 @@ function TetQue({titleId, from, onBack, onThiep, onEnterCafe}: {titleId?: string
           </div>
         )}
       </div>
-      {onEnterCafe && <CafeLink onClick={onEnterCafe} />}
+      {onEnterCafe ? <CafeLink onClick={onEnterCafe} /> : drawn && onListen && <CafeLink onClick={onListen} />}
     </>
   )
 }
@@ -201,12 +202,15 @@ export function TetHub({
   from,
   door: initial = 'hub',
   onEnterCafe,
+  onListen,
   titleId,
   replyTo,
 }: {
   from: TetFrom
   door?: TetDoor
   onEnterCafe?: () => void
+  // Đang ở trong quán mà nhạc chưa chạy: lối "Vào quán nghe nhạc" sau khi gieo xong (đóng ngăn, bật nhạc)
+  onListen?: () => void
   titleId?: string
   replyTo?: string
 }) {
@@ -223,7 +227,7 @@ export function TetHub({
   return (
     <div ref={rootRef} className={`${tetFont.className} flex flex-col gap-5 text-[#fff4dc]`}>
       {door === 'hub' && <Pick titleId={titleId} onPick={(d) => go(d, 'door')} onEnterCafe={onEnterCafe} />}
-      {door === 'que' && <TetQue titleId={titleId} from={from} onBack={() => go('hub', 'back')} onThiep={() => go('thiep', 'back')} onEnterCafe={onEnterCafe} />}
+      {door === 'que' && <TetQue titleId={titleId} from={from} onBack={() => go('hub', 'back')} onThiep={() => go('thiep', 'back')} onEnterCafe={onEnterCafe} onListen={onListen} />}
       {door === 'thiep' && (
         <TetComposer
           from={from}

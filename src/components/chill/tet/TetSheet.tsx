@@ -15,7 +15,7 @@ import {isTopModal, TetBlossoms, TetGarland, tetFocus, tetPanel} from './TetFram
 // Trang mở thiệp cũng dùng ngăn này (nút "Gửi thiệp ngay"): truyền replyTo + onEnterCafe, bọc trong lớp fixed
 // door: cửa mở sẵn (mặc định màn chọn hai cửa; /lixi → thiệp, /que → quẻ)
 // lang, onLang: nút EN / VI nằm ngay trên ngăn vì nút của quán bị ngăn che. Thiệp gửi đi theo ngôn ngữ đang chọn
-export function TetSheet({lang, onLang, open, onClose, from, door, replyTo, onEnterCafe}: {lang: Lang; onLang: (l: Lang) => void; open: boolean; onClose: () => void; from: TetFrom; door?: TetDoor; replyTo?: string; onEnterCafe?: () => void}) {
+export function TetSheet({lang, onLang, open, onClose, from, door, replyTo, onEnterCafe, onListen}: {lang: Lang; onLang: (l: Lang) => void; open: boolean; onClose: () => void; from: TetFrom; door?: TetDoor; replyTo?: string; onEnterCafe?: () => void; onListen?: () => void}) {
   const closeRef = useRef<HTMLButtonElement>(null)
   const rootRef = useRef<HTMLElement>(null)
   // Đóng ngăn thì trả focus về nút đã mở nó. Nút đó biến mất (ô ở màn chào, mục trong Thực đơn) thì về
@@ -124,7 +124,7 @@ export function TetSheet({lang, onLang, open, onClose, from, door, replyTo, onEn
         {/* Mở lại là bắt đầu lại từ cửa đã chọn */}
         {open && (
           <TetLangProvider value={lang}>
-            <TetHub from={from} door={door} titleId="chill-tet-title" replyTo={replyTo} onEnterCafe={onEnterCafe} />
+            <TetHub from={from} door={door} titleId="chill-tet-title" replyTo={replyTo} onEnterCafe={onEnterCafe} onListen={onListen} />
           </TetLangProvider>
         )}
       </div>
