@@ -5816,18 +5816,19 @@ export function ChillRoom({
         </div>
       </div>
 
-      {/* Nền tối sau bảng cảm ơn / nhật ký — bấm ra ngoài để đóng */}
+      {/* Nền tối sau bảng cảm ơn / nhật ký / kệ / Mướp chúc Tết — bấm ra ngoài để đóng */}
       <button
         type="button"
-        aria-label={updatesOpen ? t.room.closeUpdates : shelfOpen ? t.shelf.close : t.room.closeBoard}
+        aria-label={updatesOpen ? t.room.closeUpdates : shelfOpen ? t.shelf.close : tetOpen ? (lang === 'en' ? 'Close' : 'Đóng') : t.room.closeBoard}
         tabIndex={-1}
         onClick={() => {
           setBoardOpen(false)
           setUpdatesOpen(false)
           setShelfOpen(false)
+          setTetOpen(false)
         }}
         className={`absolute inset-0 z-30 cursor-default bg-black/55 backdrop-blur-[2px] transition-opacity duration-300 ${
-          boardOpen || updatesOpen || shelfOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
+          boardOpen || updatesOpen || shelfOpen || tetOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
       />
 
