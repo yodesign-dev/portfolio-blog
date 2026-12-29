@@ -117,10 +117,13 @@ function LocSlip({i, className = '', trail, full = false}: {i: number; className
 // Que xăm thật (10/12): thẻ tre dẹt, đầu sơn son có đai vàng, thớ tre, chuôi mòn tay; chữ mực dọc kiểu chùa
 // "第二十五籤" (quẻ thứ 25). Vẽ lưới pixel 24×160 cho hợp quán, chữ Hán để mượt cho dễ đọc
 const HAN_SO = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九']
+// 1–999. Từ 100: hàng chục luôn ghi số (一百一十), chục bằng 0 thì đệm 零 (一百零一)
 function hanNum(n: number) {
-  const t = Math.floor(n / 10)
+  const h = Math.floor(n / 100)
+  const t = Math.floor(n / 10) % 10
   const u = n % 10
-  return (t ? `${t > 1 ? HAN_SO[t] : ''}十` : '') + HAN_SO[u]
+  const tens = t ? `${t > 1 || h ? HAN_SO[t] : ''}十` : h && u ? '零' : ''
+  return (h ? `${HAN_SO[h]}百` : '') + tens + HAN_SO[u]
 }
 const HAN_FONT = '"Noto Serif TC","Noto Serif CJK TC","Songti TC","STSong","PMingLiU","SimSun",serif'
 

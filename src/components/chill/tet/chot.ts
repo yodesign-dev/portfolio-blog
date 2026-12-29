@@ -15,7 +15,7 @@ const HEAD: Record<AspectKey, string> = {
 // Mặt cao nhất chỉ 3 sao trở xuống
 const HEAD_DEU = 'Năm chậm mà chắc: giữ nhịp, việc gì cũng qua.'
 const DUOC: Record<AspectKey, string> = {
-  cong: 'được ghi nhận, việc mới cứ mạnh dạn nhận',
+  cong: 'công sức được ghi nhận, việc mới cứ mạnh dạn nhận',
   tai: 'có khoản thu thêm, nhớ để dành một phần',
   tinh: 'nhà cửa êm, dễ gặp người hợp ý',
   khoe: 'khoẻ khoắn, hợp bắt đầu một môn thể thao',
