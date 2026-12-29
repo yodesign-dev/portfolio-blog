@@ -9,6 +9,8 @@
 import Image from 'next/image'
 import {useEffect, useRef, useState, type ReactNode} from 'react'
 import {trackEvent} from '@/lib/analytics'
+import {useBackClose} from '../back-close'
+import {readDraft, saveDraft} from './draft'
 import {GROUP_EN, THEME_EN} from './en'
 import {useTetLang, useTr} from './lang'
 import {cardLink, cleanName, NAME_MAX} from './link'
@@ -53,21 +55,37 @@ export function TetComposer({
 }) {
   const lang = useTetLang()
   const tr = useTr()
-  const [step, setStep] = useState<Step>('group')
-  const [group, setGroup] = useState<TetGroup | null>(null)
-  const [wish, setWish] = useState<TetWish | null>(null)
-  const [theme, setTheme] = useState<TetTheme>(TET_THEMES[0])
-  const [name, setName] = useState('')
+  // Thiệp soạn dở (draft.ts): mở lại là vào đúng bước đang làm. Phần này chỉ dựng sau khi mở ngăn, không render trên server
+  const [draft] = useState(() => readDraft(replyTo))
+  const [step, setStep] = useState<Step>(draft?.step ?? 'group')
+  const [group, setGroup] = useState<TetGroup | null>(draft?.wish.group ?? null)
+  const [wish, setWish] = useState<TetWish | null>(draft?.wish ?? null)
+  const [theme, setTheme] = useState<TetTheme>(draft?.theme ?? TET_THEMES[0])
+  const [name, setName] = useState(draft?.name ?? '')
+  // Đã gửi hoặc chép link: thiệp này xong, không còn là bản nháp cho tới khi sửa tiếp
+  const [sent, setSent] = useState(false)
   const [editName, setEditName] = useState(false)
   const headRef = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
+    saveDraft(wish && !sent ? {step: step === 'send' ? 'send' : 'compose', wish, theme, name} : null, replyTo)
+  }, [wish, theme, name, step, sent, replyTo])
+
+  // Nút Back của điện thoại lùi từng bước: gửi → soạn → chọn nhóm, rồi mới đóng ngăn. Đăng ký sau một nhịp để
+  // nằm trên ngăn (TetSheet): mở lại thiệp dở thì hai bên dựng cùng lúc, ngăn đăng ký sau sẽ giành mất cú Back
+  const [ready, setReady] = useState(false)
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- cần đúng một nhịp sau khi dựng
+  useEffect(() => setReady(true), [])
+  useBackClose(ready && step !== 'group', () => setStep(step === 'send' ? 'compose' : 'group'))
+
+  useEffect(() => {
+    if (draft?.name) return
     try {
       /* eslint-disable react-hooks/set-state-in-effect -- đọc localStorage / khả năng của máy sau khi hydrate */
       setName(cleanName(localStorage.getItem(NAME_KEY)))
     } catch {}
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [])
+  }, [draft])
 
   // Đổi bước: đưa focus về tiêu đề cho trình đọc màn hình và bàn phím
   useEffect(() => {
@@ -79,11 +97,20 @@ export function TetComposer({
 
   const chooseGroup = (g: TetGroup) => {
     playSfx('tap')
-    setGroup(g)
-    setWish(pickWish(g))
-    setTheme(defaultThemeFor(g))
+    // Chọn lại đúng nhóm đang soạn thì giữ nguyên câu và cảnh
+    if (g !== group || !wish) {
+      setGroup(g)
+      setWish(pickWish(g))
+      setTheme(defaultThemeFor(g))
+      setSent(false)
+    }
     setStep('compose')
     track('group', {group: g})
+  }
+
+  const typeName = (v: string) => {
+    setName(Array.from(v).slice(0, NAME_MAX).join(''))
+    setSent(false)
   }
 
   const saveName = () => {
@@ -220,6 +247,7 @@ export function TetComposer({
             onClick={() => {
               playSfx('paper')
               setWish(pickWish(group, wish))
+              setSent(false)
               track('shuffle', {group})
             }}
             className={`mx-auto flex h-11 items-center gap-2 rounded-xl px-4 text-sm ${tetGhostBtn}`}
@@ -244,6 +272,7 @@ export function TetComposer({
                     onClick={() => {
                       if (!on) playSfx('tick')
                       setTheme(t)
+                      setSent(false)
                       track('theme', {theme: t.id})
                     }}
                     className={`flex min-h-[58px] flex-col items-start justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-left text-[12.5px] font-bold leading-tight transition ${chip} ${on ? 'border-[#ffd877] bg-[#fff3da] text-[#7a1218] shadow-[0_3px_0_#d9a441]' : 'border-[#f2c14e]/35 bg-black/15 text-[#fff4dc] hover:border-[#f2c14e]/80'}`}
@@ -260,7 +289,7 @@ export function TetComposer({
             <span className="text-[13px] font-bold text-[#ffe7b8]">{tr('Tên bạn (hiện ở cuối thiệp)', 'Your name (shown on the card)')}</span>
             <input
               value={name}
-              onChange={(e) => setName(Array.from(e.target.value).slice(0, NAME_MAX).join(''))}
+              onChange={(e) => typeName(e.target.value)}
               maxLength={NAME_MAX * 2}
               placeholder={tr('Ví dụ: Lan', 'For example: Lan')}
               autoComplete="given-name"
@@ -326,7 +355,7 @@ export function TetComposer({
               <span className="text-[13px] font-bold text-[#ffe7b8]">{tr('Ký tên', 'Your name')} {!signed && <span className="font-medium text-[#f6c9c0]">· {tr('để bạn bè biết thiệp của ai', 'so they know who it is from')}</span>}</span>
               <input
                 value={name}
-                onChange={(e) => setName(Array.from(e.target.value).slice(0, NAME_MAX).join(''))}
+                onChange={(e) => typeName(e.target.value)}
                 onBlur={() => saveName() && setEditName(false)}
                 onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
                 autoFocus={editName && !!signed}
@@ -347,7 +376,14 @@ export function TetComposer({
               if (channel === 'copy') track('copy', {group: wish.group, theme: theme.id})
               else track('share', {group: wish.group, theme: theme.id, channel})
             }}
-            onAnother={() => setStep('group')}
+            onSent={() => setSent(true)}
+            onAnother={() => {
+              // Thiệp cho người khác là thiệp mới: câu và cảnh chọn lại từ đầu, tên vẫn giữ
+              setGroup(null)
+              setWish(null)
+              setSent(false)
+              setStep('group')
+            }}
           />
           <p className="-mt-2 text-center text-[12px] font-medium text-[#f6c9c0]">{tr('Bạn bè bấm link là mở thiệp, không cần cài app hay đăng nhập.', 'One tap on the link opens the card. No app, no sign-in.')}</p>
           {after}

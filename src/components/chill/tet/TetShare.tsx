@@ -55,11 +55,14 @@ export function TetShare({
   link,
   text,
   onShare,
+  onSent,
   onAnother,
 }: {
   link: string
   text: string
   onShare: (channel: ShareChannel) => void
+  // Link đã rời tay khách: bảng chia sẻ báo xong, hoặc đã chép được link
+  onSent: () => void
   onAnother: () => void
 }) {
   const tr = useTr()
@@ -72,7 +75,7 @@ export function TetShare({
     setGuide({channel, ok: true})
     const p = navigator.clipboard?.writeText(link)
     if (!p) return setGuide({channel, ok: false})
-    p.catch(() => setGuide({channel, ok: false}))
+    p.then(onSent, () => setGuide({channel, ok: false}))
   }
   const open = (url: string) => window.open(url, '_blank', 'noopener,noreferrer')
   const go = (channel: ShareChannel, run: () => void) => {
@@ -118,7 +121,7 @@ export function TetShare({
 
   const nativeShare = () => {
     setGuide(null)
-    void navigator.share({title: tr('Mướp chúc Tết', 'Happy Tết from Mướp'), text, url: link}).catch(() => {})
+    void navigator.share({title: tr('Mướp chúc Tết', 'Happy Tết from Mướp'), text, url: link}).then(onSent, () => {})
   }
 
   // Hướng dẫn sau khi bấm: nói đúng bước tiếp theo của app vừa chọn

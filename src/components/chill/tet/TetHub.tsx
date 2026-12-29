@@ -10,6 +10,7 @@ import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import {useEffect, useRef, useState} from 'react'
 import {trackEvent} from '@/lib/analytics'
+import {readDraft} from './draft'
 import {useTetLang, useTr} from './lang'
 import {LOCS, readSelfQue, SELF_QUE, tierLabel} from './loc'
 import {TetComposer, type TetFrom} from './TetComposer'
@@ -69,6 +70,8 @@ function Pick({titleId, onPick, onEnterCafe}: {titleId?: string; onPick: (d: 'th
   const tr = useTr()
   const [que] = useSelfQue()
   const drawn = que !== null
+  // Màn này chỉ dựng sau khi mở ngăn nên đọc thẳng được bản nháp
+  const [dangDo] = useState(() => readDraft() !== null)
   useEffect(() => headRef.current?.focus({preventScroll: true}), [])
   const door = `flex min-h-[96px] items-center gap-3.5 px-4 py-3 text-left transition hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-[0_2px_0_#d9a441] ${cream} ${tetFocus}`
   return (
@@ -92,7 +95,7 @@ function Pick({titleId, onPick, onEnterCafe}: {titleId?: string; onPick: (d: 'th
           <Image src="/chill/tet/muop.png" alt="" width={57} height={89} unoptimized className="w-[46px] shrink-0 [image-rendering:pixelated]" />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-[17px] font-black">{tr('Gửi thiệp Tết', 'Send a Tết card')}</span>
-            <span className="text-[13px] font-medium leading-snug text-[#a5524a]">{tr('Mướp viết sẵn lời chúc, gửi qua Zalo, Messenger', 'Mướp has written the wishes, you share the link')}</span>
+            <span className="text-[13px] font-medium leading-snug text-[#a5524a]">{dangDo ? tr('Bạn có thiệp đang soạn dở, bấm để làm tiếp', 'You have an unfinished card. Tap to continue') : tr('Mướp viết sẵn lời chúc, gửi qua Zalo, Messenger', 'Mướp has written the wishes, you share the link')}</span>
           </span>
           <Chevron />
         </button>
