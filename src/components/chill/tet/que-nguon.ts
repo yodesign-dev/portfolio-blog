@@ -1,7 +1,8 @@
 // Quẻ có nguồn (duyệt 18/12/2026, ~/Developer/Article/thiep-tet-2027/bo-que-tron-nhap.md). Chép NGUYÊN VĂN, kể cả
 // chính tả cũ (phước, đặng, sanh, nhơn): không sửa chữ, không viết thêm. Điều 23 Luật SHTT: ghi loại + nguồn, giữ nguyên lời.
 // - Tục ngữ: Huỳnh Tịnh Của, "Tục ngữ, cổ ngữ, gia ngôn", Sài Gòn 1897, bản vi.wikisource (CC BY-SA 4.0). giai là lời giải
-//   của chính sách (câu đầu, " …" là đã cắt bớt); bỏ trống khi lời giải có lỗi in hay quá dài.
+//   của chính sách (câu đầu, " …" là đã cắt bớt); bỏ trống khi lời giải có lỗi in hay quá dài. Bản wikisource gõ sai vài chữ:
+//   29/12/2026 đã so 76 câu với bản chụp sách và sửa 4 lời giải theo sách (nói nhiều lời, hay là gói, đều phải, Dự trử).
 // - Truyện Kiều: Nguyễn Du, bản vi.wikisource (PD-old), cau là số câu đầu của cặp lục bát. Xếp vào Đại cát là quán tự chọn.
 // Icon chỉ là hình minh hoạ chọn theo ý câu. Thêm câu mới thì thêm vào CUỐI mảng (quẻ chọn theo số thứ tự).
 import type {LocIcon, LocTier} from './loc'
@@ -63,8 +64,8 @@ export const NGUON_LOCS: NguonLoc[] = [
   T('binh-an', 'banh-chung', 'Khó có nhau hơn giàu một mình.', 'Lấy nghĩa sum vầy làm hơn.'),
   T('binh-an', 'long-den', 'Khôn ngoan chẳng bằng thật thà.'),
   T('binh-an', 'long-den', 'Lâm nhứt sự trưởng nhứt trí.', 'Gặp được một việc thì thêm một đều hiểu biết.'),
-  T('binh-an', 'phin', 'Một câu nhịn, bằng chín câu lành.', 'Một sự nhịn nhục, làm thinh, thì cũng bằng nhiều lời lành.'),
-  T('binh-an', 'li-xi', 'Một mặt hơn mười gói.', 'Gói là gói bánh hay gói đồ cho. Một sự có lòng, lui tới cùng nhau thì quí hơn là đem lễ vật.'),
+  T('binh-an', 'phin', 'Một câu nhịn, bằng chín câu lành.', 'Một sự nhịn nhục, làm thinh, thì cũng bằng nói nhiều lời lành.'),
+  T('binh-an', 'li-xi', 'Một mặt hơn mười gói.', 'Gói là gói bánh hay là gói đồ cho. Một sự có lòng, lui tới cùng nhau thì quí hơn là đem lễ vật.'),
   T('binh-an', 'li-xi', 'Một miếng khi đói, bằng một đọi khi no.', 'Ơn giúp nhau trong khi túng ngặt, phải kể là ơn trọng.'),
   T('binh-an', 'dua-hau', 'Ngư thủy nhứt đoàn.', 'Cá nước một đoàn. Nghĩa là sum hiệp, đồng hội hiệp vui chơi …'),
   T('binh-an', 'de', 'Nhảy cao đá lẹ.', 'Nghĩa là có tài, hay là đang lúc bay nhảy.'),
@@ -75,14 +76,14 @@ export const NGUON_LOCS: NguonLoc[] = [
   T('binh-an', 'phin', 'Ba mươi tuổi, sáu mươi quen.', 'Càng thêm tuổi, càng nhiều quen biết.'),
   T('binh-an', 'de', 'Rậm người hơn rậm cỏ.', 'Thà cho người ở cho ấm cúng, chẳng thà bỏ đất hoang.'),
   T('binh-an', 'quat', 'Rít nhiều chân.', 'Hiểu nghĩa là có nhiều người giúp đỡ. …'),
-  T('binh-an', 'long-den', 'Tam ngu thành hiền.', 'Ba người dại cũng làm đặng một người khôn ; trí nhiều người hiệp lại cũng nghĩ đặng điều phải.'),
+  T('binh-an', 'long-den', 'Tam ngu thành hiền.', 'Ba người dại cũng làm đặng một người khôn ; trí nhiều người hiệp lại cũng nghĩ đặng đều phải.'),
   T('binh-an', 'quat', 'Tay làm hàm nhai.', 'Mình làm mình ăn, không cậy sức ai.'),
   T('binh-an', 'long-den', 'Thanh xuất vu lam.', 'Xanh ra nơi chàm, hiểu nghĩa là học trò nhờ thầy ; mà nếu thanh quá vu lam, thì là xanh quá chàm, hiểu nghĩa là đệ tử hơn thầy.'),
   T('binh-an', 'phin', 'Thỉ chung như nhứt.', 'Trước sau như một ; không chút đổi đời.'),
   T('binh-an', 'de', 'Thối nhứt bộ tự nhiên khoang.', 'Lui một bước tự nhiên rộng rãi. Khiêm nhường nhịn nhục, thì lòng dạ thường thơ thới. …'),
   T('binh-an', 'dua-hau', 'Thú nào vui thú ấy.', 'An phận.'),
   T('binh-an', 'banh-chung', 'Thương nhau chữ vị là vì.'),
-  T('binh-an', 'banh-chung', 'Tích cốc phòng cơ.', 'Dữ trử thóc phòng khi đói, nghĩa là biết lo xa.'),
+  T('binh-an', 'banh-chung', 'Tích cốc phòng cơ.', 'Dự trử thóc phòng khi đói, nghĩa là biết lo xa.'),
   T('binh-an', 'li-xi', 'Tiền tài như phấn thổ, nhơn ngãi tự thiên kim.', 'Tiền của như phấn đất, nhơn ngãi dường ngàn vàng.'),
   T('binh-an', 'quat', 'Trăm hay chẳng bằng tay quen.', 'Hay giỏi cho lắm cũng chẳng bằng quen việc.'),
   T('binh-an', 'xu', 'Vàng thật chẳng sợ chi lửa.', 'Lòng mình ngay thẳng chẳng phải sợ sự gì.'),
@@ -90,11 +91,11 @@ export const NGUON_LOCS: NguonLoc[] = [
   T('binh-an', 'phao-hoa', 'Xứ xứ hữu anh hùng.', 'Đâu đâu cũng có người anh tài. Hà địa bất sanh tài.'),
   K(393, 'mai', 'Mặt nhìn mặt, càng thêm tươi,\nBên lời vạn phúc, bên lời hàn huyên'),
   K(1381, 'banh-chung', 'Một nhà sum họp trúc mai,\nCàng sâu nghĩa bể càng dài tình sông.'),
-  K(1517, 'phin', 'Chén đưa nhớ bữa hôm nay,\nChén mừng xin đợi ngày này năm sau!'),
+  K(2993, 'li-xi', 'Nghe tin nở mặt nở mày,\nMừng nào lại quá mừng này nữa chăng?'),
   K(2287, 'phao-hoa', 'Vinh hoa bõ lúc phong trần,\nChữ tình ngày lại thêm xuân một ngày.'),
   K(3009, 'banh-chung', 'Trông xem đủ mặt một nhà:\nXuân già còn khỏe huyên già còn tươi.'),
   K(3013, 'phao-hoa', 'Tưởng bây giờ là bao giờ,\nRõ ràng mở mắt còn ngờ chiêm bao!'),
-  K(3059, 'phao-hoa', 'Một nhà về đến quan nha,\nĐoàn viên vội mở tiệc hoa vui vầy.'),
+  K(3059, 'banh-chung', 'Một nhà về đến quan nha,\nĐoàn viên vội mở tiệc hoa vui vầy.'),
   K(3235, 'xu', 'Một nhà phúc lộc gồm hai,\nNgàn năm dằng dặc quan giai lần lần.'),
   K(3239, 'quat', 'Phong lưu phú quý ai bì,\nVườn xuân một cửa để bia muôn đời'),
 ]

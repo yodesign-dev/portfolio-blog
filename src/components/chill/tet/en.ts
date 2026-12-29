@@ -209,7 +209,7 @@ const NGUON_EN: [string, string][] = [
   ['Xứ xứ', 'Every land has its heroes.'],
   ['Mặt nhìn mặt', 'Face to face, each one glows a little more,\nwith good wishes here and warm hellos there.'],
   ['Một nhà sum họp', 'One home, bamboo and apricot side by side,\na bond as deep as the sea, as long as the river.'],
-  ['Chén đưa', 'This parting cup will remember today,\nand the glad one waits for this day next year!'],
+  ['Nghe tin nở mặt', 'The news lights up every face:\ncould any joy be greater than this?'],
   ['Vinh hoa', 'Good days make up for the dusty years,\nand love gains one more day of spring each day.'],
   ['Trông xem', 'Look, the whole family is here:\nFather still strong, Mother still bright.'],
   ['Tưởng bây giờ', 'Is this moment really now?\nEyes wide open, and it still feels like a dream!'],
