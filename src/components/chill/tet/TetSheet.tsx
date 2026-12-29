@@ -82,13 +82,13 @@ export function TetSheet({lang, onLang, open, onClose, from, door, replyTo, onEn
           first?.focus()
         }
       }}
-      className={`absolute inset-x-0 bottom-0 z-40 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[26px] ${tetPanel} transition-all duration-300 ease-out lg:inset-x-auto lg:bottom-auto lg:left-1/2 lg:top-1/2 lg:max-h-[min(820px,calc(100dvh-80px))] lg:w-[460px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px] ${
+      className={`absolute inset-x-0 bottom-0 z-40 flex max-h-[92dvh] flex-col lowland:max-h-[calc(100dvh-8px)] overflow-hidden rounded-t-[26px] ${tetPanel} transition-all duration-300 ease-out lg:inset-x-auto lg:bottom-auto lg:left-1/2 lg:top-1/2 lg:max-h-[min(820px,calc(100dvh-80px))] lg:w-[460px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px] ${
         open ? 'translate-y-0 opacity-100 lg:scale-100' : 'pointer-events-none translate-y-6 opacity-0 lg:scale-95'
       }`}
     >
       <TetGarland reserveRight />
       <TetBlossoms />
-      <div className="relative flex items-center justify-end gap-2 px-4 pt-4 pb-3">
+      <div className="relative flex items-center justify-end gap-2 px-4 pt-4 pb-3 lowland:pb-1.5 lowland:pt-2">
         <div role="group" aria-label={lang === 'en' ? 'Language' : 'Ngôn ngữ'} className="flex h-9 items-center gap-0.5 rounded-xl border border-[#f2c14e]/50 bg-black/20 p-0.5">
           {(['en', 'vi'] as const).map((l) => (
             <button

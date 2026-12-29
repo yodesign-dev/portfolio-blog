@@ -82,7 +82,7 @@ function Pick({titleId, onPick, onEnterCafe}: {titleId?: string; onPick: (d: 'th
           {tr('Đầu năm, bạn muốn…', 'New year! Would you like to…')}
         </h2>
       </div>
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3 lowland:grid lowland:grid-cols-2">
         <button type="button" onClick={() => onPick('que')} className={door}>
           <MuopThay className="w-[46px] shrink-0" />
           <span className="flex min-w-0 flex-1 flex-col">
@@ -125,32 +125,35 @@ function TetQue({titleId, from, onBack, onThiep, onEnterCafe, onListen}: {titleI
         </h2>
       )}
       {/* Tờ giấy, ô nhập và nghi lễ của TetFortune mở đè cả màn; ở đây chỉ là lời mời hoặc hàng quẻ đã gieo */}
-      <div className="flex flex-col gap-5 [container-type:inline-size]">
-        <TetFortune
-          cardKey={SELF_QUE}
-          color="#b3262c"
-          doneLabel={tr('Xong', 'Done')}
-          forOthers
-          onEvent={(e) => {
-            if (e.action !== 'khoe') setQue(readSelfQue())
-            trackEvent({name: 'Chill Tet', props: {...e, from: 'que'}})
-          }}
-          entry={(open) => (
-            <div className="flex flex-col items-center gap-4 text-center">
-              <MuopThay className="w-[92px]" />
-              <div>
-                <h2 ref={headRef} tabIndex={-1} id={titleId} className={heading}>
-                  {tr('Thầy Mướp phán quẻ đầu năm', 'Master Mướp reads your New Year')}
-                </h2>
-                <p className="mt-2 text-pretty text-sm font-medium text-[#f6c9c0]">{tr('Lắc ống quẻ, xem tuổi, sao chiếu mệnh, màu và số hợp năm Đinh Mùi. Cho vui thôi, miễn phí.', 'Shake the fortune sticks and see your zodiac animal, guiding star, lucky colors and numbers for the Goat year. Free, and just for fun.')}</p>
+      {/* Xoay ngang: quẻ bên trái, lời mời gửi thiệp bên phải. Khung đo riêng cho cột quẻ, chữ không phình theo cả màn */}
+      <div className={`flex flex-col gap-5 ${drawn ? 'lowland:grid lowland:grid-cols-2 lowland:items-start' : ''}`}>
+        <div className="flex min-w-0 flex-col gap-5 [container-type:inline-size]">
+          <TetFortune
+            cardKey={SELF_QUE}
+            color="#b3262c"
+            doneLabel={tr('Xong', 'Done')}
+            forOthers
+            onEvent={(e) => {
+              if (e.action !== 'khoe') setQue(readSelfQue())
+              trackEvent({name: 'Chill Tet', props: {...e, from: 'que'}})
+            }}
+            entry={(open) => (
+              <div className="flex flex-col items-center gap-4 text-center lowland:grid lowland:grid-cols-[auto_minmax(0,1fr)] lowland:gap-x-6 lowland:gap-y-3 lowland:px-2 lowland:text-left">
+                <MuopThay className="w-[92px] lowland:row-span-3 lowland:w-[104px]" />
+                <div>
+                  <h2 ref={headRef} tabIndex={-1} id={titleId} className={heading}>
+                    {tr('Thầy Mướp phán quẻ đầu năm', 'Master Mướp reads your New Year')}
+                  </h2>
+                  <p className="mt-2 text-pretty text-sm font-medium text-[#f6c9c0]">{tr('Lắc ống quẻ, xem tuổi, sao chiếu mệnh, màu và số hợp năm Đinh Mùi. Cho vui thôi, miễn phí.', 'Shake the fortune sticks and see your zodiac animal, guiding star, lucky colors and numbers for the Goat year. Free, and just for fun.')}</p>
+                </div>
+                <button type="button" onClick={open} className={`h-14 w-full rounded-[18px] text-[17px] ${tetGoldBtn}`}>
+                  {tr('Xin quẻ', 'Draw a fortune')}
+                </button>
+                <p className="-mt-1 text-[12px] font-medium text-[#f6c9c0]/90 lowland:mt-1">{tr('Ngày sinh bạn nhập chỉ nằm trên máy này. Không muốn nhập thì chỉ gieo quẻ.', 'Your birthday stays on this device. Prefer not to share it? Just draw a stick.')}</p>
               </div>
-              <button type="button" onClick={open} className={`h-14 w-full rounded-[18px] text-[17px] ${tetGoldBtn}`}>
-                {tr('Xin quẻ', 'Draw a fortune')}
-              </button>
-              <p className="-mt-1 text-[12px] font-medium text-[#f6c9c0]/90">{tr('Ngày sinh bạn nhập chỉ nằm trên máy này. Không muốn nhập thì chỉ gieo quẻ.', 'Your birthday stays on this device. Prefer not to share it? Just draw a stick.')}</p>
-            </div>
-          )}
-        />
+            )}
+          />
+        </div>
         {drawn && (
           <div className={`flex flex-col gap-3 px-4 py-4 ${cream}`}>
               <div>

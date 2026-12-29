@@ -905,7 +905,7 @@ function FortuneForm({who, initial, onSubmit, onSkip}: {who: 'me' | 'guest'; ini
   ]
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+    <form onSubmit={submit} noValidate className="flex flex-col gap-3 lowland:grid lowland:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)] lowland:gap-2.5 lowland:[&>*]:col-span-2 lowland:[&>*:nth-child(-n+2)]:col-span-1">
       <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-[#f6c9c0]">
         {tr('Tên gọi (không bắt buộc)', 'Your name (optional)')}
         <input value={name} onChange={(e) => set({name: e.target.value})} maxLength={NAME_MAX} autoComplete={who === 'me' ? 'nickname' : 'off'} placeholder="Lan" className={field} />
@@ -913,7 +913,7 @@ function FortuneForm({who, initial, onSubmit, onSkip}: {who: 'me' | 'guest'; ini
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1.5 text-[13px] font-semibold text-[#f6c9c0]">{tr('Ngày sinh (dương lịch)', 'Date of birth')}</legend>
         {/* Backspace ở ô trống thì lùi về ô trước */}
-        <div className="grid grid-cols-[1fr_1fr_1.5fr] gap-2 max-[359px]:[&>input]:px-2">
+        <div className="grid grid-cols-[1fr_1fr_1.5fr] gap-2 max-[359px]:[&>input]:px-2 lowland:gap-1.5 lowland:[&>input]:px-1.5 lowland:[&>input]:text-center">
           <input aria-label={tr('Ngày', 'Day')} inputMode="numeric" maxLength={2} placeholder={tr('Ngày', 'Day')} value={d} ref={dayRef} onChange={(e) => typeDay(num(e.target.value))} aria-describedby={error ? errId : undefined} className={field} />
           <input aria-label={tr('Tháng', 'Month')} inputMode="numeric" maxLength={2} placeholder={tr('Tháng', 'Month')} value={m} ref={monthRef} onChange={(e) => typeMonth(num(e.target.value))} onKeyDown={(e) => e.key === 'Backspace' && !m && (e.preventDefault(), dayRef.current?.focus())} aria-describedby={error ? errId : undefined} className={field} />
           <input aria-label={tr('Năm', 'Year')} inputMode="numeric" maxLength={4} placeholder={tr('Năm', 'Year')} value={y} ref={yearRef} onChange={(e) => set({y: num(e.target.value)})} onKeyDown={(e) => e.key === 'Backspace' && !y && (e.preventDefault(), monthRef.current?.focus())} aria-describedby={error ? errId : undefined} className={field} />
@@ -947,12 +947,14 @@ function FortuneForm({who, initial, onSubmit, onSkip}: {who: 'me' | 'guest'; ini
           {error}
         </p>
       )}
-      <button type="submit" className={`h-14 rounded-2xl text-[17px] ${tetGoldBtn}`}>
-        {tr('Nhờ thầy phán', 'Read my year')}
-      </button>
-      <button type="button" onClick={onSkip} className="min-h-11 text-[14px] font-bold text-[#f6c9c0] underline underline-offset-4">
-        {tr('Chỉ gieo quẻ, không xem tuổi', 'Just draw a stick')}
-      </button>
+      <div className="flex flex-col gap-3 lowland:sticky lowland:-bottom-2 lowland:z-10 lowland:-mt-1 lowland:bg-[linear-gradient(transparent,#6e0f14_40%)] lowland:pb-2 lowland:pt-2 lowland:flex-row-reverse lowland:items-center">
+        <button type="submit" className={`h-14 rounded-2xl text-[17px] lowland:h-12 lowland:flex-1 ${tetGoldBtn}`}>
+          {tr('Nhờ thầy phán', 'Read my year')}
+        </button>
+        <button type="button" onClick={onSkip} className="min-h-11 text-[14px] font-bold text-[#f6c9c0] underline underline-offset-4 lowland:flex-1 lowland:text-[13px]">
+          {tr('Chỉ gieo quẻ, không xem tuổi', 'Just draw a stick')}
+        </button>
+      </div>
     </form>
   )
 }
@@ -1309,17 +1311,17 @@ export function TetFortune({
       {sheet === 'form' &&
         createPortal(
           <div className={`${tetFont.className} fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center`}>
-            <div ref={formRef} role="dialog" aria-modal="true" aria-labelledby={titleId} lang={lang} className={`relative max-h-dvh w-full max-w-[420px] overflow-y-auto overscroll-contain rounded-t-[28px] px-6 pb-[max(24px,env(safe-area-inset-bottom))] pt-6 text-[#fff4dc] sm:rounded-[28px] ${tetPanel}`}>
+            <div ref={formRef} role="dialog" aria-modal="true" aria-labelledby={titleId} lang={lang} className={`relative max-h-dvh w-full max-w-[420px] overflow-y-auto overscroll-contain rounded-t-[28px] px-6 pb-[max(24px,env(safe-area-inset-bottom))] pt-6 text-[#fff4dc] sm:rounded-[28px] lowland:grid lowland:max-w-[780px] lowland:grid-cols-[auto_minmax(0,1fr)] lowland:gap-x-4 lowland:px-5 lowland:pb-2 lowland:pt-3 ${tetPanel}`}>
               {
                 <>
-                  <button type="button" aria-label={tr('Đóng', 'Close')} onClick={closeForm} className="absolute right-4 top-4 grid size-10 place-items-center rounded-full border border-[#f2c14e]/60 text-[20px] font-bold">
+                  <button type="button" aria-label={tr('Đóng', 'Close')} onClick={closeForm} className="absolute right-4 top-4 lowland:left-4 lowland:right-auto lowland:top-3 grid size-10 place-items-center rounded-full border border-[#f2c14e]/60 text-[20px] font-bold">
                     ×
                   </button>
-                  <div className="mb-4 flex items-end gap-3 pr-12">
+                  <div className="mb-4 flex items-end gap-3 pr-12 lowland:mb-0 lowland:w-[110px] lowland:flex-col lowland:items-start lowland:gap-2 lowland:pr-0 lowland:pt-12 lowland:sm:w-[170px]">
                     <MuopThay className="w-[52px] shrink-0" />
                     <div>
                       <p className="text-[10.5px] font-bold uppercase tracking-[0.24em] text-[#ffd877]">{tr('Tết Đinh Mùi · 2027', 'Year of the Goat')}</p>
-                      <h2 ref={formHead} tabIndex={-1} id={titleId} className="text-[22px] font-black leading-tight outline-none [text-shadow:0_3px_0_#5a0c10]">
+                      <h2 ref={formHead} tabIndex={-1} id={titleId} className="text-[22px] font-black leading-tight outline-none lowland:text-[18px] [text-shadow:0_3px_0_#5a0c10]">
                         {tr('Cho thầy xin tuổi nào', 'When were you born?')}
                       </h2>
                     </div>

@@ -176,11 +176,12 @@ export function TetComposer({
 
   return (
     <div className={`${tetFont.className} flex flex-col gap-5 text-[#fff4dc]`}>
+      {/* Xoay ngang (lowland): hình hoặc tiêu đề bên trái, lựa chọn và nút chính bên phải */}
       {step === 'group' && (
-        <>
-          <div className="relative pr-20">
+        <div className="flex flex-col gap-5 lowland:grid lowland:items-start lowland:gap-x-5 lowland:gap-y-3 lowland:grid-cols-[minmax(0,0.75fr)_minmax(0,1fr)]">
+          <div className="relative pr-20 lowland:pr-0">
             {/* Mướp cầm phong bao đứng cạnh tiêu đề */}
-            <Image src="/chill/tet/muop.png" alt="" width={57} height={89} unoptimized className="absolute bottom-0 right-1 w-[62px] [image-rendering:pixelated]" />
+            <Image src="/chill/tet/muop.png" alt="" width={57} height={89} unoptimized className="absolute bottom-0 right-1 w-[62px] lowland:bottom-auto lowland:top-0 lowland:w-[36px] [image-rendering:pixelated]" />
             {onBack && (
               <button type="button" onClick={onBack} aria-label={tr('Về chọn quẻ hay thiệp', 'Back to fortune or card')} className={`${backBtn} mb-3`}>
                 <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -188,7 +189,7 @@ export function TetComposer({
                 </svg>
               </button>
             )}
-            <p className="text-[10.5px] font-bold uppercase tracking-[0.24em] text-[#ffd877]">{tr('Tết Đinh Mùi · 2027', 'Tết 2027 · Year of the Goat')}</p>
+            <p className="text-[10.5px] font-bold uppercase tracking-[0.24em] text-[#ffd877] lowland:pr-12">{tr('Tết Đinh Mùi · 2027', 'Tết 2027 · Year of the Goat')}</p>
             <h2 ref={headRef} tabIndex={-1} id={titleId} className={`mt-2 ${heading} text-[27px]`}>
               {lang === 'en' ? (
                 replyTo ? (
@@ -223,13 +224,13 @@ export function TetComposer({
                 : tr('Mướp viết sẵn lời chúc, bạn chỉ cần chọn người nhận.', 'Mướp has written the wishes. Just pick who it is for.')}
             </p>
           </div>
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2.5 lowland:gap-2">
             {TET_GROUPS.map((g) => (
               <button
                 key={g.id}
                 type="button"
                 onClick={() => chooseGroup(g.id)}
-                className={`flex min-h-[88px] flex-col justify-between gap-2 rounded-2xl bg-[#fff3da] px-3.5 py-3 text-left text-[#7a1218] shadow-[0_4px_0_#d9a441,0_10px_18px_-8px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-[0_2px_0_#d9a441] ${chip}`}
+                className={`flex min-h-[88px] flex-col justify-between gap-2 lowland:min-h-[62px] lowland:flex-row lowland:items-center lowland:justify-start lowland:py-2 rounded-2xl bg-[#fff3da] px-3.5 py-3 text-left text-[#7a1218] shadow-[0_4px_0_#d9a441,0_10px_18px_-8px_rgba(0,0,0,0.65)] transition hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-[0_2px_0_#d9a441] ${chip}`}
               >
                 <GroupIcon group={g.id} className="size-7 shrink-0" />
                 <span className="flex flex-col">
@@ -240,15 +241,15 @@ export function TetComposer({
             ))}
           </div>
           {/* Nói trước kết quả: làm xong có link để gửi bạn bè, gửi qua đâu */}
-          <p className="-mt-1 text-balance text-center text-[13px] font-medium leading-relaxed text-[#f6c9c0]">
+          <p className="-mt-1 text-balance text-center text-[13px] lowland:col-span-2 font-medium leading-relaxed text-[#f6c9c0]">
             {tr('Làm xong, bạn có một link thiệp để gửi bạn bè qua', 'You get a link to share on')}{' '}
             <b className="font-bold text-[#ffe7b8]">Zalo, Messenger, Facebook, LinkedIn</b> {tr('hoặc', 'or')} <b className="font-bold text-[#ffe7b8]">email</b>.
           </p>
-        </>
+        </div>
       )}
 
       {step === 'compose' && group && wish && (
-        <>
+        <div className="flex flex-col gap-5 lowland:grid lowland:items-start lowland:gap-x-5 lowland:gap-y-3 lowland:grid-cols-[auto_minmax(0,1fr)] lowland:[&>*]:col-start-2">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -266,12 +267,12 @@ export function TetComposer({
           </div>
 
           {/* Thẻ đặt trên "giấy kem" viền vàng để theme đỏ (Phong bao) không chìm vào nền đỏ */}
-          <div ref={cardRef} className="mx-auto w-full max-w-[276px] rounded-[14px] bg-[#fff3da] p-2 shadow-[0_5px_0_#d9a441,0_24px_50px_-20px_rgba(0,0,0,0.9)]">
+          <div ref={cardRef} className="lowland:sticky lowland:top-0 lowland:row-start-1 lowland:row-end-7 lowland:mx-0 lowland:!col-start-1 lowland:w-[276px] lowland:[zoom:0.7] lowland:[@media(max-height:370px)]:[zoom:0.58] mx-auto w-full max-w-[276px] rounded-[14px] bg-[#fff3da] p-2 shadow-[0_5px_0_#d9a441,0_24px_50px_-20px_rgba(0,0,0,0.9)]">
             <TetCard theme={theme} wish={wish} name={cleanName(name)} still className="h-[400px] rounded-lg" />
           </div>
 
           <div className="flex flex-col gap-2.5">
-            <div className="mx-auto flex w-full max-w-[276px] items-stretch gap-2">
+            <div className="mx-auto flex w-full max-w-[276px] items-stretch gap-2 lowland:max-w-none">
               <button type="button" onClick={() => turn(-1)} aria-label={tr('Câu trước', 'Previous wish')} className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${tetGhostBtn}`}>
                 <svg viewBox="0 0 24 24" className="size-4 text-[#ffd877]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d="M15 18l-6-6 6-6" />
@@ -353,18 +354,16 @@ export function TetComposer({
             </span>
           </label>
 
-          <button
-            type="button"
-            onClick={send}
-            className={`h-14 rounded-[18px] text-[16px] ${tetGoldBtn}`}
-          >
-            {tr('Xem lại thiệp', 'Review card')}
-          </button>
-        </>
+          <div className="lowland:sticky lowland:bottom-[calc(-1*max(1.5rem,env(safe-area-inset-bottom)))] lowland:z-10 lowland:-mt-2 lowland:bg-[linear-gradient(transparent,#76121a_25%)] lowland:pb-[max(1.25rem,env(safe-area-inset-bottom))] lowland:pt-3">
+            <button type="button" onClick={send} className={`h-14 w-full rounded-[18px] text-[16px] lowland:h-12 ${tetGoldBtn}`}>
+              {tr('Xem lại thiệp', 'Review card')}
+            </button>
+          </div>
+        </div>
       )}
 
       {step === 'send' && wish && (
-        <>
+        <div className="flex flex-col gap-5 lowland:grid lowland:items-start lowland:gap-x-5 lowland:gap-y-3 lowland:grid-cols-[auto_minmax(0,1fr)] lowland:[&>*]:col-start-2">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -384,7 +383,7 @@ export function TetComposer({
             </div>
           </div>
 
-          <div className="mx-auto w-full max-w-[236px] rounded-[12px] bg-[#fff3da] p-1.5 shadow-[0_4px_0_#d9a441,0_20px_40px_-18px_rgba(0,0,0,0.9)]">
+          <div className="lowland:sticky lowland:top-0 lowland:row-start-1 lowland:row-end-8 lowland:mx-0 lowland:!col-start-1 lowland:w-[236px] lowland:[zoom:0.85] lowland:[@media(max-height:370px)]:[zoom:0.7] mx-auto w-full max-w-[236px] rounded-[12px] bg-[#fff3da] p-1.5 shadow-[0_4px_0_#d9a441,0_20px_40px_-18px_rgba(0,0,0,0.9)]">
             <TetCard theme={theme} wish={wish} name={signed} still className="h-[330px] rounded-md" />
           </div>
 
@@ -457,7 +456,7 @@ export function TetComposer({
               {tr('Vào quán nghe nhạc →', 'Just the café and the music →')}
             </button>
           )}
-        </>
+        </div>
       )}
     </div>
   )
