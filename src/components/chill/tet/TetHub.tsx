@@ -125,7 +125,6 @@ function TetQue({titleId, from, onBack, onThiep, onEnterCafe}: {titleId?: string
       <div className="flex flex-col gap-5 [container-type:inline-size]">
         <TetFortune
           cardKey={SELF_QUE}
-          fixedIndex={null}
           color="#b3262c"
           doneLabel={tr('Xong', 'Done')}
           onEvent={(e) => {

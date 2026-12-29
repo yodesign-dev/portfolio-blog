@@ -12,7 +12,6 @@ import {useEffect, useId, useRef, useState} from 'react'
 import {trackEvent} from '@/lib/analytics'
 import {setLang, type Lang} from '../i18n'
 import {TetButton, TetCard} from './TetCard'
-import {locIndexFor} from './loc'
 import {TetFortune} from './TetFortune'
 import {CARD_MUSIC, cardMusic, pauseWhenHidden, setSoundOff, soundOff} from './sound'
 import {TetBlossoms, TetGarland, tetFont, tetGoldBtn} from './TetFrame'
@@ -227,7 +226,6 @@ function Receiver({wishId, themeId, name, lang, tetOn}: ReceiverProps) {
 
   const isGroup = wish.group === 'ca-nhom'
   const cardKey = `${wish.id}|${theme.id}|${name}`
-  const locIdx = locIndexFor({wishId: wish.id, themeId: theme.id, name})
 
   const enterCafe = () => {
     music.stop(0.5)
@@ -352,7 +350,6 @@ function Receiver({wishId, themeId, name, lang, tetOn}: ReceiverProps) {
           slip={
             <TetFortune
               cardKey={cardKey}
-              fixedIndex={isGroup ? null : locIdx}
               color={theme.eb}
               onEvent={(e) => trackEvent({name: 'Chill Tet', props: {...e, group: wish.group, theme: theme.id}})}
             />

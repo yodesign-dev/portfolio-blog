@@ -7,7 +7,9 @@
 // 4. Lá số trên thiệp: tuổi + mệnh, sao chiếu mệnh, tuổi với năm Mùi, mệnh với năm, màu và số hợp, quẻ lộc.
 // Riêng tư: tuổi, giới tính, tên chỉ nằm trong localStorage máy này (tuvi.ts tính tại chỗ), có nút xoá.
 // Không gửi lên máy chủ, không vào link, không vào số liệu đo. Ảnh khoe chỉ có con giáp, sao và quẻ.
-// Thiệp 1–1: quẻ cố định theo link (fixedIndex). Thiệp nhóm: mỗi máy tự gieo một quẻ, nhớ theo link.
+// Thiệp nào cũng vậy (duyệt 29/12/2026): mỗi máy tự gieo một quẻ, nhớ theo link. Trước đó thiệp 1–1 cố định quẻ theo
+// link, gửi một link cho nhiều người thì ai cũng ra cùng một quẻ.
+// Quẻ cất ngay lúc que lật ra số (onReveal), không đợi bấm "Xong": thoát hay tải lại trang vẫn còn đúng quẻ đó.
 // Cửa "Xin quẻ đầu năm" (TetQue, phương án A 09/12): quẻ của chính mình, khoá SELF_QUE, gieo một lần trên máy.
 import Image from 'next/image'
 import {useEffect, useId, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode, type Ref} from 'react'
@@ -571,6 +573,8 @@ function Ritual({
   fortune,
   name,
   audio,
+  onReveal,
+  onCancel,
   onDone,
   onForget,
   instant = false,
@@ -582,6 +586,10 @@ function Ritual({
   fortune: Fortune | null
   name: string
   audio: AudioContext | null
+  // Que vừa lật ra số: cất quẻ
+  onReveal: () => void
+  // Bấm Back lúc thầy còn đang lắc: coi như chưa gieo
+  onCancel: () => void
   onDone: () => void
   onForget: () => void
   // Xem lại lá số từ thiệp: mở thẳng tờ giấy, không ném, không tiếng
@@ -638,7 +646,6 @@ function Ritual({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  useBackClose(true, onDone)
   // Tờ giấy đã mở: đưa tiêu điểm vào, Esc để đóng
   const done = useRef(onDone)
   useEffect(() => {
@@ -657,6 +664,7 @@ function Ritual({
   const openBtn = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (beat !== 'reveal') return
+    onReveal()
     openBtn.current?.focus({preventScroll: true})
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const t = window.setTimeout(() => {
@@ -669,6 +677,7 @@ function Ritual({
 
   const caption = {shake: tr('Thầy đang lắc quẻ…', 'Shaking the sticks…'), throw: tr('Cầm lấy nè!', 'Here, catch!'), bop: '', laugh: '', reveal: '', scroll: ''}[beat]
   const preScroll = beat === 'shake' || beat === 'throw' || beat === 'bop' || beat === 'laugh'
+  useBackClose(true, preScroll ? onCancel : onDone)
 
   return (
     <div
@@ -915,6 +924,8 @@ function FortuneForm({initial, onSubmit, onSkip}: {initial: Profile | null; onSu
   )
 }
 
+// Ảnh khoe được CDN giữ 7 ngày: đổi hình vẽ trong route.tsx thì tăng số này để khách nhận ảnh mới ngay
+const KHOE_V = 2
 // Link dẫn thẳng cửa "Xin quẻ" (src/app/que), không phải phần soạn thiệp
 const KHOE_TEXT = 'Quẻ đầu năm của mình do thầy Mướp phán 🧧 Xin quẻ ở applebin.me/que?ref=khoe'
 const KHOE_TEXT_EN = 'My New Year fortune, read by Master Mướp the cat 🧧 Draw yours at applebin.me/que?ref=khoe'
@@ -1074,14 +1085,12 @@ const FORTUNE_CSS = `
 // entry: thay hàng "Xin quẻ" trên thiệp bằng lời mời riêng (cửa Xin quẻ). doneLabel: nút cuối tờ giấy lần gieo đầu
 export function TetFortune({
   cardKey,
-  fixedIndex,
   color,
   onEvent,
   entry,
   doneLabel,
 }: {
   cardKey: string
-  fixedIndex: number | null
   color: string
   onEvent: (e: FortuneEvent) => void
   entry?: (open: () => void) => ReactNode
@@ -1109,7 +1118,7 @@ export function TetFortune({
         void ctx.resume()
         setAudio(ctx)
       } catch {}
-    setPending({i: saved?.i ?? fixedIndex ?? drawLocIndex(), tuvi})
+    setPending({i: saved?.i ?? drawLocIndex(), tuvi})
     setSheet('ritual')
   }
   const finish = () => {
@@ -1147,7 +1156,7 @@ export function TetFortune({
   // Ảnh khoe chỉ mang số quẻ, con giáp, sao (không tên, không ngày sinh)
   const khoeFor = (q: Saved) => {
     const f = q.tuvi ? fortune : null
-    const src = `/chill/thiep/loc?i=${q.i}${f ? `&chi=${f.chi}${f.sao !== null ? `&sao=${f.sao}` : ''}` : ''}${lang === 'en' ? '&l=en' : ''}`
+    const src = `/chill/thiep/loc?i=${q.i}${f ? `&chi=${f.chi}${f.sao !== null ? `&sao=${f.sao}` : ''}` : ''}${lang === 'en' ? '&l=en' : ''}&v=${KHOE_V}`
     return <KhoeLoc src={src} color="#ffd877" label={tr('Khoe quẻ', 'Share')} onDone={(channel) => onEvent({action: 'khoe', tier: LOCS[q.i].tier, channel})} />
   }
   const review = () => {
@@ -1196,6 +1205,8 @@ export function TetFortune({
             fortune={pending.tuvi ? fortune : null}
             name={profile?.name ?? ''}
             audio={audio}
+            onReveal={() => store(queKey(cardKey), pending)}
+            onCancel={() => setSheet(null)}
             instant={sheet === 'review'}
             doneLabel={doneLabel}
             khoe={khoeFor(pending)}

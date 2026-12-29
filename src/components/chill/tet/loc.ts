@@ -1,10 +1,10 @@
 // "Lộc của Mướp": lì xì tượng trưng trên trang mở thiệp (duyệt 09/12/2026, bản nháp ở
 // ~/Developer/Article/thiep-tet-2027/loc-cua-muop.md). Không có tiền thật: chỉ một câu lộc + icon pixel.
-// - Lộc cố định theo link (câu + theme + tên): tải lại không đổi, chụp màn hình khoe được, không "săn" lộc.
+// - Mỗi máy tự gieo một quẻ cho mỗi thiệp rồi nhớ lại (TetFortune): tải lại không đổi, không "săn" lộc.
 // - Người gửi không thấy trước (phần soạn thiệp không dùng file này).
 // - Chỉ câu vui, tích cực, hợp mọi nhóm người nhận; ≤ 55 ký tự để mảnh giấy không quá 2 dòng.
 // - 3 bậc (P2·7, duyệt 09/12/2026, ~/Developer/Article/thiep-tet-2027/thiep-nhom-noi-dung.md):
-//   Bình an 65% · Cát 27% · Đại cát 8%. Thiệp 1–1 rút cố định theo link; thiệp nhóm mỗi máy tự gieo.
+//   Bình an 65% · Cát 27% · Đại cát 8%.
 
 import type {Lang} from '../i18n'
 import {NGUON_LOCS, type NguonLoc} from './que-nguon'
@@ -115,22 +115,6 @@ function pickIndex(roll: number, pick: number): number {
   return list[pick % list.length]
 }
 
-// FNV-1a 32 bit: cùng chuỗi → cùng số, trên server lẫn trình duyệt
-function hash(s: string): number {
-  let h = 0x811c9dc5
-  for (const ch of s) {
-    h ^= ch.codePointAt(0)!
-    h = Math.imul(h, 0x01000193)
-  }
-  return h >>> 0
-}
-
-// Số thứ tự lộc của một thiệp (ảnh "Khoe lộc" /chill/thiep/loc?i=<số> dùng số này)
-export function locIndexFor(card: {wishId: string; themeId: string; name: string}): number {
-  const key = `${card.wishId}|${card.themeId}|${card.name}`
-  return pickIndex(hash(key) % 100, hash(`${key}|cau`))
-}
-
 // Quẻ của chính mình (cửa "Xin quẻ", TetHub): lưu như quẻ thiệp với khoá chill-tet-loc:toi.
 // Khoá của thiệp luôn có dấu | (câu|theme|tên) nên không đụng nhau
 export const SELF_QUE = 'toi'
@@ -145,13 +129,9 @@ export function readSelfQue(): number | null {
   }
 }
 
-// Thiệp nhóm: mỗi máy tự gieo một lần (TetReceiver nhớ kết quả theo link trong localStorage)
+// Mỗi máy tự gieo một lần (TetFortune nhớ kết quả theo thiệp trong localStorage)
 export function drawLocIndex(): number {
   const r = new Uint32Array(2)
   crypto.getRandomValues(r)
   return pickIndex(r[0] % 100, r[1])
-}
-
-export function locFor(card: {wishId: string; themeId: string; name: string}): Loc {
-  return LOCS[locIndexFor(card)]
 }

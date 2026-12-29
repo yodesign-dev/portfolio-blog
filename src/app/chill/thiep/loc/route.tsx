@@ -7,7 +7,7 @@ import {CHI, SAO} from '@/components/chill/tet/tuvi'
 
 // Ảnh "Khoe lộc" (P1·5, duyệt 09/12/2026): /chill/thiep/loc?i=<số thứ tự lộc> → PNG dọc 1080×1350 (4:5,
 // hợp bảng tin Facebook / Zalo, story thì tự thêm nền). Khung đỏ vàng kim, icon lộc to, câu lộc, Mướp,
-// applebin.me/lixi. Không ghi tên người gửi: ảnh đi xa hơn link thiệp nhiều.
+// applebin.me/que. Không ghi tên người gửi: ảnh đi xa hơn link thiệp nhiều.
 // Chỉ nhận số thứ tự có trong LOCS (như /og chỉ nhận tiêu đề có thật): không ai tạo được ảnh
 // "applebin.me" với chữ tuỳ ý. Font Be Vietnam Pro (OFL, assets/fonts) để có đủ dấu tiếng Việt.
 
@@ -158,7 +158,7 @@ export async function GET(request: Request) {
           <img src={MUOP} width={114} height={178} alt="" style={{imageRendering: 'pixelated'}} />
           <div style={{display: 'flex', flexDirection: 'column', marginBottom: 12}}>
             <div style={{fontSize: 34, fontWeight: 700, color: '#f6c9c0'}}>{tr('Bạn cũng muốn xin quẻ?', 'Want a fortune too?')}</div>
-            <div style={{fontSize: 46, fontWeight: 800, color: '#ffd877'}}>applebin.me/lixi</div>
+            <div style={{fontSize: 46, fontWeight: 800, color: '#ffd877'}}>applebin.me/que</div>
           </div>
         </div>
       </div>
