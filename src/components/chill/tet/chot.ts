@@ -1,5 +1,5 @@
 // "Thầy chốt" (duyệt hướng 2A 10/12/2026): thẻ đầu tab Tổng quan, đọc 5 giây là biết năm nay được gì, tránh gì.
-// Ghép từ dữ liệu sẵn có (bốn mặt, hạn, nên tránh, màu, quẻ), không thêm phép tính tử vi mới.
+// Ghép từ dữ liệu sẵn có (bốn mặt, màu, quẻ), không thêm phép tính tử vi mới.
 // Không nhập tuổi (chỉ gieo quẻ): chốt theo hình trên quẻ. Lời: thay-muop-phan-que.md mục "Thầy chốt".
 import type {Loc, LocIcon, LocTier} from './loc'
 import type {AspectKey, Fortune} from './tuvi'
@@ -70,22 +70,39 @@ const CHOT_VI: ChotText = {
 
 const upper = (t: string) => t[0].toUpperCase() + t.slice(1)
 
-export function chotOf(f: Fortune | null, loc: Loc, t: ChotText = CHOT_VI): Chot {
-  if (!f) {
-    const [duoc, tranh] = t.icon[loc.icon]
-    return {head: t.headTier[loc.tier], duoc: `${upper(duoc)}.`, tranh: `${upper(tranh)}.`, mung1: t.mung1(null)}
-  }
-  // Hoà sao: lấy mặt đứng trước (công danh, tài lộc, tình duyên, sức khoẻ)
-  const best = f.aspects.reduce((a, b) => (b.stars > a.stars ? b : a))
-  const worst = f.aspects.reduce((a, b) => (b.stars < a.stars ? b : a))
-  const tranh =
-    worst.stars <= 3 && worst.key !== best.key
-      ? `${upper(t.tranh[worst.key])} (${t.stars(worst.label, worst.stars)}).`
-      : (f.han ?? f.nenTranh)
-  return {
-    head: best.stars <= 3 ? t.headDeu : t.head[best.key],
-    duoc: `${upper(t.duoc[best.key])} (${t.stars(best.label, best.stars)}).`,
-    tranh,
-    mung1: t.mung1(f),
-  }
+// Mặt mà câu "Được" của hình trên quẻ đang hứa: mặt đó thấp nhất tờ thì không dùng câu này (khỏi vừa khen vừa dặn tránh)
+const ICON_MAT: Partial<Record<LocIcon, AspectKey[]>> = {
+  xu: ['tai'],
+  mai: ['cong'],
+  'banh-chung': ['tinh'],
+  de: ['tinh'],
+  quat: ['cong', 'khoe'],
+  'phao-hoa': ['cong'],
+}
+// Tuổi Sửu, Mùi: mục "Nên tránh" dặn đừng vội đầu năm, ngược với câu "chần chừ để lỡ dịp đầu năm" của hình hoa mai
+const CHI_DUNG_VOI = [1, 7]
+
+// i: số thứ tự quẻ trong LOCS, dùng để chia đều câu (29/12/2026: trước đây hoà sao luôn lấy công danh, và "Tránh"
+// chép lại dòng "Hạn năm" ngay bên dưới, nên bạn bè xem của nhau thấy trùng)
+export function chotOf(f: Fortune | null, loc: Loc, i: number, t: ChotText = CHOT_VI): Chot {
+  const [iconDuoc, iconTranh] = t.icon[loc.icon].map((x) => `${upper(x)}.`)
+  if (!f) return {head: t.headTier[loc.tier], duoc: iconDuoc, tranh: iconTranh, mung1: t.mung1(null)}
+  const stars = f.aspects.map((a) => a.stars)
+  const max = Math.max(...stars)
+  const min = Math.min(...stars)
+  const cau = (a: Fortune['aspects'][number], loi: Record<AspectKey, string>) => `${upper(loi[a.key])} (${t.stars(a.label, a.stars)}).`
+
+  // Mặt cao nhất (hoà thì chia theo số quẻ) đặt câu đầu. "Được": quẻ lẻ nói mặt đó, quẻ chẵn nói theo hình trên quẻ
+  const tops = f.aspects.filter((a) => a.stars === max)
+  const best = tops[Math.floor(i / 2) % tops.length]
+  const nguoc = min < max && f.aspects.some((a) => a.stars === min && ICON_MAT[loc.icon]?.includes(a.key))
+  const duoc = i % 2 && !nguoc ? iconDuoc : cau(best, t.duoc)
+
+  // "Tránh": các mặt thấp nhất, từ 3 sao trở xuống. Có mặt 2 sao thì luôn nhắc mặt đó; không thì thêm câu theo hình
+  const lows = min <= 3 && min < max ? f.aspects.filter((a) => a.stars === min).map((a) => cau(a, t.tranh)) : []
+  const boIcon = loc.icon === 'mai' && CHI_DUNG_VOI.includes(f.chi)
+  if (min > 2 && !boIcon) lows.unshift(iconTranh)
+  // Bốn mặt bằng nhau mà câu theo hình không dùng được: lấy một mặt khác mặt đang khen, không ghi số sao
+  if (!lows.length) lows.push(`${upper(t.tranh[f.aspects.find((a) => a.key !== best.key)!.key])}.`)
+  return {head: max <= 3 ? t.headDeu : t.head[best.key], duoc, tranh: lows[i % lows.length], mung1: t.mung1(f)}
 }

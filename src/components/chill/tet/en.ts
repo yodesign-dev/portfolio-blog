@@ -323,7 +323,7 @@ const ICON_EN: Record<LocIcon, [string, string]> = {
   'dua-hau': ['Happy news and a trip far away', 'Letting tricky things drag on'],
   de: ['New friends you click with, slow and steady on the long road', 'Comparing yourself to others'],
   phin: ['Free afternoons well spent', 'Taking work into the night'],
-  'long-den': ['Good ideas, and someone to light the way', 'Being too shy to ask'],
+  'long-den': ['Bright ideas, and someone to light the way', 'Being too shy to ask'],
   'li-xi': ['Surprise gifts, and someone thinking of you', 'Forgetting to say thank you'],
   quat: ['Plans that pay off, and round good health', 'Giving up halfway'],
   'phao-hoa': ['A day of applause, and a goal reached', 'Celebrating too early'],

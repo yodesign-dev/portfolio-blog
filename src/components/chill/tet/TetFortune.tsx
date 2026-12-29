@@ -328,7 +328,7 @@ function LaSoTabs({i, fortune, name, onForget, className = '', style}: {i: numbe
         tabIndex={0}
         className="tet-laso-panel mt-[2.4cqw] text-[15px] leading-[1.45] outline-none"
       >
-        {tab === 0 && <ChotCard chot={chotOf(f, LOCS[i], lang === 'en' ? CHOT_EN : undefined)} tier={LOCS[i].tier} className="mb-[2.4cqw]" />}
+        {tab === 0 && <ChotCard chot={chotOf(f, LOCS[i], i, lang === 'en' ? CHOT_EN : undefined)} tier={LOCS[i].tier} className="mb-[2.4cqw]" />}
         <dl className="flex flex-col gap-[1.8cqw]">
           {tab === 0 && (
             <>
@@ -833,7 +833,7 @@ function LaSoTabs({i, fortune, name, onForget, className = '', style}: {i: numbe
                       <LaSoTabs i={i} fortune={fortune} name={name} onForget={onForget} className="tet-line tet-p-laso mt-[4cqw]" style={{animationDelay: '0.75s'}} />
                     ) : (
                       <div className="tet-line tet-p-laso mt-[4cqw]" style={{animationDelay: '0.75s'}}>
-                        <ChotCard chot={chotOf(null, LOCS[i], lang === 'en' ? CHOT_EN : undefined)} tier={LOCS[i].tier} />
+                        <ChotCard chot={chotOf(null, LOCS[i], i, lang === 'en' ? CHOT_EN : undefined)} tier={LOCS[i].tier} />
                       </div>
                     )}
                     {!fortune && onAskTuvi && (
