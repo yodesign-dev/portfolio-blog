@@ -17,6 +17,7 @@ import {createPortal} from 'react-dom'
 import {useLang, useT} from './i18n'
 import {EqualizerIcon, HotBadge, NewBadge, NewStationBadge, PlayMeter, VocalBadge, type PlayStat} from './PlayMeter'
 import {STATIONS, VOCAL_STATIONS, newStations, stationName, stationOf, type StationId, type Track} from './tracks'
+import {stationsAz} from './track-search'
 import {PixelClock, type BrewControls, type BrewInfo} from './BrewDesk'
 
 type DocumentPiP = {
@@ -105,6 +106,8 @@ export function MiniPlayer({
   // Tab trạm đang xem trong danh sách — mở danh sách là về trạm của bài đang phát
   const [tab, setTab] = useState<StationId | 'queue'>(queue ? 'queue' : stationOf(track))
   const freshStations = useMemo(() => newStations(tracks), [tracks])
+  // Cùng thứ tự A–Z với danh sách trong quán
+  const az = useMemo(() => stationsAz(tracks), [tracks])
   const [tall, setTall] = useState(false)
 
   // Đóng cửa sổ (nút X của trình duyệt / nút về quán / tắt trang) → báo ChillRoom
@@ -184,7 +187,7 @@ export function MiniPlayer({
   }, [win, source, draw])
 
   const btn = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur transition hover:bg-black/70'
-  const list = tab === 'queue' && queue ? queue.indices.map((i) => ({tr: tracks[i], i})) : tracks.map((tr, i) => ({tr, i})).filter(({tr}) => stationOf(tr) === tab)
+  const list = tab === 'queue' && queue ? queue.indices.map((i) => ({tr: tracks[i], i})) : (az.get(tab as StationId) ?? []).map((i) => ({tr: tracks[i], i}))
   const brewOn = Boolean(brew && (brew.running || brew.finished || brew.rested))
   const blockCount = brew ? (brew.minutes > 60 ? Math.ceil(brew.minutes / 2) : brew.minutes) : 0
   const pill = 'flex h-8 min-w-0 items-center justify-center rounded-full border border-white/20 px-2.5 text-xs text-[#ede6dd] transition hover:bg-white/10'

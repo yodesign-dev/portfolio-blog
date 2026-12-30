@@ -37,6 +37,7 @@ import {SeatToggle} from './SeatToggle'
 import {useBackClose} from './back-close'
 import {onRadioKey} from './radio-keys'
 import {AddTrackButton, MusicChooser, MusicPicker, notifyBrew, useBrewMusic} from './BrewMusic'
+import {buildSearch, letterOf, searchTracks, stationsAz} from './track-search'
 import {addSkip, loadQueue, loadRecent, loadSkips, pushRecent, saveQueue, suggestQueue, totalSeconds, type MusicQueue} from './playlist'
 import {MiniPlayer, canMiniPlayer, openMiniWindow} from './MiniPlayer'
 import {favList, loadFavs, markPlayed, saveFavs, toggleFav, type Favs} from './favs'
@@ -211,7 +212,6 @@ type Prefs = {
   time: TimeOfDay
   timeAuto?: boolean
   weather: Weather
-  shuffle: boolean
   // Phát lặp 1 bài (chỉ dùng khi bật Bài của tôi — favOpen)
   repeat?: boolean
   station: StationId
@@ -694,7 +694,6 @@ export function ChillRoom({
   const {mode: installMode, install} = useInstall()
   const [installHelp, setInstallHelp] = useState(false)
   useChillApp()
-  const [shuffle, setShuffle] = useState(false)
   const [station, setStation] = useState<StationId>('acoustic')
   const [position, setPosition] = useState(0)
   const [duration, setDuration] = useState(tracks[0].duration)
@@ -952,14 +951,27 @@ export function ChillRoom({
   const [queue, setQueue] = useState<MusicQueue | null>(null)
   const queueIdx = useMemo(() => (queue ? queue.ids.map((id) => tracks.findIndex((tr) => tr.id === id)).filter((i) => i >= 0) : []), [queue, tracks])
   const queueOn = queueIdx.includes(index)
-  const queueLabel = queueOn ? (queue!.key === 'fav' ? t.room.favLabel : queue!.label) : null
+  // Bộ "new:" (nghe từ tag Mới) vẫn là nhạc của trạm, nên ghi tên trạm như thường
+  const queueLabel = !queueOn || queue!.key.startsWith('new:') ? null : queue!.key === 'fav' ? t.room.favLabel : queue!.label
   // Playlist của trạm đang chọn (index vẫn là vị trí trong toàn bộ `tracks`)
   // `station` chỉ là tab đang xem — bài đang phát giữ nguyên trạm của nó cho tới khi chọn bài khác
-  const stationList = tracks.map((tr, i) => ({tr, i})).filter(({tr}) => stationOf(tr) === station)
-  // Danh sách đang xem: tab "Của tôi" hoặc trạm đang chọn
-  const shownList = showMine ? favRows : stationList
+  // Mỗi trạm xếp A–Z (track-search.ts); bài tiếp / bài trước đi đúng thứ tự khách nhìn thấy
+  const az = useMemo(() => stationsAz(tracks), [tracks])
+  const stationList = (az.get(station) ?? []).map((i) => ({tr: tracks[i], i}))
+  const freshStations = useMemo(() => newStations(tracks), [tracks])
+  // Tag "Mới" trong danh sách trạm: chỉ xem bài mới. Trạm mà bài nào cũng mới thì lọc là thừa
+  const [newOnly, setNewOnly] = useState(false)
+  const newCount = showMine || freshStations.has(station) ? 0 : stationList.filter(({tr}) => tr.isNew).length
+  const showNew = newOnly && newCount > 0
+  // Ô tìm bài: tìm trong mọi trạm, có chữ là thay cả dãy trạm lẫn danh sách
+  const [search, setSearch] = useState('')
+  const searching = search.trim() !== ''
+  const searchIndex = useMemo(() => buildSearch(tracks), [tracks])
+  const foundRows = useMemo(() => (searching ? searchTracks(searchIndex, search).map((i) => ({tr: tracks[i], i})) : []), [searching, searchIndex, search, tracks])
+  // Danh sách đang xem: kết quả tìm, tab "Của tôi", hoặc trạm đang chọn
+  const shownList = searching ? foundRows : showMine ? favRows : showNew ? stationList.filter(({tr}) => tr.isNew) : stationList
   const playingStation = stationOf(track)
-  const playingList = queueOn ? queueIdx.map((i) => tracks[i]) : tracks.filter((tr) => stationOf(tr) === playingStation)
+  const playingList = queueOn ? queueIdx.map((i) => tracks[i]) : (az.get(playingStation) ?? []).map((i) => tracks[i])
   const playingPos = playingList.indexOf(track)
   // Chip nào mang sóng nhạc: nơi bài đang kêu thuộc về (bộ "Của tôi" hoặc trạm của bài)
   const playingFrom: StationId | 'mine' | null = !started || !playing ? null : queueOn && queue?.key === 'fav' ? 'mine' : playingStation
@@ -987,7 +999,6 @@ export function ChillRoom({
     if (prefs.time && ['morning', 'afternoon', 'night'].includes(prefs.time)) setTimePick(prefs.time)
     if (typeof prefs.timeAuto === 'boolean') setTimeAuto(prefs.timeAuto)
     if (prefs.weather && ['clear', 'rain', 'mist'].includes(prefs.weather)) setWeather(prefs.weather)
-    if (typeof prefs.shuffle === 'boolean') setShuffle(prefs.shuffle)
     if (typeof prefs.repeat === 'boolean') setRepeatOne(prefs.repeat)
     // Trạm đã lưu mà giờ không còn bài (mọi bài bị ẩn trong Studio) → như chưa chọn
     const savedStation = STATIONS.find((st) => st.id === prefs.station && tracks.some((t) => stationOf(t) === st.id))?.id
@@ -1123,7 +1134,6 @@ export function ChillRoom({
       time: timePick,
       timeAuto,
       weather,
-      shuffle,
       repeat: repeatOne,
       station,
       destination: dest.id,
@@ -1139,7 +1149,7 @@ export function ChillRoom({
     } catch {
       // Chế độ ẩn danh / chặn storage — bỏ qua, trang vẫn chạy bình thường
     }
-  }, [loaded, track.id, volume, ambience, mix, timePick, timeAuto, weather, shuffle, repeatOne, station, dest.id, travel, theme, seat, panelTab, zen, groupWall])
+  }, [loaded, track.id, volume, ambience, mix, timePick, timeAuto, weather, repeatOne, station, dest.id, travel, theme, seat, panelTab, zen, groupWall])
 
   // Vòng lặp vẽ cảnh, giới hạn ~30fps cho nhẹ máy
   useEffect(() => {
@@ -1496,7 +1506,8 @@ export function ChillRoom({
   }, [brewFlag, favFlag])
   const applyQueue = useCallback((next: MusicQueue | null) => {
     setQueue(next)
-    saveQueue(next)
+    // Bộ "new:" không nhớ sang lần sau: hết tuần thì bài hết mới, bộ cũ thành sai
+    saveQueue(next?.key.startsWith('new:') ? null : next)
   }, [])
   // Sửa danh sách lúc đang phát: hàng đợi đi theo
   const activeListKey = `list:${brewMusicApi.prefs.active}`
@@ -2777,15 +2788,11 @@ export function ChillRoom({
   // Bài kế tiếp trong CÙNG trạm (vòng lại đầu trạm khi hết)
   const nextIndex = useCallback(
     (from: number) => {
-      const list = queueIdx.includes(from) ? queueIdx : tracks.flatMap((t, i) => (stationOf(t) === stationOf(tracks[from]) ? [i] : []))
+      const list = queueIdx.includes(from) ? queueIdx : (az.get(stationOf(tracks[from])) ?? [])
       if (list.length < 2) return list[0] ?? from
-      const pos = list.indexOf(from)
-      if (!shuffle) return list[(pos + 1) % list.length]
-      let k = pos
-      while (k === pos) k = Math.floor(Math.random() * list.length)
-      return list[k]
+      return list[(list.indexOf(from) + 1) % list.length]
     },
-    [shuffle, tracks, queueIdx]
+    [az, tracks, queueIdx]
   )
 
   // Bài tự hết thì sang bài tiếp, không tính là bỏ qua
@@ -2809,6 +2816,23 @@ export function ChillRoom({
   // Bài của tôi: bấm một bài trong tab "Của tôi" → nghe cả bộ theo thứ tự trong tab (hàng đợi "fav").
   // Bấm bài ở tab trạm → thôi bộ "Của tôi", về nghe theo trạm như thường
   const pickRow = (i: number) => {
+    // Bấm một kết quả tìm: phát bài đó rồi nghe tiếp trong trạm của nó. Xoá chữ tìm là thấy đúng trạm ấy
+    if (searching) {
+      setMineTab(false)
+      setNewOnly(false)
+      setStation(stationOf(tracks[i]))
+      if (queue?.key === 'fav' || queue?.key.startsWith('new:')) applyQueue(null)
+      playAt(i)
+      return
+    }
+    // Đang lọc bài mới: nghe hết các bài mới rồi đi tiếp cả trạm, để trạm có 2–3 bài mới không lặp mãi
+    if (showNew) {
+      const fresh = shownList.map(({tr}) => tr.id)
+      const rest = stationList.filter(({tr}) => !tr.isNew).map(({tr}) => tr.id)
+      applyQueue({key: `new:${station}`, label: `${stationNameOf(station, lang, 'short')} · ${t.room.newTrack}`, ids: [...fresh, ...rest]})
+      playAt(i)
+      return
+    }
     if (showMine) {
       const fresh = queue?.key !== 'fav' || !queueOn
       applyQueue({key: 'fav', label: t.room.favLabel, ids: favIds})
@@ -2816,7 +2840,7 @@ export function ChillRoom({
       if (fresh) trackEvent({name: 'Chill Fav', props: {action: 'play', count: favIds.length}})
       return
     }
-    if (queue?.key === 'fav') applyQueue(null)
+    if (queue?.key === 'fav' || queue?.key.startsWith('new:')) applyQueue(null)
     playAt(i)
   }
   const toggleFavId = (id: string, from: 'list' | 'bar') => {
@@ -2896,10 +2920,10 @@ export function ChillRoom({
       setPosition(0)
       return
     }
-    const list = queueOn ? queueIdx : tracks.flatMap((t, i) => (stationOf(t) === stationOf(tracks[index]) ? [i] : []))
+    const list = queueOn ? queueIdx : (az.get(stationOf(tracks[index])) ?? [])
     const pos = list.indexOf(index)
     playAt(list[(pos - 1 + list.length) % list.length])
-  }, [index, playAt, started, tracks, queueOn, queueIdx])
+  }, [index, playAt, started, tracks, queueOn, queueIdx, az])
 
   // Đổi tab trạm chỉ đổi danh sách đang xem; bài đang phát / tạm dừng vẫn giữ nguyên. Chưa
   // phát bài nào thì bài đầu của trạm thành bài chờ, bấm Play là nghe trạm đó
@@ -2911,6 +2935,7 @@ export function ChillRoom({
   const changeStation = (id: StationId) => {
     if (id === station) return
     setStation(id)
+    setNewOnly(false)
     if (id === 'night' && sleepFlag && sleepEnd === null) {
       try {
         if (!localStorage.getItem(SLEEP_HINT_KEY)) {
@@ -4024,6 +4049,11 @@ export function ChillRoom({
   }, [])
   // Đang thấy danh sách trạm nào thì coi như đã xem lứa bài mới của trạm đó
   const listOpen = (panelOpen && panelTab === 'music') || zenList
+  // Đóng danh sách thì xoá chữ tìm, để lần sau mở ra vẫn là trạm đang nghe
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- dọn ô tìm khi danh sách đóng
+    if (!listOpen) setSearch('')
+  }, [listOpen])
   useEffect(() => {
     const key = newKeys.get(station)
     if (!listOpen || !key || !newSeen || newSeen.includes(key)) return
@@ -4037,7 +4067,7 @@ export function ChillRoom({
   // Mở danh sách / về trạm có bài đang phát: cuộn tới bài đó nếu nó đang khuất (đang xem thì để yên).
   // Không theo mỗi lần đổi bài, để khách đang lướt danh sách không bị kéo đi
   useEffect(() => {
-    if (!listOpen) return
+    if (!listOpen || searching) return
     for (const box of document.querySelectorAll<HTMLElement>('[data-list-scroll]')) {
       const row = box.querySelector<HTMLElement>('[data-current]')
       if (!row) continue
@@ -4045,13 +4075,17 @@ export function ChillRoom({
       const b = box.getBoundingClientRect()
       if (r.top < b.top || r.bottom > b.bottom) row.scrollIntoView({block: 'center'})
     }
-  }, [listOpen, station, showMine])
+  }, [listOpen, station, showMine, searching])
+  // Mỗi lần gõ, kết quả khớp nhất nằm trên cùng → cuộn về đầu
+  useEffect(() => {
+    if (!searching) return
+    for (const box of document.querySelectorAll<HTMLElement>('[data-list-scroll]')) box.scrollTop = 0
+  }, [search, searching])
   const hasUnseenNew = (id: StationId) => {
     const key = newKeys.get(id)
     return Boolean(key && newSeen && !newSeen.includes(key))
   }
   // Trạm mới mở (mọi bài còn "Mới"): tab ghi chữ "Mới" suốt tuần đầu, kể cả khi đã mở xem
-  const freshStations = useMemo(() => newStations(tracks), [tracks])
   const zenBarRef = useRef<HTMLDivElement>(null)
   // Danh sách đang mở: chạm / bấm ra ngoài thanh nhạc là đóng (khỏi phải bấm lại nút)
   useEffect(() => {
@@ -4705,12 +4739,99 @@ export function ChillRoom({
       </div>
     )
   }
+  const repeatButton = favFlag ? (
+    <ToggleIconButton on={repeatOne} label={t.room.repeatOne} onClick={toggleRepeat}>
+      <RepeatOneIcon />
+    </ToggleIconButton>
+  ) : null
+  // Vùng cuộn có lề trong nên `pad` kéo ô tìm lên đúng bằng lề đó (-top), nếu không chữ lọt phía trên.
+  // Ô tìm bài, dính ở đầu vùng cuộn: mở bảng là danh sách cuộn tới bài đang phát, ô tìm vẫn phải thấy.
+  // Chữ 16px để iPhone không tự phóng to trang khi chạm vào ô
+  const searchField = (id: string, pad: string) => (
+    <div className={`sticky z-10 bg-[#16131a] ${pad}`}>
+      <div className="relative">
+        <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#a79e94]">
+          <path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9ZM10.5 10.5l3 3" />
+        </svg>
+        <input
+          id={id}
+          type="text"
+          inputMode="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={60}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          onKeyDown={(e) => {
+            // Bộ gõ tiếng Việt đang ghép chữ thì để yên
+            if (e.nativeEvent.isComposing) return
+            if (e.key === 'Enter') e.currentTarget.blur()
+            else if (e.key === 'Escape') {
+              if (search) setSearch('')
+              else e.currentTarget.blur()
+            }
+          }}
+          placeholder={t.room.searchHint}
+          aria-label={t.room.searchAria}
+          className="h-11 w-full rounded-lg border border-white/15 bg-white/[0.06] pl-9 pr-11 text-base text-[#ede6dd] placeholder:text-sm placeholder:text-[#a79e94] focus-visible:outline-2 focus-visible:outline-[#e8b27d]"
+        />
+        {search && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('')
+              document.getElementById(id)?.focus()
+            }}
+            aria-label={t.room.searchClear}
+            title={t.room.searchClear}
+            className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-lg text-[#a79e94] transition hover:text-[#ede6dd] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#e8b27d]"
+          >
+            <CloseIcon />
+          </button>
+        )}
+      </div>
+    </div>
+  )
+  // Dòng trên danh sách: số bài, và tag "Mới" khi trạm có bài mới (bấm để chỉ xem bài mới)
+  const listHead = (
+    <div className={`flex items-center justify-between gap-3 ${newCount > 0 && !searching ? 'min-h-11' : 'min-h-8'}`}>
+      <p aria-live="polite" className="text-xs text-[#a79e94]">
+        {searching ? (foundRows.length ? t.room.searchFound(foundRows.length) : t.room.searchNone) : showMine ? t.room.songCount(favRows.length) : showNew ? t.room.newSongs(newCount) : `${t.room.songCount(stationList.length)} · A–Z`}
+      </p>
+      {newCount > 0 && !searching && (
+        <button
+          type="button"
+          aria-pressed={showNew}
+          onClick={() => setNewOnly((on) => !on)}
+          className="group -mr-1 flex min-h-11 shrink-0 items-center px-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#e8b27d]"
+        >
+          <span
+            className={`flex items-center gap-1.5 rounded-full border px-2.5 text-xs leading-6 transition ${
+              showNew ? 'border-[#9fdcbc] bg-[#9fdcbc] font-semibold text-[#123524]' : 'border-[#9fdcbc]/40 bg-[#9fdcbc]/10 text-[#9fdcbc] group-hover:bg-[#9fdcbc]/20'
+            }`}
+          >
+            {t.room.newTrack}
+            <span className="font-mono text-[11px] tabular-nums">{newCount}</span>
+          </span>
+        </button>
+      )}
+    </div>
+  )
   // Một hàng trong danh sách bài. Bài đang phát (đã bấm phát, kể cả đang tạm dừng): nền cam nhạt,
   // vạch cam mép trái, tên cam; đang kêu thì sóng nhạc thay số thứ tự, tạm dừng thì số màu cam.
   // Rê chuột / focus bàn phím: số thành ▶ (bài đang kêu thì ⏸). Màn chạm không có hover — cả hàng
   // vẫn là nút chạm-là-phát, nên không cần icon riêng
   const trackRow = ({tr, i}: {tr: Track; i: number}, pos: number, zenRow = false) => {
     const active = i === index
+    // Danh sách A–Z: cột đầu là chữ cái ở bài đầu mỗi nhóm. "Của tôi" và kết quả tìm vẫn đánh số
+    const letter = letterOf(tr)
+    const lead = searching || showMine ? String(pos + 1).padStart(2, '0') : pos === 0 || letterOf(shownList[pos - 1].tr) !== letter ? letter : ''
+    const lettered = !searching && !showMine
+    const newQuiet = showNew || (!searching && freshStations.has(stationOf(tr)))
+    const vocalQuiet = !searching && !showMine && VOCAL_STATIONS.has(stationOf(tr))
+    const where = searching ? stationNameOf(stationOf(tr), lang, 'short') : null
     const current = active && started
     const sounding = current && playing
     return (
@@ -4724,8 +4845,8 @@ export function ChillRoom({
           }`}
         >
           <span className="relative flex h-5 items-center justify-center font-mono text-xs tabular-nums">
-            <span className={`flex items-center group-hover:invisible group-focus-visible:invisible ${current ? 'text-[#e8b27d]' : 'text-[#a79e94]'}`}>
-              {sounding ? <EqualizerIcon /> : String(pos + 1).padStart(2, '0')}
+            <span className={`flex items-center group-hover:invisible group-focus-visible:invisible ${current || lettered ? 'text-[#e8b27d]' : 'text-[#a79e94]'}`}>
+              {sounding ? <EqualizerIcon /> : lead}
             </span>
             <span aria-hidden className="invisible absolute inset-0 flex items-center justify-center text-[#ede6dd] group-hover:visible group-focus-visible:visible">
               {sounding ? <PauseIcon small /> : <PlayIcon small />}
@@ -4734,17 +4855,19 @@ export function ChillRoom({
           {zenRow ? (
             <span className="flex min-w-0 items-center gap-1.5">
               <span className={`block truncate text-sm ${current ? 'font-medium text-[#e8b27d]' : active ? 'font-medium text-[#f3cfa8]' : 'text-[#ede6dd]'}`}>{tr.title}</span>
-              <NewBadge track={tr} quiet={freshStations.has(stationOf(tr))} />
-              <VocalBadge track={tr} quiet={!showMine && VOCAL_STATIONS.has(stationOf(tr))} />
+              <NewBadge track={tr} quiet={newQuiet} />
+              <VocalBadge track={tr} quiet={vocalQuiet} />
               <HotBadge stat={plays?.get(tr.id)} />
+              {where && <span className="shrink-0 text-xs text-[#a79e94]">{where}</span>}
             </span>
           ) : (
             <span className="min-w-0">
               <span className={`block truncate text-sm font-medium ${current ? 'text-[#e8b27d]' : active ? 'text-[#f3cfa8]' : ''}`}>{tr.title}</span>
               <span className="flex min-w-0 items-center gap-1.5 text-xs text-[#a79e94]">
-                <NewBadge track={tr} quiet={freshStations.has(stationOf(tr))} />
-                <VocalBadge track={tr} quiet={!showMine && VOCAL_STATIONS.has(stationOf(tr))} />
+                <NewBadge track={tr} quiet={newQuiet} />
+                <VocalBadge track={tr} quiet={vocalQuiet} />
                 <HotBadge stat={plays?.get(tr.id)} />
+                {where && <span className="shrink-0 text-[#d8c3ac]">{where}</span>}
                 <span className="truncate">{tr.mood}</span>
               </span>
             </span>
@@ -4953,9 +5076,11 @@ export function ChillRoom({
           }`}
         >
           {zenList && (
-            <div data-list-scroll className="mb-2 max-h-[min(55dvh,420px)] overflow-y-auto rounded-2xl border border-white/10 bg-[#16131a]/95 p-3 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.9)] backdrop-blur-md">
-              {gridFlag ? stationGrid(null) : stationChips}
-              <ol className="mt-1 divide-y divide-white/[0.06]">{shownList.map((row, pos) => trackRow(row, pos, true))}</ol>
+            <div data-list-scroll className="scroll-pt-16 mb-2 max-h-[min(55dvh,420px)] overflow-y-auto rounded-2xl border border-white/10 bg-[#16131a]/95 p-3 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.9)] backdrop-blur-md">
+              {searchField('chill-zen-search', '-top-3 -mx-3 -mt-3 px-3 pb-2 pt-3')}
+              {!searching && (gridFlag ? stationGrid(null) : stationChips)}
+              {listHead}
+              <ol className="divide-y divide-white/[0.06]">{shownList.map((row, pos) => trackRow(row, pos, true))}</ol>
             </div>
           )}
           <div className="flex h-14 items-center gap-1 rounded-2xl border border-white/10 bg-[#16131a]/80 px-2 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.9)] backdrop-blur-md">
@@ -6495,42 +6620,25 @@ export function ChillRoom({
           role="tabpanel"
           aria-labelledby={`chill-tab-${panelTab}`}
           data-list-scroll={panelTab === 'music' ? '' : undefined}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5"
+          className={`min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 ${panelTab === 'music' ? 'scroll-pt-20' : ''}`}
         >
           {panelTab === 'music' && (
             <>
-              {/* Trạm nhạc theo mood (mỗi trạm phát liền mạch như 1 bản mix) và 2 nút Lặp 1 bài / Trộn bài
-                  chung một hàng, để màn hình thấy được nhiều bài hơn. Volume nằm trên thanh phát nhạc */}
-              {gridFlag ? (
-                stationGrid(
-                  <>
-                  {favFlag && (
-                    <ToggleIconButton on={repeatOne} label={t.room.repeatOne} onClick={toggleRepeat}>
-                      <RepeatOneIcon />
-                    </ToggleIconButton>
-                  )}
-                  <ToggleIconButton on={shuffle} label={t.room.shuffle} onClick={() => setShuffle((s) => !s)}>
-                    <ShuffleIcon />
-                  </ToggleIconButton>
-                  </>,
-                )
-              ) : (
-                <div className="flex items-center gap-2">
-                  {stationChips}
-                  <div className="flex shrink-0 items-center gap-1 border-l border-white/10 pl-2">
-                    {favFlag && (
-                      <ToggleIconButton on={repeatOne} label={t.room.repeatOne} onClick={toggleRepeat}>
-                        <RepeatOneIcon />
-                      </ToggleIconButton>
-                    )}
-                    <ToggleIconButton on={shuffle} label={t.room.shuffle} onClick={() => setShuffle((s) => !s)}>
-                      <ShuffleIcon />
-                    </ToggleIconButton>
+              {searchField('chill-search', '-top-5 -mx-5 -mt-5 px-5 pb-3 pt-4')}
+              {/* Trạm nhạc theo mood (mỗi trạm phát liền mạch như 1 bản mix) và nút Lặp 1 bài chung một
+                  hàng, để màn hình thấy được nhiều bài hơn. Volume nằm trên thanh phát nhạc.
+                  Đang tìm thì ẩn: kết quả lấy từ mọi trạm, và điện thoại cần chỗ khi bàn phím mở */}
+              {!searching &&
+                (gridFlag ? (
+                  stationGrid(repeatButton)
+                ) : (
+                  <div className="flex items-center gap-2">
+                    {stationChips}
+                    {repeatButton && <div className="flex shrink-0 items-center gap-1 border-l border-white/10 pl-2">{repeatButton}</div>}
                   </div>
-                </div>
-              )}
-
-              <ol className="mt-2 divide-y divide-white/[0.06] border-t border-white/[0.06]">{shownList.map((row, pos) => trackRow(row, pos))}</ol>
+                ))}
+              {listHead}
+              <ol className="divide-y divide-white/[0.06] border-t border-white/[0.06]">{shownList.map((row, pos) => trackRow(row, pos))}</ol>
             </>
           )}
 
@@ -7474,14 +7582,6 @@ function RepeatOneIcon() {
   return (
     <svg {...iconProps}>
       <path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3M11 10.5l1.5-1v5" />
-    </svg>
-  )
-}
-
-function ShuffleIcon() {
-  return (
-    <svg {...iconProps}>
-      <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
     </svg>
   )
 }

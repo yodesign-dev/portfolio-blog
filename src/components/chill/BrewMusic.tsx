@@ -30,6 +30,7 @@ import {
   type SessionMix,
 } from './playlist'
 import {useBackClose} from './back-close'
+import {stationsAz} from './track-search'
 import {STATIONS, stationName, stationOf, type StationId, type Track} from './tracks'
 
 const SHOWN_SUGGESTIONS = 4
@@ -444,6 +445,7 @@ export function MusicPicker({api, tracks, playingId, onPreview}: {api: BrewMusic
   const lang = useLang()
   const {prefs, byId} = api
   const stations = useMemo(() => STATIONS.filter((st) => st.id !== 'night' && tracks.some((tr) => stationOf(tr) === st.id)), [tracks])
+  const az = useMemo(() => stationsAz(tracks), [tracks])
   const [tab, setTab] = useState<StationId>(() => stations[0]?.id ?? 'focus')
   // Điện thoại: 1 cột, gạt giữa thư viện và danh sách
   const [pane, setPane] = useState<'library' | 'list'>('library')
@@ -501,8 +503,8 @@ export function MusicPicker({api, tracks, playingId, onPreview}: {api: BrewMusic
               ))}
             </div>
             <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-              {tracks
-                .filter((tr) => stationOf(tr) === tab)
+              {(az.get(tab) ?? [])
+                .map((i) => tracks[i])
                 .map((tr) => {
                   const inList = list.ids.includes(tr.id)
                   return (
