@@ -918,6 +918,16 @@ const en = {
     onAria: 'Live now on YouTube. Opens in a new tab and pauses the café music',
     soonAria: (day: string, time: string) => `Live on YouTube ${day} at ${time}. Opens in a new tab`,
   },
+  // Mướp mời xem kênh YouTube (YoutubeInvite.tsx). Mỗi câu mời một dòng, giữ ngắn cho vừa điện thoại
+  youtube: {
+    aria: 'Mướp invites you to the café’s YouTube channel',
+    invite: ['I’m in films too, you know.', 'Come see on YouTube?'],
+    go: 'See channel',
+    later: 'Later',
+    laterReply: 'Sure, whenever. You’ll find it in the Menu',
+    card: 'The café on YouTube',
+    newTab: 'opens in a new tab, café music pauses',
+  },
   updates: {
     button: 'What’s new',
     unseenAria: 'What’s new — unseen update',
@@ -1801,6 +1811,15 @@ const vi: typeof en = {
     tomorrow: 'ngày mai',
     onAria: 'Đang live trên YouTube. Mở tab mới và tạm dừng nhạc quán',
     soonAria: (day, time) => `Live trên YouTube ${day} lúc ${time}. Mở tab mới`,
+  },
+  youtube: {
+    aria: 'Mướp mời xem kênh YouTube của quán',
+    invite: ['Mướp còn đóng phim nữa đó.', 'Ghé YouTube xem không?'],
+    go: 'Xem kênh',
+    later: 'Để sau',
+    laterReply: 'Ừ, khi nào rảnh thì ghé. Kênh ở trong Thực đơn nha',
+    card: 'Quán trên YouTube',
+    newTab: 'mở tab mới, nhạc quán tạm dừng',
   },
   updates: {
     button: 'Có gì mới',

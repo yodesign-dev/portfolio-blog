@@ -91,6 +91,7 @@ const CHILL_QUERY = `{
   "tripOpen": *[_id == "chillSettings"][0].tripOpen,
   "tripPhins": *[_id == "chillSettings"][0].tripPhins,
   "catTalkOpen": *[_id == "chillSettings"][0].catTalkOpen,
+  "ytInviteOpen": *[_id == "chillSettings"][0].ytInviteOpen,
   "phinMoodOpen": *[_id == "chillSettings"][0].phinMoodOpen,
   "tetCardOpen": *[_id == "chillSettings"][0].tetCardOpen,
   "greetCardOpen": *[_id == "chillSettings"][0].greetCardOpen,
@@ -159,6 +160,7 @@ type ChillContent = {
   tripOpen?: boolean | null
   tripPhins?: number | null
   catTalkOpen?: boolean | null
+  ytInviteOpen?: boolean | null
   phinMoodOpen?: boolean | null
   tetCardOpen?: boolean | null
   greetCardOpen?: boolean | null
@@ -344,6 +346,8 @@ export async function getChillContent(revalidate: number) {
   const tripPhins = Math.min(8, Math.max(1, Math.round(content.tripPhins ?? 3)))
   // Mèo trò chuyện: chào khách, dẫn đường cho lời mời làm quen, biểu cảm pixel. Máy dev: CHILL_DEV_CATTALK=1
   const catTalkOn = content.catTalkOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_CATTALK === '1')
+  // Mướp mời xem kênh YouTube (cần Mèo trò chuyện) + thẻ trong Thực đơn. Máy dev: CHILL_DEV_YT=1
+  const ytInviteOn = content.ytInviteOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_YT === '1')
   // Hỏi "Phin này thế nào?" trong tổng kết phin, một chạm là có mẩu trong sổ. Máy dev: CHILL_DEV_PHINMOOD=1
   const phinMoodOn = content.phinMoodOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_PHINMOOD === '1')
   // Mướp chúc Tết: nút 🧧 trong quán + tab trên màn chào. Công tắc ở Studio › Sự kiện, ngày mở / đóng theo
@@ -355,7 +359,7 @@ export async function getChillContent(revalidate: number) {
   const tetRoomOn = content.tetRoomOpen === true || (process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_TETROOM === '1')
   // Huy hiệu LIVE: công tắc tổng + lịch trong "Chill · Live". Xem trước bằng ?live=1 hoặc ?live=soon
   const lives: ChillLive[] = content.liveOpen === true ? (content.lives ?? []).filter((l) => isLiveUrl(l.url)) : []
-  return {lives, seasons, tracks, destinations, updates, shelfOn, playCountsOn, questOn, catToyOn, seatPickOn, streetMotionOn, stringLightsOn, sketchOn, miniPlayerOn, facadeOn, highlandOn, xomFxOn, marketOn, sleepTimerOn, realTimeOn, favOn, musicPixelOn, stationGridOn, brewDeskOn, welcomeObOn, compactOn, focusLiteOn, focusTidyOn, donateNudgeOn, tripOn, tripPhins, catTalkOn, phinMoodOn, tetCard, tetRoomOn, greetCardOn}
+  return {lives, seasons, tracks, destinations, updates, shelfOn, playCountsOn, questOn, catToyOn, seatPickOn, streetMotionOn, stringLightsOn, sketchOn, miniPlayerOn, facadeOn, highlandOn, xomFxOn, marketOn, sleepTimerOn, realTimeOn, favOn, musicPixelOn, stationGridOn, brewDeskOn, welcomeObOn, compactOn, focusLiteOn, focusTidyOn, donateNudgeOn, tripOn, tripPhins, catTalkOn, ytInviteOn, phinMoodOn, tetCard, tetRoomOn, greetCardOn}
 }
 
 const tetDev = () => process.env.NODE_ENV === 'development' && process.env.CHILL_DEV_TET === '1'

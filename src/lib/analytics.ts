@@ -65,6 +65,8 @@ export type AnalyticsEvent =
   | {name: 'Chill Cat Toy'; props?: undefined}
   // Mèo trò chuyện (catTalkOpen): câu mèo thật sự nói ra — chào (id = loại chào), lời mời (id = món), lúc chơi
   | {name: 'Chill Cat Talk'; props: {kind: 'greet' | 'guide' | 'chat' | 'play' | 'setting'; id: string}}
+  // Kênh YouTube (ytInviteOpen): Mướp mời · khách mở kênh · Để sau · hết giờ không bấm
+  | {name: 'Chill YouTube'; props: {action: 'invite' | 'open' | 'later' | 'timeout'; from: 'cat' | 'menu'}}
   | {name: 'Chill Donate Open'; props?: {from: string}}
   // Lời mời 1 ly lúc nghỉ phin (DonateNudge.tsx): hiện · bấm mời · bấm ✕
   | {name: 'Chill Donate Nudge'; props: {action: 'show' | 'open' | 'later'}}

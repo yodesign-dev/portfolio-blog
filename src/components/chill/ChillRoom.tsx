@@ -64,7 +64,9 @@ import {ScrollRow} from './ScrollRow'
 import {addMinutes, addPhin, levelOf, loadRegular, stampToday, streakOf, todayOf, visitDayOf, type Regular} from './regular'
 import {PostcardAlbum, PostcardDialog, TripOffer, TripStrip} from './TripPostcard'
 import {cohortHit, cohortVisit} from './cohort'
-import {COHORT_STAY_MINUTES} from './cohort-shared'
+import {COHORT_STAY_MINUTES, dayOf, sourceOf} from './cohort-shared'
+import {YoutubeBubble, YoutubeCard} from './YoutubeInvite'
+import {YT_AFTER_MS, answered, canInvite, invited, loadYt, saveYt} from './yt-invite'
 import {TRIP_PHINS_DEFAULT, backLabel, canOffer, collectTrip, declineTrip, forceBack, loadSeen, loadTrip, markPlaceSeen, pickPlace, sendTrip, souvenirFor, tripMode, tripModeNow, type Postcard, type TripState} from './trip'
 
 // Ngăn thiệp Tết + xin quẻ (lời chúc, quẻ hai thứ tiếng): chỉ tải trong mùa Tết (tetFlag)
@@ -319,6 +321,7 @@ export function ChillRoom({
   tripOn = false,
   tripPhins = TRIP_PHINS_DEFAULT,
   catTalkOn = false,
+  ytInviteOn = false,
   seasons = [],
   lives = [],
 }: {
@@ -407,6 +410,9 @@ export function ChillRoom({
   // Mèo trò chuyện (Studio "Chill · Cài đặt", cat-voice.ts), mặc định tắt. ?cattalk=1 / ?cattalk=0
   // ghi đè, ?catgreet=new|lv3|lv7|lv30|card|gap|same để xem từng câu chào
   catTalkOn?: boolean
+  // Kênh YouTube: Mướp mời xem sau 5 phút nghe (cần Mèo trò chuyện) + thẻ trong Thực đơn › Khác.
+  // ?yt=1: mời ngay, không tính vào số lần · ?yt=0: tắt
+  ytInviteOn?: boolean
   // Lịch mùa (Noel…) từ Studio, máy khách tự so giờ, xem season.ts
   seasons?: Season[]
   // Lịch live YouTube từ Studio, máy khách tự so giờ, xem live.ts
@@ -860,6 +866,11 @@ export function ChillRoom({
   const catHover = useRef(false)
   const [catGreet, setCatGreet] = useState<{id: GreetId; streak: number; at: number} | null>(null)
   const [inAppOn, setInAppOn] = useState(false)
+  // Kênh YouTube (yt-invite.ts): công tắc, đã nghe đủ lâu, bong bóng mời đang mở
+  const [ytFlag, setYtFlag] = useState(false)
+  const [ytReady, setYtReady] = useState(false)
+  const [ytOpen, setYtOpen] = useState(false)
+  const [ytPreview, setYtPreview] = useState(false)
   // Khách tự tắt lời mèo (Cài đặt › Không khí): mèo vẫn diễn, vẫn biểu cảm, chỉ thôi nói
   const [catMuted, setCatMuted] = useState(false)
 
@@ -1991,7 +2002,7 @@ export function ChillRoom({
   // Chưa cầm lần nào: nhãn tự hiện (cả điện thoại, nơi không rê chuột được), mèo liếc sang.
   // Đang chạy phin thì chỉ còn sao lấp lánh, khỏi làm khách xao nhãng
   // Mèo trò chuyện: mèo đang nói thì nhãn đợi mèo nói xong (không 2 lời cùng lúc)
-  const toyHintOn = entered && !toySeen && toyAvailable && !toyOut && !toyRest && !focusLabel && !(catTalkFlag && catSay)
+  const toyHintOn = entered && !toySeen && toyAvailable && !toyOut && !toyRest && !focusLabel && !(catTalkFlag && catSay) && !ytOpen
   useEffect(() => {
     if (!toyHintOn) return
     const show = window.setTimeout(() => {
@@ -3064,6 +3075,7 @@ export function ChillRoom({
   const listenedMs = useRef(0)
   const listenMark = useRef(0)
   const warmMarked = useRef(false)
+  const ytMarked = useRef(false)
   useEffect(() => {
     if (!playing) return
     let last = Date.now()
@@ -3079,6 +3091,10 @@ export function ChillRoom({
       if (!warmMarked.current && listenedMs.current >= QUIET_LISTEN_MS) {
         warmMarked.current = true
         markWarm()
+      }
+      if (!ytMarked.current && listenedMs.current >= YT_AFTER_MS) {
+        ytMarked.current = true
+        setYtReady(true)
       }
     }
     const id = setInterval(tick, 5000)
@@ -3625,7 +3641,7 @@ export function ChillRoom({
   // Cửa sổ nổi đang mở → khách không nhìn tab quán, gợi ý chờ tới khi đưa quán về
   const guideBusy = panelOpen || volumeOpen || otherOverlay || focusOpen || drinkOpen || menuOpen || miniOpen
   // Mèo trò chuyện: mèo đang nói / câu chào còn chờ → lời mời đợi, rồi cách câu trước ≥ 20 s
-  const guideWaitCat = catTalkFlag && (catSay !== null || catGreet !== null)
+  const guideWaitCat = catTalkFlag && (catSay !== null || catGreet !== null || ytOpen)
   useEffect(() => {
     // Đang chạy 1 phin → khách đang tập trung, không mời thêm gì. Phút đầu yên tĩnh → chưa mời
     if (!entered || quietStart || zen || activeGuide || !guideNext || focusLabel || miniOpen || guideWaitCat) return
@@ -3726,7 +3742,8 @@ export function ChillRoom({
   // của khách khác, nhắc đi ngủ, thông báo cập nhật, đang cầm cần câu
   // Tự gọn khi pha: lúc nghỉ mèo được nói 1 câu để dành (breakTalk)
   const catQuiet = catTalkFlag && entered && !zen && (focusLabel === null || breakTalk) && !miniOpen && !groupView && catTrip !== 'away'
-  const catYield = guideBusy || inAppOn || toyHint || panHint || !!latestBubble || sleepNudge || updatesToast || toyOut
+  const catBusy = guideBusy || inAppOn || toyHint || panHint || !!latestBubble || sleepNudge || updatesToast || toyOut
+  const catYield = catBusy || ytOpen
 
   // Mèo diễn kèm câu nói. Cảnh tạm dừng (giảm chuyển động / nút dừng cảnh): 1 tư thế tĩnh nhìn
   // khách + biểu cảm đứng yên trong lúc nói, xong thì nằm lại
@@ -4301,7 +4318,8 @@ export function ChillRoom({
   }
   // Lời mời chỉ hiện (và chỉ tính giờ) khi khách thấy được nó: không bảng nào đang mở, giao
   // diện không tự ẩn. Gợi ý Settings tự giữ giao diện lại nên không phụ thuộc hideUi
-  const guideVisible = entered && !zen && !guideBusy && (activeGuide === 'settings' || !hideUi)
+  // Mướp đang mời xem kênh YouTube thì gợi ý đợi
+  const guideVisible = entered && !zen && !guideBusy && !ytOpen && (activeGuide === 'settings' || !hideUi)
   const guideOn = (step: GuideStep) => activeGuide === step && guideVisible && !guideMuted
   useEffect(() => {
     if (!guide || !guideVisible) return
@@ -4312,6 +4330,84 @@ export function ChillRoom({
       guideLeft.current -= performance.now() - t0
     }
   }, [guide, guideVisible])
+  // ---------- Mướp mời xem kênh YouTube (yt-invite.ts, công tắc ytInviteOpen) ----------
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    const param = q.get('yt')
+    const on = param ? param === '1' : ytInviteOn
+    /* eslint-disable react-hooks/set-state-in-effect -- đọc URL sau khi hydrate */
+    setYtFlag(on)
+    setYtPreview(param === '1')
+    /* eslint-enable react-hooks/set-state-in-effect */
+    // Khách vừa từ YouTube sang thì biết kênh rồi, lần ghé này không mời
+    if (sourceOf({ref: q.get('ref') ?? q.get('utm_source') ?? '', referrer: document.referrer}) === 'youtube') ytMarked.current = true
+  }, [ytInviteOn])
+  // Chỗ để bong bóng đứng: quán yên, mèo ở nhà và nằm trong khung, không chạy phin
+  const ytRoom = ytFlag && catQuiet && !catMuted && focusLabel === null && catTrip === 'home' && !catBusy && !tetOpen && !sleepOpen && !postcard && !tripOffer && !cardOpen && !cardDue && !catSay && !!catBox
+  // Gợi ý làm quen chỉ đếm giờ khi giao diện đang hiện. Khách ngồi nghe yên (điện thoại) thì gợi ý
+  // bị ẩn mà vẫn giữ chỗ mãi → gợi ý đang ẩn không chặn lời mời
+  const ytGuideClear = activeGuide ? hideUi && activeGuide !== 'settings' : ytPreview || !guideNext
+  // Lúc bắt đầu mời còn phải nhường: gợi ý làm quen, câu chào đang chờ, dải tiễn mèo; và nhạc đang kêu
+  const ytCalm = ytRoom && !ytOpen && (ytPreview || (ytReady && playing)) && ytGuideClear && !catGreet && !tripStripShown
+  const ytAsked = useRef(false)
+  useEffect(() => {
+    if (!ytCalm || ytAsked.current) return
+    let id = 0
+    // Tab chạy nền (khách mở nhạc rồi làm việc khác): để dành tới lúc khách mở lại tab
+    const arm = () => {
+      window.clearTimeout(id)
+      if (document.hidden) return
+      id = window.setTimeout(
+        () => {
+          const today = dayOf(new Date())
+          const state = loadYt()
+          ytAsked.current = true
+          if (!ytPreview) {
+            if (!canInvite(state, today)) return
+            saveYt(invited(state, today))
+          }
+          setYtOpen(true)
+          setCatAnnounce(`${t.room.cat}: ${t.youtube.invite.join(' ')}`)
+          catAct((scene) => scene.greetCat('wave'), speakMs(t.youtube.invite.join(' ')))
+          trackEvent({name: 'Chill YouTube', props: {action: 'invite', from: 'cat'}})
+        },
+        ytPreview ? CAT_GREET_DELAY_MS : Math.max(CAT_GREET_DELAY_MS, guideWait(catVoice.current, Date.now())),
+      )
+    }
+    arm()
+    document.addEventListener('visibilitychange', arm)
+    return () => {
+      window.clearTimeout(id)
+      document.removeEventListener('visibilitychange', arm)
+    }
+  }, [ytCalm, ytPreview, t, catAct])
+  const closeYt = useCallback(() => {
+    setYtOpen(false)
+    setCatAnnounce('')
+    catVoice.current = {...catVoice.current, lastEnd: Date.now()}
+  }, [])
+  // Khách mở bảng, vào phin, kéo cảnh khỏi mèo… → thôi mời lần này
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- đóng theo trạng thái quán
+    if (ytOpen && !ytRoom) closeYt()
+  }, [ytOpen, ytRoom, closeYt])
+  // Sang kênh: nhạc quán dừng để khỏi chồng tiếng
+  const openYt = (from: 'cat' | 'menu') => {
+    if (playing) togglePlay()
+    if (!ytPreview) saveYt(answered(loadYt()))
+    ytAsked.current = true
+    trackEvent({name: 'Chill YouTube', props: {action: 'open', from}})
+    if (from === 'cat') closeYt()
+    else setMenuOpen(false)
+  }
+  const laterYt = () => {
+    if (!ytPreview) saveYt(answered(loadYt()))
+    trackEvent({name: 'Chill YouTube', props: {action: 'later', from: 'cat'}})
+    closeYt()
+    sayCat(t.youtube.laterReply)
+  }
+
   // Điện thoại: nhóm "Khác" trong thực đơn — thay cho các nút đã rút khỏi màn hình
   const menuMore: {id: string; icon: string; label: string; dot?: boolean; run: () => void}[] = [
     ...(tetFlag ? [{id: 'tet', icon: '🧧', label: t.room.tetCardFull, run: () => openTet('menu')}] : []),
@@ -5170,7 +5266,7 @@ export function ChillRoom({
           <span
             aria-hidden
             className={`pointer-events-none absolute bottom-full left-[68%] mb-1 flex items-center gap-1.5 whitespace-nowrap rounded-md border border-[#e8b27d]/40 bg-black/60 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.18em] text-[#f3cfa8] backdrop-blur transition-opacity duration-500 motion-safe:animate-[chill-bob_2.4s_ease-in-out_infinite] sm:text-[11px] ${
-              catSay ? 'opacity-0' : guideOn('cat') ? 'opacity-100' : catPetted ? 'opacity-0' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'
+              catSay || ytOpen ? 'opacity-0' : guideOn('cat') ? 'opacity-100' : catPetted ? 'opacity-0' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'
             }`}
             style={{transform: 'translate(-50%, 0)'}}
           >
@@ -5179,6 +5275,21 @@ export function ChillRoom({
             <span className="absolute left-1/2 top-full -ml-1 border-x-4 border-t-4 border-x-transparent border-t-black/60" />
           </span>
         </button>
+      )}
+
+      {/* Mướp mời xem kênh YouTube: đứng riêng ngoài nút mèo vì có nút bấm bên trong */}
+      {ytOpen && ytRoom && catBox && (
+        <div className="pointer-events-none absolute z-20" style={catBox}>
+          <YoutubeBubble
+            anchor={catBox.left + catBox.width * 0.62}
+            onOpen={() => openYt('cat')}
+            onLater={laterYt}
+            onTimeout={() => {
+              trackEvent({name: 'Chill YouTube', props: {action: 'timeout', from: 'cat'}})
+              closeYt()
+            }}
+          />
+        </div>
       )}
 
       {/* Đang cầm cần câu: nút mèo ẩn đi, lời mèo vẫn hiện ngay trên đầu mèo */}
@@ -5727,6 +5838,7 @@ export function ChillRoom({
                 </div>
               </div>
               )}
+              {ytFlag && (!compact || menuTab === 'more') && <YoutubeCard onOpen={() => openYt('menu')} />}
             </div>
           )}
         </div>
@@ -5860,7 +5972,7 @@ export function ChillRoom({
             <UpdateBanner
               update={bannerUpdate}
               // Mèo đang nói ngay cạnh mèo (không phải dòng trên cảnh ở màn dọc) → banner nhường chỗ
-              dimmed={catSay !== null && !!catBox && !groupView}
+              dimmed={(catSay !== null || ytOpen) && !!catBox && !groupView}
               onTry={tryBanner}
               onMore={() => {
                 closeBanner('more')
@@ -5874,7 +5986,7 @@ export function ChillRoom({
               place={placeOf(tripStripPlace)}
               when={tripWhen}
               sent={listenSent}
-              dimmed={catSay !== null && !!catBox}
+              dimmed={(catSay !== null || ytOpen) && !!catBox}
               catRight={catBox ? catBox.left + catBox.width : 0}
               onSend={() => sendCat(tripStripPlace, 'listen')}
               onLater={() => declineCat(tripStripPlace, 'listen')}
