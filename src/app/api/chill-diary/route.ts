@@ -9,7 +9,7 @@ import {hashIp, verifyTurnstile} from "@/lib/guard";
 
 // Bảng nhật ký của trang /chill (xem src/components/chill/diary-shared.ts).
 //
-// GET  → {open, slipNew, notes, cafe, quote} — mẩu giấy công khai của 7 ngày gần nhất (không bao giờ
+// GET  → {open, slipNew, photo, notes, cafe, quote} — mẩu giấy công khai của 7 ngày gần nhất (không bao giờ
 //        trả uidHash / ipHash) + câu riêng của quán / câu danh ngôn nếu Studio có điền. CDN giữ 15s.
 // POST {action: "post", uid, name, text, mood, captchaToken} → treo 1 mẩu lên bảng
 //        (hiện ngay, không chờ duyệt). Mỗi người 2 mẩu / ngày theo giờ Hà Nội.
@@ -21,6 +21,7 @@ import {hashIp, verifyTurnstile} from "@/lib/guard";
 // Mẩu "cất vào sổ" không đi qua đây — chỉ nằm trên máy người viết.
 // Studio → "Chill · Cài đặt" → "Mở bảng nhật ký": tắt là đóng hẳn (mặc định tắt).
 // "Mẩu ghi chú kiểu mới" (slipNew) chỉ đổi kiểu mẩu giấy góc cảnh, xem Diary.tsx.
+// "Ảnh theo tâm trạng" (photo) chỉ bật ảnh trong sổ trên máy khách; server không nhận, không lưu ảnh.
 //
 // Document có ID dạng `chillNote.<uuid>` — dấu chấm khiến dataset public không cho đọc
 // khi không có token, nên phải đọc/ghi bằng writeClient ở đây.
@@ -38,12 +39,12 @@ const LIST_QUERY = `*[_type == "chillNote" && hidden != true && _createdAt > $si
   "id": _id, text, mood, "name": coalesce(name, ""), day, "ts": dateTime(_createdAt)
 }`;
 
-type Settings = {open: boolean; slipNew: boolean; cafe: {vi: string; en: string} | null; quote: Quote | null};
+type Settings = {open: boolean; slipNew: boolean; photo: boolean; cafe: {vi: string; en: string} | null; quote: Quote | null};
 
 async function settings(): Promise<Settings> {
   try {
-    const s = await client.fetch<{open?: boolean; vi?: string; en?: string; qEn?: string; qVi?: string; qBy?: string; slipNew?: boolean} | null>(
-      `*[_id == "chillSettings"][0]{"open": diaryOpen, "vi": diaryNoteVi, "en": diaryNoteEn, "qEn": diaryQuoteEn, "qVi": diaryQuoteVi, "qBy": diaryQuoteBy, "slipNew": slipNewOpen}`,
+    const s = await client.fetch<{open?: boolean; vi?: string; en?: string; qEn?: string; qVi?: string; qBy?: string; slipNew?: boolean; photo?: boolean} | null>(
+      `*[_id == "chillSettings"][0]{"open": diaryOpen, "vi": diaryNoteVi, "en": diaryNoteEn, "qEn": diaryQuoteEn, "qVi": diaryQuoteVi, "qBy": diaryQuoteBy, "slipNew": slipNewOpen, "photo": diaryPhotoOpen}`,
       {},
       {next: {revalidate: 30}},
     );
@@ -52,19 +53,20 @@ async function settings(): Promise<Settings> {
     return {
       open: s?.open === true,
       slipNew: s?.slipNew === true,
+      photo: s?.photo === true,
       cafe: vi ? {vi, en: s?.en?.trim() || vi} : null,
       quote: qEn ? {en: qEn, vi: s?.qVi?.trim() || "", by: s?.qBy?.trim() || ""} : null,
     };
   } catch {
     // Không đọc được công tắc → coi như đang tắt (tính năng thử nghiệm, an toàn là trên hết)
-    return {open: false, slipNew: false, cafe: null, quote: null};
+    return {open: false, slipNew: false, photo: false, cafe: null, quote: null};
   }
 }
 
 export async function GET() {
   const cache = {"Cache-Control": "public, s-maxage=15, stale-while-revalidate=60"};
-  const {open, slipNew, cafe, quote} = await settings();
-  if (!open) return NextResponse.json({open: false, slipNew: false, notes: [], cafe: null, quote: null}, {headers: cache});
+  const {open, slipNew, photo, cafe, quote} = await settings();
+  if (!open) return NextResponse.json({open: false, slipNew: false, photo: false, notes: [], cafe: null, quote: null}, {headers: cache});
   try {
     // `since` làm tròn theo giờ để khoá Data Cache không đổi mỗi request (mẩu quá 7 ngày đã bị dọn,
     // lệch ≤1 giờ không sao). Cache 15s như CDN: `?x=…` lọt qua CDN cũng không chạm Sanity mỗi lần
@@ -74,10 +76,10 @@ export async function GET() {
     const notes: DiaryNote[] = rows
       .filter((n) => isMood(n.mood) && typeof n.text === "string")
       .map((n) => ({...n, ts: Date.parse(n.ts), day: n.day || dayOf(Date.parse(n.ts))}));
-    return NextResponse.json({open: true, slipNew, notes, cafe, quote}, {headers: cache});
+    return NextResponse.json({open: true, slipNew, photo, notes, cafe, quote}, {headers: cache});
   } catch (error) {
     console.error("chill-diary list error:", error);
-    return NextResponse.json({open: true, slipNew, notes: [], cafe, quote, error: true}, {status: 500});
+    return NextResponse.json({open: true, slipNew, photo, notes: [], cafe, quote, error: true}, {status: 500});
   }
 }
 

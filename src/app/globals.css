@@ -274,6 +274,13 @@ body:has([data-skin="paper"]) {
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+/* Ảnh polaroid trong sổ nhật ký /chill rửa dần ra */
+@keyframes chill-develop {
+  0% { opacity: 0; filter: brightness(0.35) saturate(0.2); }
+  45% { opacity: 0.6; filter: brightness(0.75) saturate(0.45); }
+  100% { opacity: 1; filter: none; }
+}
+
 /* Bảng tên ở bàn nhóm trang /chill hiện dần sau khi lia máy xong */
 @keyframes chill-fade-in {
   0% { opacity: 0; }

@@ -13,6 +13,9 @@
 //   cuộn vô tận — cố ý không giống danh sách bài.
 // - Mở ra ở trang hôm nay; nhiều thì lật trang để xem các ngày trước trong tuần. Lọc thêm
 //   theo tâm trạng.
+// - Studio bật "Ảnh theo tâm trạng" (hoặc ?diaryphoto=1) → ô viết có tấm polaroid "rửa" ra theo
+//   tâm trạng khách chọn, viết xong ảnh nằm cạnh mẩu của khách (chỉ trên máy họ, diary-photos.ts).
+//   Tắt thì về ảnh "quán hôm nay" cố định như cũ (?diaryphoto=0 để xem lại).
 // - Studio tắt "Mở bảng nhật ký" (mặc định) thì component này không hiện gì.
 
 import {Playpen_Sans} from 'next/font/google'
@@ -25,6 +28,7 @@ import {useTurnstile} from './useTurnstile'
 import {useLang, useT} from './i18n'
 import {DRINKS, chooseDrink, useDrink, type Drink} from './drink'
 import {PHIN_MOOD_EVENT, type PhinMoodDetail} from './PhinMood'
+import {diaryPhotoOf, diaryPhotoOrder, diaryPhotoSrc, type DiaryPhoto} from './diary-photos'
 import {KEEP_DAYS, MOODS, NOTE_MAX, NOTE_MIN, NOTES_PER_DAY, cafeNoteOf, cafeQuestionOf, cafeQuoteOf, dayOf, isMood, recentDays, type DiaryNote, type Mood, type Quote} from './diary-shared'
 
 // Chữ cho cuốn sổ: Playpen Sans — viết tay nhưng dễ đọc, dấu tiếng Việt to và tách khỏi chữ.
@@ -52,14 +56,15 @@ const SPARKLE_MS = 9000
 
 type Kind = 'wall' | 'book'
 // `auto` = mẩu một chạm sau phin (PhinMood.tsx): chỉ có tâm trạng, không tính vào hạn 2 mẩu / ngày
-type MyNote = DiaryNote & {kind: Kind; auto?: boolean}
+// `photo` = id ảnh polaroid theo tâm trạng (diary-photos.ts), chỉ lưu trên máy khách
+type MyNote = DiaryNote & {kind: Kind; auto?: boolean; photo?: string}
 // Một ngày giữ tối đa bấy nhiêu mẩu một chạm, kẻo khách pha nhiều phin thì sổ toàn dòng trùng nhau
 const AUTO_PER_DAY = 6
 // Mẩu đang hiện trong sổ: của tường (kind trống), hoặc của mình (mine) — kể cả mẩu cất riêng
-type ShownNote = DiaryNote & {kind?: Kind; mine?: boolean}
+type ShownNote = DiaryNote & {kind?: Kind; mine?: boolean; photo?: string}
 // `read` = id các mẩu quán đã đưa cho khách này đọc (mẩu "người trước để lại")
 type Store = {mine: MyNote[]; hidden: string[]; seen: number; read: string[]}
-type Room = {open: boolean; slipNew: boolean; notes: DiaryNote[]; cafe: {vi: string; en: string} | null; quote: Quote | null}
+type Room = {open: boolean; slipNew: boolean; photo: boolean; notes: DiaryNote[]; cafe: {vi: string; en: string} | null; quote: Quote | null}
 
 const EMPTY: Store = {mine: [], hidden: [], seen: 0, read: []}
 
@@ -72,6 +77,8 @@ const PAPER: Record<Mood, {bg: string; ink: string; soft: string}> = {
   sleepy: {bg: '#e9e4f6', ink: '#2b2350', soft: '#685e9c'},
   grateful: {bg: '#fbe3e6', ink: '#4b1f2a', soft: '#945362'},
 }
+// Giấy của ô viết khi khách chưa chọn tâm trạng
+const BLANK_PAPER = {bg: '#fffaf0', ink: '#3a2a20', soft: '#7a5d4a'}
 // Đỏ thiệp Noel cho tên mẩu của quán (trên giấy kem ~5:1)
 const NOEL_RED = '#b8322a'
 // Giấy kem của mẩu mèo quán trên khung cửa
@@ -163,13 +170,18 @@ export function Diary({
   const pendingAuto = useRef<string | null>(null)
   // ?slip=new / ?slip=old để so trên máy; không có thì theo công tắc Studio
   const [slipParam, setSlipParam] = useState<boolean | null>(null)
+  // ?diaryphoto=1 / 0 tương tự cho ảnh theo tâm trạng
+  const [photoParam, setPhotoParam] = useState<boolean | null>(null)
 
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect */
     setStore(loadStore())
     setNow(Date.now())
-    const param = new URLSearchParams(window.location.search).get('slip')
+    const params = new URLSearchParams(window.location.search)
+    const param = params.get('slip')
     setSlipParam(param === 'new' ? true : param === 'old' ? false : null)
+    const photo = params.get('diaryphoto')
+    setPhotoParam(photo === '1' ? true : photo === '0' ? false : null)
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [])
 
@@ -185,7 +197,7 @@ export function Diary({
     try {
       const res = await fetch('/api/chill-diary')
       const data = (await res.json()) as Room
-      setRoom({open: data.open === true, slipNew: data.slipNew === true, notes: data.notes ?? [], cafe: data.cafe ?? null, quote: data.quote ?? null})
+      setRoom({open: data.open === true, slipNew: data.slipNew === true, photo: data.photo === true, notes: data.notes ?? [], cafe: data.cafe ?? null, quote: data.quote ?? null})
       setNow(Date.now())
     } catch {
       // Mạng chập chờn — lần sau hỏi lại
@@ -242,6 +254,9 @@ export function Diary({
   // Mẩu "cất vào sổ" không lên đây.
   const others = useMemo(() => notes.filter((n) => n.kind !== 'book' && !n.mine).sort((a, b) => b.ts - a.ts), [notes])
   const slipNew = slipParam ?? room?.slipNew === true
+  const photos = photoParam ?? room?.photo === true
+  // Ảnh khách đã có trong sổ, cũ trước mới sau — để lần viết sau đưa ảnh khác
+  const usedPhotos = useMemo(() => store.mine.flatMap((n) => (n.photo ? [n.photo] : [])), [store.mine])
   const [pick, setPick] = useState<{id: string | null; fresh: boolean} | null>(null)
   useEffect(() => {
     if (!room?.open || slipNew) return
@@ -648,23 +663,24 @@ export function Diary({
         role="dialog"
         aria-label={t.diary.title}
         inert={!open}
-        className={`absolute inset-x-0 bottom-0 z-40 flex h-[90dvh] flex-col overflow-hidden rounded-t-3xl border border-[#e8b27d]/20 bg-[#231913]/[0.97] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] backdrop-blur-xl transition-all duration-300 ease-out lg:inset-x-[max(2rem,calc(50%-37rem))] lg:bottom-6 lg:top-[4.5rem] lg:h-auto lg:rounded-3xl ${
+        className={`absolute inset-x-0 bottom-0 z-40 flex h-[90dvh] flex-col overflow-hidden rounded-t-3xl border border-[#e8b27d]/20 bg-[#231913]/[0.97] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] backdrop-blur-xl transition-all duration-300 ease-out lowland:h-[96dvh] lg:inset-x-[max(2rem,calc(50%-37rem))] lg:bottom-6 lg:top-[4.5rem] lg:h-auto lg:rounded-3xl ${
           open ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-6 opacity-0'
         }`}
       >
-        <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-white/[0.07] px-5 py-3.5">
-          <h2 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight text-[#f3ece4]">{t.diary.title}</h2>
+        {/* Điện thoại ngang: tên bảng, hàng lọc, nút đóng dồn vào 1 hàng, nhường chiều cao cho sổ */}
+        <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-white/[0.07] px-5 py-3.5 lowland:flex-nowrap lowland:py-1.5">
+          <h2 className="min-w-0 flex-1 truncate lowland:flex-none text-lg font-semibold tracking-tight text-[#f3ece4]">{t.diary.title}</h2>
           <button
             type="button"
             onClick={() => setOpen(false)}
             aria-label={t.diary.close}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#c9c0b6] transition hover:bg-white/[0.06] hover:text-[#ede6dd] focus-visible:outline-2 focus-visible:outline-[#e8b27d] touch:h-11 touch:w-11"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#c9c0b6] transition hover:bg-white/[0.06] hover:text-[#ede6dd] focus-visible:outline-2 focus-visible:outline-[#e8b27d] touch:h-11 touch:w-11 lowland:order-2"
           >
             <svg width="12" height="12" viewBox="0 0 10 10" aria-hidden>
               <path d="M1 1l8 8M9 1L1 9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
             </svg>
           </button>
-          <div role="radiogroup" aria-label={t.diary.moodAria} className="-mx-1 flex w-full gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">
+          <div role="radiogroup" aria-label={t.diary.moodAria} className="-mx-1 flex w-full lowland:order-1 lowland:w-auto lowland:min-w-0 lowland:flex-1 gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">
             {[null, ...MOODS].map((m) => (
               <button
                 key={m ?? 'all'}
@@ -700,6 +716,8 @@ export function Diary({
             pendingAuto.current = null
           }}
           presetMood={preset}
+          photos={photos}
+          usedPhotos={usedPhotos}
           onReport={report}
           onRemove={removeMine}
         />
@@ -774,6 +792,8 @@ function Book({
   onDone,
   onCancel,
   presetMood,
+  photos,
+  usedPhotos,
   onReport,
   onRemove,
 }: {
@@ -792,6 +812,9 @@ function Book({
   onCancel: () => void
   // Mở từ tổng kết phin: chọn sẵn tâm trạng này và "cất vào sổ"
   presetMood: Mood | null
+  // Ảnh polaroid theo tâm trạng đang bật, và id những ảnh khách đã có
+  photos: boolean
+  usedPhotos: string[]
   onReport: (id: string) => void
   onRemove: (id: string) => void
 }) {
@@ -805,6 +828,7 @@ function Book({
   const wrap = useRef<HTMLDivElement>(null)
   const book = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
+  const desk = useRef<HTMLDivElement>(null)
   const flow = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({w: 0, h: 0})
   const [pages, setPages] = useState(1)
@@ -829,7 +853,10 @@ function Book({
   // Bàn đủ rộng thì sổ nhỏ lại 1 chút và lùi sang trái, nhường góc phải cho tách cà phê
   const roomy = two && box.w >= 1030
   const W = Math.floor(Math.min(box.w, two ? (roomy ? 940 : 1010) : 470))
-  const H = Math.floor(Math.max(340, Math.min(box.h, 672)))
+  // Màn thấp (điện thoại ngang, điện thoại rất nhỏ, cửa sổ máy tính lùn): trang vẫn đủ cao để ô
+  // viết kèm nút gửi nằm trọn 1 trang, còn mặt bàn thì cuộn dọc
+  const low = box.h < 480
+  const H = low ? 560 : Math.floor(Math.min(box.h, 672))
   const padR = two ? 40 : 26
   // 1 trang: lò xo nằm mép trái nên lề trái rộng hơn
   const padL = two ? 40 : 46
@@ -845,6 +872,11 @@ function Book({
 
   const spreads = Math.max(1, Math.ceil(pages / per))
   const at = Math.min(spread, spreads - 1)
+  // Lật tới trang `n`; mặt bàn đang cuộn (màn thấp) thì về đầu trang, hoặc tới `top`
+  const turnTo = useCallback((n: number, top = 0) => {
+    setSpread(n)
+    desk.current?.scrollTo({top})
+  }, [])
 
   // Đếm số trang (cột) sau mỗi lần nội dung / cỡ sổ đổi, và khi font viết tay tải xong
   useEffect(() => {
@@ -869,7 +901,7 @@ function Book({
     },
     [step, per],
   )
-  const jumpTo = (day: string) => setSpread(spreadOf(flow.current?.querySelector(`[data-day="${day}"]`) ?? null))
+  const jumpTo = (day: string) => turnTo(spreadOf(flow.current?.querySelector(`[data-day="${day}"]`) ?? null))
 
   // Bấm "Viết vài dòng" → lật tới đúng trang có mẩu đang viết; viết xong (hoặc thôi) → về
   // trang có dòng mới nhất của hôm nay
@@ -879,21 +911,23 @@ function Book({
     wasComposing.current = composing
     const id = window.setTimeout(() => {
       const lines = flow.current?.querySelectorAll(`[data-day="${today}"] [data-note]`)
-      setSpread(spreadOf(composing ? (flow.current?.querySelector('form') ?? null) : (lines?.[lines.length - 1] ?? null)))
+      const el = composing ? (flow.current?.querySelector('form') ?? null) : (lines?.[lines.length - 1] ?? null)
+      const d = desk.current
+      turnTo(spreadOf(el), el && d ? el.getBoundingClientRect().top - d.getBoundingClientRect().top + d.scrollTop - 28 : 0)
     }, 60)
     return () => window.clearTimeout(id)
-  }, [composing, spreadOf, today])
+  }, [composing, spreadOf, today, turnTo])
 
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof Element && e.target.closest('input, textarea')) return
-      if (e.key === 'ArrowRight') setSpread((s) => Math.min(s + 1, spreads - 1))
-      if (e.key === 'ArrowLeft') setSpread((s) => Math.max(s - 1, 0))
+      if (e.key === 'ArrowRight' && at < spreads - 1) turnTo(at + 1)
+      if (e.key === 'ArrowLeft' && at > 0) turnTo(at - 1)
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [open, spreads])
+  }, [open, spreads, at, turnTo])
 
   // Lật trang như lật giấy thật: tờ giấy xoay quanh gáy lò xo, mặt trước là trang cũ, mặt sau
   // là trang mới. Nội dung thật (flow) nhảy thẳng tới trang mới và tạm ẩn; trong lúc lật, các
@@ -1048,261 +1082,276 @@ function Book({
       {/* Nắng từ cửa sổ quán hắt chéo qua mặt bàn (3 ô kính), 4 góc tối dần */}
       <div aria-hidden className="pointer-events-none absolute -left-[12%] -top-[30%] h-[170%] w-[70%] -skew-x-[24deg] bg-[linear-gradient(90deg,rgba(255,228,170,0.22)_0,rgba(255,228,170,0.22)_29%,transparent_29%,transparent_35%,rgba(255,228,170,0.2)_35%,rgba(255,228,170,0.2)_64%,transparent_64%,transparent_70%,rgba(255,228,170,0.15)_70%,rgba(255,228,170,0.15)_100%)]" />
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_35%_35%,transparent_45%,rgba(40,14,2,0.5)_100%)]" />
-      {/* Ly cà phê của khách ở góc bàn, nhìn từ trên xuống — bấm vào để chọn món. Bàn rộng thì ly
-          nằm trọn trong khung; hẹp hơn thì ly nhỏ lại và ló ra ở góc */}
-      {box.w > 0 && <DeskCoffee size={roomy ? 150 : two ? 116 : 80} top={roomy ? -24 : two ? -30 : -18} right={roomy ? 6 : two ? -24 : -8} />}
-      {box.w > 0 && (
-        <div
-          ref={book}
-          className="relative z-10 shrink-0 text-[#2c2a33] drop-shadow-[0_18px_18px_rgba(40,14,2,0.55)]"
-          style={{width: W, height: H, marginRight: roomy ? 64 : 0}}
-          onPointerDown={(e) => (swipe.current = e.pointerType === 'mouse' ? null : e.clientX)}
-          onPointerUp={(e) => {
-            const from = swipe.current
-            swipe.current = null
-            if (from === null || Math.abs(e.clientX - from) < 56) return
-            setSpread((s) => (e.clientX < from ? Math.min(s + 1, spreads - 1) : Math.max(s - 1, 0)))
-          }}
-        >
-          {/* Cây bút nắp cam nằm trên mặt bàn, phía trên sổ */}
-          {two && <DeskPen />}
+      {/* Màn thấp thì lớp này cuộn dọc (vuốt ngang vẫn là lật trang); đủ cao thì coi như không có */}
+      <div ref={desk} className={low ? 'absolute inset-0 flex items-start justify-center overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-width:thin]' : 'contents'}>
+        {/* Ly cà phê của khách ở góc bàn, nhìn từ trên xuống — bấm vào để chọn món. Bàn rộng thì ly
+            nằm trọn trong khung; hẹp hơn thì ly nhỏ lại và ló ra ở góc */}
+        {box.w > 0 && <DeskCoffee size={roomy ? 150 : two ? 116 : 80} top={roomy ? -24 : two ? -30 : -18} right={roomy ? 6 : two ? -24 : -8} />}
+        {box.w > 0 && (
+          <div
+            ref={book}
+            // pan-y: để cú vuốt ngang tới được onPointerUp, không thì trình duyệt giành lấy và huỷ giữa chừng
+            className="relative z-10 shrink-0 touch-pan-y text-[#2c2a33] drop-shadow-[0_18px_18px_rgba(40,14,2,0.55)]"
+            style={{width: W, height: H, marginRight: roomy ? 64 : 0, ...(low ? {marginTop: two ? 46 : 20, marginBottom: 60} : null)}}
+            onPointerDown={(e) => (swipe.current = e.pointerType === 'mouse' ? null : e.clientX)}
+            onPointerUp={(e) => {
+              const from = swipe.current
+              swipe.current = null
+              if (from === null || Math.abs(e.clientX - from) < 56) return
+              const next = e.clientX < from ? at + 1 : at - 1
+              if (next >= 0 && next < spreads) turnTo(next)
+            }}
+          >
+            {/* Cây bút nắp cam nằm trên mặt bàn, phía trên sổ */}
+            {two && <DeskPen />}
 
-          {/* Giấy: mỗi trang 1 tờ bo góc, mép dưới + mép phải lộ xấp giấy bên dưới */}
-          {two ? [paper(0, pageW, 'l'), paper(W - pageW, pageW, 'r')] : paper(0, pageW, 'p')}
+            {/* Giấy: mỗi trang 1 tờ bo góc, mép dưới + mép phải lộ xấp giấy bên dưới */}
+            {two ? [paper(0, pageW, 'l'), paper(W - pageW, pageW, 'r')] : paper(0, pageW, 'p')}
 
-          {/* overflow-clip chứ không phải hidden: ô đang gõ nhận focus cũng không kéo lệch trang */}
-          <div className="absolute inset-0 overflow-clip rounded-[20px]">
-            <div
-              ref={flow}
-              className="absolute"
-              style={{
-                left: padL,
-                top: padT,
-                height: H - padT - padB,
-                width: two ? colW * 2 + gap : colW,
-                columnWidth: colW,
-                columnGap: gap,
-                columnFill: 'auto',
-                transform: `translateX(${-at * per * step}px)`,
-                fontSize: 20,
-                lineHeight: '24px',
-              }}
-            >
-              {/* Trang bìa trong: chữ tháng tô hồng viền đen, nhãn tuần, dải 7 ngày của tuần này,
-                  rồi tới mẩu của mèo quán */}
-              <div className="break-inside-avoid pb-6">
-                <div className="relative inline-block pr-9">
-                  <p className={`${marker.className} text-[50px] leading-[52px] text-[#f7a79d] [-webkit-text-stroke:5px_#2c2a33] [paint-order:stroke_fill]`}>
-                    {cap(fmt(today, {month: 'long'}))}
-                  </p>
-                  {/* Mấy ngôi sao + chấm bút dạ quanh chữ */}
-                  <span aria-hidden className="absolute -top-1 right-1 text-[18px] leading-none text-[#e4574c]">✦</span>
-                  <span aria-hidden className="absolute right-5 top-5 text-[11px] leading-none text-[#e4574c]">✦</span>
-                  <span aria-hidden className="absolute -left-2 -top-2 h-[6px] w-[6px] rounded-full bg-[#e4574c]" />
-                  <span aria-hidden className="absolute bottom-0 right-0 h-[5px] w-[5px] rounded-full bg-[#f49b8f]" />
-                </div>
-                <p>
-                  <span className={`${marker.className} mt-[8px] inline-block -rotate-1 bg-[#f6b7ae] px-2.5 text-[17px] leading-[24px] text-[#7a2a23]`}>{t.diary.weekN(Math.floor((Number(today.slice(8, 10)) + lead - 1) / 7) + 1)}</span>
-                </p>
-                {/* Tuần này, Thứ 2 → CN: 1 vệt bút dạ kéo ngang, hôm nay khoanh tròn, chấm đỏ = ngày có mẩu */}
-                <ol className="mt-[16px] grid grid-cols-7 rounded-[8px] bg-[#f6b7ae]/55 px-1 py-[5px] text-center" aria-label={t.diary.week}>
-                  {week.map((d) => {
-                    const reachable = dayList.includes(d)
-                    const label = cap(fmt(d, {weekday: 'long', day: 'numeric', month: 'long'}))
-                    const cell = (
-                      <>
-                        <span className="block text-[14px] leading-[18px] text-[#8a5f5a]">{cap(fmt(d, {weekday: 'short'}))}</span>
-                        <span className={`mx-auto flex h-[28px] w-[28px] items-center justify-center rounded-full text-[18px] leading-none ${d === today ? 'bg-[#c23b30] text-white' : ''}`}>
-                          {Number(d.slice(8, 10))}
-                        </span>
-                        <span aria-hidden className={`mx-auto mt-[2px] block h-[5px] w-[5px] rounded-full ${has(d) ? 'bg-[#e4574c]' : 'bg-transparent'}`} />
-                      </>
-                    )
-                    return (
-                      <li key={d}>
-                        {reachable ? (
-                          <button type="button" onClick={() => jumpTo(d)} aria-label={label} className="w-full rounded-[6px] hover:bg-white/50 focus-visible:outline-2 focus-visible:outline-[#e4574c]">
-                            {cell}
-                          </button>
-                        ) : (
-                          <span aria-label={label} className="block opacity-45">
-                            {cell}
-                          </span>
-                        )}
-                      </li>
-                    )
-                  })}
-                </ol>
-              </div>
-
-              {/* Mẩu của mèo quán: khối riêng để cột thấp thì cả tờ note nhảy sang trang kế, không bị cắt đôi */}
-              {!filtered && (
-                <div className="break-inside-avoid">
-                  <div className="relative mx-auto mb-[36px] mt-[6px] w-[88%] -rotate-2">
-                    {/* Giấy note: góc dưới phải cong lên, bóng mềm như đang nằm trên trang */}
-                    <div className="relative rounded-[5px_5px_22px_5px] bg-[linear-gradient(165deg,#ffe6ea_0%,#fbd0d7_70%,#f6c0c9_100%)] px-4 pb-3.5 pt-6 text-[#5a2530] shadow-[0_14px_18px_-12px_rgba(110,50,60,0.6),0_2px_3px_rgba(110,50,60,0.18)]">
-                      <p className="text-[20px] leading-[24px]">{cafeText}</p>
-                      <p className="mt-1.5 text-[16px] leading-[20px] text-[#a15a6a]">🐾 {t.diary.cat}</p>
-                      <span aria-hidden className="absolute bottom-0 right-0 h-[22px] w-[22px] rounded-[14px_0_22px_0] bg-[linear-gradient(315deg,transparent_42%,#eeb0bb_44%,#fde9ec_100%)] shadow-[-2px_-2px_4px_rgba(110,50,60,0.14)]" />
-                    </div>
-                    {/* Sticker mèo mướp của quán (khung "ngủ" trong atlas cat.webp), viền trắng cắt bế */}
-                    <span
-                      aria-hidden
-                      className="absolute -bottom-[34px] -right-[12px] block h-[46px] w-[84px] rotate-[-6deg] bg-no-repeat [filter:drop-shadow(2px_0_0_#fff)_drop-shadow(-2px_0_0_#fff)_drop-shadow(0_2px_0_#fff)_drop-shadow(0_-2px_0_#fff)_drop-shadow(0_3px_3px_rgba(60,40,30,0.3))] [image-rendering:pixelated]"
-                      style={{backgroundImage: 'url(/chill/cat.webp)', backgroundSize: '1492px 84px', backgroundPosition: '0 -38px'}}
-                    />
-                    {/* Băng keo washi sọc, 2 đầu xé răng cưa, hơi trong */}
-                    <span
-                      aria-hidden
-                      className="absolute -top-[10px] left-1/2 h-[22px] w-[92px] -translate-x-1/2 rotate-[4deg] bg-[repeating-linear-gradient(135deg,rgba(255,236,170,0.92)_0,rgba(255,236,170,0.92)_7px,rgba(255,214,140,0.92)_7px,rgba(255,214,140,0.92)_14px)] shadow-[0_1px_2px_rgba(90,60,20,0.25)] [clip-path:polygon(0_0,3%_25%,0_50%,3%_75%,0_100%,100%_100%,97%_75%,100%_50%,97%_25%,100%_0)]"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Câu danh ngôn của hôm nay: mẩu giấy in (chữ có chân, không phải chữ viết tay) dán
-                  vào sổ — tiếng Anh lớn, tiếng Việt nhỏ bên dưới, thứ tự cố định với mọi khách */}
-              {!filtered && (
-                <figure className="break-inside-avoid pb-[24px]">
-                  <div className="relative mx-auto w-[90%] rotate-[1.5deg] border-2 border-[#2a1a10] bg-[#fffaf0] px-4 pb-3 pt-4 font-serif text-[#3a2a20] shadow-[0_10px_14px_-10px_rgba(60,40,20,0.55)]">
-                    <p className="font-mono text-[12px] uppercase leading-[16px] tracking-[0.1em] text-[#7a5d4a]">
-                      {t.diary.quoteLabel} · {today.slice(8, 10)}.{today.slice(5, 7)}
+            {/* overflow-clip chứ không phải hidden: ô đang gõ nhận focus cũng không kéo lệch trang */}
+            <div className="absolute inset-0 overflow-clip rounded-[20px]">
+              <div
+                ref={flow}
+                className="absolute"
+                style={{
+                  left: padL,
+                  top: padT,
+                  height: H - padT - padB,
+                  width: two ? colW * 2 + gap : colW,
+                  columnWidth: colW,
+                  columnGap: gap,
+                  columnFill: 'auto',
+                  transform: `translateX(${-at * per * step}px)`,
+                  fontSize: 20,
+                  lineHeight: '24px',
+                }}
+              >
+                {/* Trang bìa trong: chữ tháng tô hồng viền đen, nhãn tuần, dải 7 ngày của tuần này,
+                    rồi tới mẩu của mèo quán */}
+                <div className="break-inside-avoid pb-6">
+                  <div className="relative inline-block pr-9">
+                    <p className={`${marker.className} text-[50px] leading-[52px] text-[#f7a79d] [-webkit-text-stroke:5px_#2c2a33] [paint-order:stroke_fill]`}>
+                      {cap(fmt(today, {month: 'long'}))}
                     </p>
-                    <blockquote className="mt-2">
-                      <p lang="en" className="text-[17px] leading-[24px]">“{quote.en}”</p>
-                      {quote.vi && (
-                        <p lang="vi" className="mt-2 border-t border-dashed border-[#c9b49a] pt-2 text-[13px] italic leading-[19px] text-[#7a5d4a]">
-                          “{quote.vi}”
+                    {/* Mấy ngôi sao + chấm bút dạ quanh chữ */}
+                    <span aria-hidden className="absolute -top-1 right-1 text-[18px] leading-none text-[#e4574c]">✦</span>
+                    <span aria-hidden className="absolute right-5 top-5 text-[11px] leading-none text-[#e4574c]">✦</span>
+                    <span aria-hidden className="absolute -left-2 -top-2 h-[6px] w-[6px] rounded-full bg-[#e4574c]" />
+                    <span aria-hidden className="absolute bottom-0 right-0 h-[5px] w-[5px] rounded-full bg-[#f49b8f]" />
+                  </div>
+                  <p>
+                    <span className={`${marker.className} mt-[8px] inline-block -rotate-1 bg-[#f6b7ae] px-2.5 text-[17px] leading-[24px] text-[#7a2a23]`}>{t.diary.weekN(Math.floor((Number(today.slice(8, 10)) + lead - 1) / 7) + 1)}</span>
+                  </p>
+                  {/* Tuần này, Thứ 2 → CN: 1 vệt bút dạ kéo ngang, hôm nay khoanh tròn, chấm đỏ = ngày có mẩu */}
+                  <ol className="mt-[16px] grid grid-cols-7 rounded-[8px] bg-[#f6b7ae]/55 px-1 py-[5px] text-center" aria-label={t.diary.week}>
+                    {week.map((d) => {
+                      const reachable = dayList.includes(d)
+                      const label = cap(fmt(d, {weekday: 'long', day: 'numeric', month: 'long'}))
+                      const cell = (
+                        <>
+                          <span className="block text-[14px] leading-[18px] text-[#8a5f5a]">{cap(fmt(d, {weekday: 'short'}))}</span>
+                          <span className={`mx-auto flex h-[28px] w-[28px] items-center justify-center rounded-full text-[18px] leading-none ${d === today ? 'bg-[#c23b30] text-white' : ''}`}>
+                            {Number(d.slice(8, 10))}
+                          </span>
+                          <span aria-hidden className={`mx-auto mt-[2px] block h-[5px] w-[5px] rounded-full ${has(d) ? 'bg-[#e4574c]' : 'bg-transparent'}`} />
+                        </>
+                      )
+                      return (
+                        <li key={d}>
+                          {reachable ? (
+                            <button type="button" onClick={() => jumpTo(d)} aria-label={label} className="w-full rounded-[6px] hover:bg-white/50 focus-visible:outline-2 focus-visible:outline-[#e4574c]">
+                              {cell}
+                            </button>
+                          ) : (
+                            <span aria-label={label} className="block opacity-45">
+                              {cell}
+                            </span>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ol>
+                </div>
+
+                {/* Mẩu của mèo quán: khối riêng để cột thấp thì cả tờ note nhảy sang trang kế, không bị cắt đôi */}
+                {!filtered && (
+                  <div className="break-inside-avoid">
+                    <div className="relative mx-auto mb-[36px] mt-[6px] w-[88%] -rotate-2">
+                      {/* Giấy note: góc dưới phải cong lên, bóng mềm như đang nằm trên trang */}
+                      <div className="relative rounded-[5px_5px_22px_5px] bg-[linear-gradient(165deg,#ffe6ea_0%,#fbd0d7_70%,#f6c0c9_100%)] px-4 pb-3.5 pt-6 text-[#5a2530] shadow-[0_14px_18px_-12px_rgba(110,50,60,0.6),0_2px_3px_rgba(110,50,60,0.18)]">
+                        <p className="text-[20px] leading-[24px]">{cafeText}</p>
+                        <p className="mt-1.5 text-[16px] leading-[20px] text-[#a15a6a]">🐾 {t.diary.cat}</p>
+                        <span aria-hidden className="absolute bottom-0 right-0 h-[22px] w-[22px] rounded-[14px_0_22px_0] bg-[linear-gradient(315deg,transparent_42%,#eeb0bb_44%,#fde9ec_100%)] shadow-[-2px_-2px_4px_rgba(110,50,60,0.14)]" />
+                      </div>
+                      {/* Sticker mèo mướp của quán (khung "ngủ" trong atlas cat.webp), viền trắng cắt bế */}
+                      <span
+                        aria-hidden
+                        className="absolute -bottom-[34px] -right-[12px] block h-[46px] w-[84px] rotate-[-6deg] bg-no-repeat [filter:drop-shadow(2px_0_0_#fff)_drop-shadow(-2px_0_0_#fff)_drop-shadow(0_2px_0_#fff)_drop-shadow(0_-2px_0_#fff)_drop-shadow(0_3px_3px_rgba(60,40,30,0.3))] [image-rendering:pixelated]"
+                        style={{backgroundImage: 'url(/chill/cat.webp)', backgroundSize: '1492px 84px', backgroundPosition: '0 -38px'}}
+                      />
+                      {/* Băng keo washi sọc, 2 đầu xé răng cưa, hơi trong */}
+                      <span
+                        aria-hidden
+                        className="absolute -top-[10px] left-1/2 h-[22px] w-[92px] -translate-x-1/2 rotate-[4deg] bg-[repeating-linear-gradient(135deg,rgba(255,236,170,0.92)_0,rgba(255,236,170,0.92)_7px,rgba(255,214,140,0.92)_7px,rgba(255,214,140,0.92)_14px)] shadow-[0_1px_2px_rgba(90,60,20,0.25)] [clip-path:polygon(0_0,3%_25%,0_50%,3%_75%,0_100%,100%_100%,97%_75%,100%_50%,97%_25%,100%_0)]"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Câu danh ngôn của hôm nay: mẩu giấy in (chữ có chân, không phải chữ viết tay) dán
+                    vào sổ — tiếng Anh lớn, tiếng Việt nhỏ bên dưới, thứ tự cố định với mọi khách */}
+                {!filtered && (
+                  <figure className="break-inside-avoid pb-[24px]">
+                    <div className="relative mx-auto w-[90%] rotate-[1.5deg] border-2 border-[#2a1a10] bg-[#fffaf0] px-4 pb-3 pt-4 font-serif text-[#3a2a20] shadow-[0_10px_14px_-10px_rgba(60,40,20,0.55)]">
+                      <p className="font-mono text-[12px] uppercase leading-[16px] tracking-[0.1em] text-[#7a5d4a]">
+                        {t.diary.quoteLabel} · {today.slice(8, 10)}.{today.slice(5, 7)}
+                      </p>
+                      <blockquote className="mt-2">
+                        <p lang="en" className="text-[17px] leading-[24px]">“{quote.en}”</p>
+                        {quote.vi && (
+                          <p lang="vi" className="mt-2 border-t border-dashed border-[#c9b49a] pt-2 text-[13px] italic leading-[19px] text-[#7a5d4a]">
+                            “{quote.vi}”
+                          </p>
+                        )}
+                      </blockquote>
+                      {quote.by && <figcaption className="mt-2 text-right text-[12px] leading-[16px] text-[#8a6a55]">— {quote.by}</figcaption>}
+                      {/* Mẩu băng keo trong dán xéo góc trên trái */}
+                      <span aria-hidden className="absolute -left-[14px] -top-[9px] h-[18px] w-[58px] -rotate-[28deg] bg-[rgba(235,225,200,0.75)] shadow-[0_1px_2px_rgba(90,60,20,0.2)]" />
+                    </div>
+                  </figure>
+                )}
+
+                {dayList.map((day) => {
+                  const list = notes.filter((n) => n.day === day)
+                  const isToday = day === today
+                  return (
+                    <section key={day} data-day={day} className="pb-6">
+                      <h3 className={`${marker.className} flex break-after-avoid items-center gap-2 text-[27px] leading-[48px] text-[#e4574c]`}>
+                        <span aria-hidden className="text-[20px]">▸</span>
+                        {cap(fmt(day, {weekday: 'long'}))}
+                        <span className="flex h-[30px] min-w-[30px] items-center justify-center rounded-full bg-[#f49b8f] px-1 text-[19px] leading-none text-[#5a1c16]">{Number(day.slice(8, 10))}</span>
+                        {isToday && <span className={`${hand.className} text-[17px] text-[#6d6a75]`}>· {t.diary.dayToday.toLowerCase()}</span>}
+                      </h3>
+                      {/* Câu hỏi quán hỏi cả quán ngày hôm đó — các mẩu bên dưới là câu trả lời */}
+                      {question(day) && (
+                        <p className={`${marker.className} break-after-avoid pb-[24px] text-[19px] leading-[24px] text-[#3a6ea5]`}>
+                          <span aria-hidden>“</span>
+                          {question(day)}
+                          <span aria-hidden>”</span>
                         </p>
                       )}
-                    </blockquote>
-                    {quote.by && <figcaption className="mt-2 text-right text-[12px] leading-[16px] text-[#8a6a55]">— {quote.by}</figcaption>}
-                    {/* Mẩu băng keo trong dán xéo góc trên trái */}
-                    <span aria-hidden className="absolute -left-[14px] -top-[9px] h-[18px] w-[58px] -rotate-[28deg] bg-[rgba(235,225,200,0.75)] shadow-[0_1px_2px_rgba(90,60,20,0.2)]" />
-                  </div>
-                </figure>
-              )}
-
-              {dayList.map((day) => {
-                const list = notes.filter((n) => n.day === day)
-                const isToday = day === today
-                return (
-                  <section key={day} data-day={day} className="pb-6">
-                    <h3 className={`${marker.className} flex break-after-avoid items-center gap-2 text-[27px] leading-[48px] text-[#e4574c]`}>
-                      <span aria-hidden className="text-[20px]">▸</span>
-                      {cap(fmt(day, {weekday: 'long'}))}
-                      <span className="flex h-[30px] min-w-[30px] items-center justify-center rounded-full bg-[#f49b8f] px-1 text-[19px] leading-none text-[#5a1c16]">{Number(day.slice(8, 10))}</span>
-                      {isToday && <span className={`${hand.className} text-[17px] text-[#6d6a75]`}>· {t.diary.dayToday.toLowerCase()}</span>}
-                    </h3>
-                    {/* Câu hỏi quán hỏi cả quán ngày hôm đó — các mẩu bên dưới là câu trả lời */}
-                    {question(day) && (
-                      <p className={`${marker.className} break-after-avoid pb-[24px] text-[19px] leading-[24px] text-[#3a6ea5]`}>
-                        <span aria-hidden>“</span>
-                        {question(day)}
-                        <span aria-hidden>”</span>
-                      </p>
-                    )}
-                    {/* Ảnh "chụp" cảnh quán dán kiểu polaroid, chữ của mục hôm nay chảy vòng quanh */}
-                    {isToday && !filtered && (
-                      <div aria-hidden className="relative float-right mb-3 ml-4 mt-1 w-[44%] max-w-[190px] break-inside-avoid rotate-[3deg] bg-white p-[7px] pb-[26px] shadow-[0_8px_14px_-8px_rgba(40,60,70,0.55),0_1px_2px_rgba(40,60,70,0.25)]">
-                        {/* eslint-disable-next-line @next/next/no-img-element -- pixel art 320×180 phóng nguyên điểm ảnh */}
-                        <img src="/chill/scenes/room-cafe-thumb.webp" alt="" width={320} height={180} loading="lazy" className="block w-full [image-rendering:pixelated]" />
-                        <span className="absolute inset-x-0 bottom-[3px] text-center text-[15px] leading-[20px] text-[#6d6a75]">{t.diary.photo}</span>
-                        <span className="absolute -top-[9px] left-1/2 h-[18px] w-[58px] -translate-x-1/2 -rotate-3 bg-[rgba(170,222,214,0.85)] shadow-[0_1px_2px_rgba(40,80,80,0.25)]" />
-                      </div>
-                    )}
-                    <ul>
-                      {list.map((n) => (
-                        <li key={n.id} data-note className="group/line break-inside-avoid pb-[24px]">
-                          <p className="flex gap-2">
-                            <span aria-hidden className="shrink-0 text-[#e4574c]">•</span>
-                            <span className={`min-w-0 whitespace-pre-wrap break-words ${n.kind === 'book' ? 'text-[#6d6a75]' : ''}`}>{n.text}</span>
-                          </p>
-                          <p className="flex items-center gap-2 pl-[18px] text-[15px] text-[#6d6a75]">
-                            <span className="shrink-0 whitespace-nowrap px-1.5 text-[14px] leading-[20px]" style={{background: PAPER[n.mood].bg, color: PAPER[n.mood].ink}}>
-                              {MOOD_ICON[n.mood]} {t.diary.moods[n.mood]}
-                            </span>
-                            <span className="min-w-0 truncate">{n.kind === 'book' ? `🔒 ${t.diary.onlyHere}` : n.mine ? t.diary.mine : n.name || t.diary.guest}</span>
-                            <span className="shrink-0 tabular-nums">{clock(n.ts)}</span>
-                            <LineAction note={n} onReport={onReport} onRemove={onRemove} />
-                          </p>
-                        </li>
-                      ))}
-                      {isToday && list.length === 0 && !composing && <li className="pb-[24px] text-[#6d6a75]">{filtered ? t.diary.emptyMood : t.diary.emptyDay}</li>}
-                      {isToday && (
-                        <li className="clear-both break-inside-avoid pb-[24px] pt-1">
-                          {/* Thẻ caro hồng "Ghi chú": chỗ khách viết mẩu của mình */}
-                          <div className="relative rotate-[-1deg] bg-[#fbe4ea] bg-[linear-gradient(rgba(240,160,185,0.38)_50%,transparent_50%),linear-gradient(90deg,rgba(240,160,185,0.38)_50%,transparent_50%)] bg-[length:22px_22px] px-3.5 pb-3.5 pt-2 shadow-[0_8px_14px_-9px_rgba(110,50,70,0.55),0_1px_2px_rgba(110,50,70,0.2)]">
-                            <p className={`${marker.className} text-center text-[17px] uppercase leading-[30px] tracking-[0.08em] text-[#3a2a33]`}>
-                              <span aria-hidden>☆ </span>
-                              {t.diary.noteCard}
-                              <span aria-hidden> ☆</span>
-                            </p>
-                            {composing ? (
-                              <Compose open={open} question={question(today)} presetMood={presetMood} onDone={onDone} onCancel={onCancel} />
-                            ) : left > 0 ? (
-                              <button
-                                type="button"
-                                onClick={onCompose}
-                                className="group/write block w-full rounded-[10px] border-2 border-[#3a2a33] bg-white/75 px-3 pb-2 pt-1 text-left text-[#6d6a75] transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e4574c]"
-                              >
-                                <span className="block border-b-2 border-dashed border-[#3a2a33]/55 leading-[30px] text-[#5d5866] group-hover/write:text-[#e4574c]">✎ {question(today) ?? `${t.diary.write}…`}</span>
-                                <span aria-hidden className="block h-[26px] border-b-2 border-dashed border-[#3a2a33]/55" />
-                                <span className="mt-1.5 block text-right text-[15px] leading-[20px]">{t.diary.left(left)}</span>
-                              </button>
-                            ) : (
-                              <p className="rounded-[10px] border-2 border-[#3a2a33] bg-white/75 px-3 py-2 text-[17px] text-[#5d5866]">{t.diary.noneLeft}</p>
-                            )}
-                          </div>
-                        </li>
+                      {/* Ảnh "chụp" cảnh quán dán kiểu polaroid, chữ của mục hôm nay chảy vòng quanh */}
+                      {isToday && !filtered && !photos && (
+                        <div aria-hidden className="relative float-right mb-3 ml-4 mt-1 w-[44%] max-w-[190px] break-inside-avoid rotate-[3deg] bg-white p-[7px] pb-[26px] shadow-[0_8px_14px_-8px_rgba(40,60,70,0.55),0_1px_2px_rgba(40,60,70,0.25)]">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- pixel art 320×180 phóng nguyên điểm ảnh */}
+                          <img src="/chill/scenes/room-cafe-thumb.webp" alt="" width={320} height={180} loading="lazy" className="block w-full [image-rendering:pixelated]" />
+                          <span className="absolute inset-x-0 bottom-[3px] text-center text-[15px] leading-[20px] text-[#6d6a75]">{t.diary.photo}</span>
+                          <span className="absolute -top-[9px] left-1/2 h-[18px] w-[58px] -translate-x-1/2 -rotate-3 bg-[rgba(170,222,214,0.85)] shadow-[0_1px_2px_rgba(40,80,80,0.25)]" />
+                        </div>
                       )}
-                    </ul>
-                  </section>
-                )
-              })}
+                      <ul>
+                        {list.map((n) => {
+                          const photo = photos && n.mine ? diaryPhotoOf(n.photo) : null
+                          return (
+                            <li key={n.id} data-note className={`group/line break-inside-avoid pb-[24px] ${photo ? 'flow-root' : ''}`}>
+                              {/* Ảnh của mẩu này, chữ chảy vòng quanh */}
+                              {photo && <MoodPolaroid photo={photo} className="float-right mb-1 ml-3 mr-1 mt-2.5 w-[min(44%,calc(100%-134px))] max-w-[170px] rotate-[3deg]" />}
+                              <p className={photo ? 'pl-[18px]' : 'flex gap-2'}>
+                                <span aria-hidden className={`shrink-0 text-[#e4574c] ${photo ? '-ml-[18px] inline-block w-[18px]' : ''}`}>•</span>
+                                <span className={`min-w-0 whitespace-pre-wrap break-words ${n.kind === 'book' ? 'text-[#6d6a75]' : ''}`}>{n.text}</span>
+                              </p>
+                              <p className={`flex items-center gap-2 pl-[18px] ${photo ? 'flex-wrap gap-y-0' : ''} text-[15px] text-[#6d6a75]`}>
+                                <span className="shrink-0 whitespace-nowrap px-1.5 text-[14px] leading-[20px]" style={{background: PAPER[n.mood].bg, color: PAPER[n.mood].ink}}>
+                                  {MOOD_ICON[n.mood]} {t.diary.moods[n.mood]}
+                                </span>
+                                <span className="min-w-0 truncate">{n.kind === 'book' ? `🔒 ${t.diary.onlyHere}` : n.mine ? t.diary.mine : n.name || t.diary.guest}</span>
+                                <span className="shrink-0 tabular-nums">{clock(n.ts)}</span>
+                                <LineAction note={n} onReport={onReport} onRemove={onRemove} />
+                              </p>
+                            </li>
+                          )
+                        })}
+                        {isToday && list.length === 0 && !composing && <li className="pb-[24px] text-[#6d6a75]">{filtered ? t.diary.emptyMood : t.diary.emptyDay}</li>}
+                        {isToday && (
+                          <li className="clear-both break-inside-avoid pb-[24px] pt-1">
+                            {/* Thẻ caro hồng "Ghi chú": chỗ khách viết mẩu của mình */}
+                            <div className="relative rotate-[-1deg] bg-[#fbe4ea] bg-[linear-gradient(rgba(240,160,185,0.38)_50%,transparent_50%),linear-gradient(90deg,rgba(240,160,185,0.38)_50%,transparent_50%)] bg-[length:22px_22px] px-3.5 pb-3.5 pt-2 shadow-[0_8px_14px_-9px_rgba(110,50,70,0.55),0_1px_2px_rgba(110,50,70,0.2)]">
+                              {/* Đang viết có ảnh: bỏ dòng tên thẻ, nhường chỗ cho tấm polaroid */}
+                              {composing && photos ? (
+                                <div className="h-2.5" />
+                              ) : (
+                                <p className={`${marker.className} text-center text-[17px] uppercase leading-[30px] tracking-[0.08em] text-[#3a2a33]`}>
+                                  <span aria-hidden>☆ </span>
+                                  {t.diary.noteCard}
+                                  <span aria-hidden> ☆</span>
+                                </p>
+                              )}
+                              {composing ? (
+                                <Compose open={open} question={question(today)} presetMood={presetMood} photos={photos} usedPhotos={usedPhotos} onDone={onDone} onCancel={onCancel} />
+                              ) : left > 0 ? (
+                                <button
+                                  type="button"
+                                  onClick={onCompose}
+                                  className="group/write block w-full rounded-[10px] border-2 border-[#3a2a33] bg-white/75 px-3 pb-2 pt-1 text-left text-[#6d6a75] transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e4574c]"
+                                >
+                                  <span className="block border-b-2 border-dashed border-[#3a2a33]/55 leading-[30px] text-[#5d5866] group-hover/write:text-[#e4574c]">✎ {question(today) ?? `${t.diary.write}…`}</span>
+                                  <span aria-hidden className="block h-[26px] border-b-2 border-dashed border-[#3a2a33]/55" />
+                                  <span className="mt-1.5 block text-right text-[15px] leading-[20px]">{t.diary.left(left)}</span>
+                                </button>
+                              ) : (
+                                <p className="rounded-[10px] border-2 border-[#3a2a33] bg-white/75 px-3 py-2 text-[17px] text-[#5d5866]">{t.diary.noneLeft}</p>
+                              )}
+                            </div>
+                          </li>
+                        )}
+                      </ul>
+                    </section>
+                  )
+                })}
 
+              </div>
+            </div>
+
+            {/* Sân khấu cho tờ giấy đang lật (xem effect lật trang) — nằm trên trang, dưới lò xo */}
+            <div ref={stage} aria-hidden className="pointer-events-none absolute inset-0" style={{perspective: W * 2.4}} />
+
+            {/* Lò xo đôi vắt qua khe giữa 2 trang (hoặc mép trái nếu 1 trang), mỗi vòng 2 sợi,
+                luồn qua lỗ đục trên giấy */}
+            <div aria-hidden className="pointer-events-none absolute inset-y-[26px] flex flex-col justify-between" style={two ? {left: W / 2 - 31, width: 62} : {left: -13, width: 44}}>
+              {Array.from({length: rings}).map((_, i) => (
+                <span key={i} className="relative block h-[19px] w-full">
+                  {two && <span className="absolute left-[3px] top-[4px] h-[11px] w-[7px] rounded-[2px] bg-[#3a3f44]" />}
+                  <span className="absolute right-[3px] top-[4px] h-[11px] w-[7px] rounded-[2px] bg-[#3a3f44]" />
+                  <span className="absolute inset-x-[6px] top-0 h-[9px] rounded-full border-[2.5px] border-[#2f6f95] border-b-[#1f5373] shadow-[0_1px_1px_rgba(0,0,0,0.3)]" />
+                  <span className="absolute inset-x-[6px] top-[9px] h-[9px] rounded-full border-[2.5px] border-[#3b82ab] border-b-[#1f5373] shadow-[0_2px_2px_rgba(0,0,0,0.3)]" />
+                </span>
+              ))}
+            </div>
+
+            {/* Ghi chú của quán viết trên mặt bàn, dưới mép sổ — để trong sổ thì nó tự chiếm riêng
+                1 trang gần như trống */}
+            <p className="pointer-events-none absolute inset-x-0 top-full pt-[12px] text-center text-[14px] leading-[18px] text-[#fbe6cb] [text-shadow:0_1px_2px_rgba(40,14,2,0.7)] sm:text-[15px]">
+              ☆ {t.diary.keeps} <span className="inline-block">☆ {t.diary.care}</span>
+            </p>
+
+            {/* Lật trang */}
+            <div className="absolute inset-x-0 bottom-[10px] flex items-center justify-between px-5 text-[17px] leading-[24px] text-[#c23b30]">
+              <button type="button" onClick={() => turnTo(Math.max(at - 1, 0))} disabled={at === 0} className="px-1 transition-opacity hover:underline disabled:opacity-0 focus-visible:outline-2 focus-visible:outline-[#e4574c] touch:-my-2.5 touch:min-h-11 touch:px-2">
+                ← {t.diary.prevPage}
+              </button>
+              {/* Số trang nằm cạnh nút lật (giữa sổ là lò xo) */}
+              <span className="flex items-center gap-3">
+                <span aria-live="polite" className="text-[15px] tabular-nums text-[#6d6a75]">
+                  {t.diary.pageOf(at + 1, spreads)}
+                </span>
+                <button type="button" onClick={() => turnTo(Math.min(at + 1, spreads - 1))} disabled={at >= spreads - 1} className="px-1 transition-opacity hover:underline disabled:opacity-0 focus-visible:outline-2 focus-visible:outline-[#e4574c] touch:-my-2.5 touch:min-h-11 touch:px-2">
+                  {t.diary.nextPage} →
+                </button>
+              </span>
             </div>
           </div>
-
-          {/* Sân khấu cho tờ giấy đang lật (xem effect lật trang) — nằm trên trang, dưới lò xo */}
-          <div ref={stage} aria-hidden className="pointer-events-none absolute inset-0" style={{perspective: W * 2.4}} />
-
-          {/* Lò xo đôi vắt qua khe giữa 2 trang (hoặc mép trái nếu 1 trang), mỗi vòng 2 sợi,
-              luồn qua lỗ đục trên giấy */}
-          <div aria-hidden className="pointer-events-none absolute inset-y-[26px] flex flex-col justify-between" style={two ? {left: W / 2 - 31, width: 62} : {left: -13, width: 44}}>
-            {Array.from({length: rings}).map((_, i) => (
-              <span key={i} className="relative block h-[19px] w-full">
-                {two && <span className="absolute left-[3px] top-[4px] h-[11px] w-[7px] rounded-[2px] bg-[#3a3f44]" />}
-                <span className="absolute right-[3px] top-[4px] h-[11px] w-[7px] rounded-[2px] bg-[#3a3f44]" />
-                <span className="absolute inset-x-[6px] top-0 h-[9px] rounded-full border-[2.5px] border-[#2f6f95] border-b-[#1f5373] shadow-[0_1px_1px_rgba(0,0,0,0.3)]" />
-                <span className="absolute inset-x-[6px] top-[9px] h-[9px] rounded-full border-[2.5px] border-[#3b82ab] border-b-[#1f5373] shadow-[0_2px_2px_rgba(0,0,0,0.3)]" />
-              </span>
-            ))}
-          </div>
-
-          {/* Ghi chú của quán viết trên mặt bàn, dưới mép sổ — để trong sổ thì nó tự chiếm riêng
-              1 trang gần như trống */}
-          <p className="pointer-events-none absolute inset-x-0 top-full pt-[12px] text-center text-[14px] leading-[18px] text-[#fbe6cb] [text-shadow:0_1px_2px_rgba(40,14,2,0.7)] sm:text-[15px]">
-            ☆ {t.diary.keeps} <span className="inline-block">☆ {t.diary.care}</span>
-          </p>
-
-          {/* Lật trang */}
-          <div className="absolute inset-x-0 bottom-[10px] flex items-center justify-between px-5 text-[17px] leading-[24px] text-[#c23b30]">
-            <button type="button" onClick={() => setSpread(Math.max(at - 1, 0))} disabled={at === 0} className="px-1 transition-opacity hover:underline disabled:opacity-0 focus-visible:outline-2 focus-visible:outline-[#e4574c] touch:-my-2.5 touch:min-h-11 touch:px-2">
-              ← {t.diary.prevPage}
-            </button>
-            {/* Số trang nằm cạnh nút lật (giữa sổ là lò xo) */}
-            <span className="flex items-center gap-3">
-              <span aria-live="polite" className="text-[15px] tabular-nums text-[#6d6a75]">
-                {t.diary.pageOf(at + 1, spreads)}
-              </span>
-              <button type="button" onClick={() => setSpread(Math.min(at + 1, spreads - 1))} disabled={at >= spreads - 1} className="px-1 transition-opacity hover:underline disabled:opacity-0 focus-visible:outline-2 focus-visible:outline-[#e4574c] touch:-my-2.5 touch:min-h-11 touch:px-2">
-                {t.diary.nextPage} →
-              </button>
-            </span>
-          </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }
@@ -1566,11 +1615,60 @@ function LineAction({note, onReport, onRemove}: {note: ShownNote; onReport: (id:
   )
 }
 
+// Tấm polaroid theo tâm trạng, dán băng keo xanh. Có `onNext` = đang ở ô viết: ảnh tối rồi hiện dần
+// như vừa rửa, bấm vào ảnh để đổi tấm khác, và chưa chọn tâm trạng (photo null) thì là phim chưa rửa
+function MoodPolaroid({photo, onNext, className}: {photo: DiaryPhoto | null; onNext?: () => void; className: string}) {
+  const t = useT()
+  const develop = Boolean(onNext)
+  const lang = useLang()
+  return (
+    <figure className={`relative bg-white p-[6px] pb-0 shadow-[0_8px_14px_-8px_rgba(40,60,70,0.55),0_1px_2px_rgba(40,60,70,0.25)] ${className}`}>
+      <span className={`relative flex aspect-square items-center justify-center overflow-clip ${develop ? 'bg-[#3b3a40]' : 'bg-[#e9e4d8]'}`}>
+        {photo ? <PolaroidImage key={photo.id} id={photo.id} develop={develop} /> : <span className="px-1.5 text-center text-[12px] leading-[16px] text-[#f3ece4]">{t.diary.photoWait}</span>}
+      </span>
+      <figcaption className={`flex items-center justify-center text-center text-[#5d5866] ${develop ? 'h-[30px] text-[12px] leading-[14px]' : 'h-[34px] text-[13px] leading-[15px]'}`}>{photo && photo[lang]}</figcaption>
+      <span aria-hidden className="absolute -top-[9px] left-1/2 h-[18px] w-[50px] -translate-x-1/2 -rotate-3 bg-[rgba(170,222,214,0.85)] shadow-[0_1px_2px_rgba(40,80,80,0.25)]" />
+      {photo && onNext && (
+        <button type="button" onClick={onNext} aria-label={t.diary.photoNext} title={t.diary.photoNext} className="group/next absolute inset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">
+          <span aria-hidden className="absolute bottom-[35px] right-[11px] flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-[15px] leading-none text-[#3a2a20] shadow-[0_1px_3px_rgba(0,0,0,0.35)] transition-transform duration-300 motion-safe:group-hover/next:rotate-90">
+            ↻
+          </span>
+        </button>
+      )}
+    </figure>
+  )
+}
+
+// Chờ ảnh tải xong mới rửa; rửa xong bỏ hiệu ứng, kẻo bản chụp trang lúc lật sổ chạy lại từ đầu.
+// Ảnh hỏng thì ẩn đi, còn lại khung trống
+function PolaroidImage({id, develop}: {id: string; develop: boolean}) {
+  const [stage, setStage] = useState<'wait' | 'develop' | 'done'>('wait')
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- ảnh tĩnh 420px đã nén sẵn, hiện tối đa 190px
+    <img
+      src={diaryPhotoSrc(id)}
+      alt=""
+      width={420}
+      height={420}
+      loading={develop ? 'eager' : 'lazy'}
+      onLoad={() => setStage(develop ? 'develop' : 'done')}
+      onAnimationEnd={() => setStage('done')}
+      className={`block h-full w-full ${stage === 'wait' ? 'opacity-0' : stage === 'develop' ? 'motion-safe:animate-[chill-develop_1.5s_ease-out]' : ''}`}
+    />
+  )
+}
+
 // Mẩu giấy đang viết: chữ, tâm trạng, treo lên tường hay cất vào sổ
-function Compose({open, question, presetMood, onDone, onCancel}: {open: boolean; question: string | null; presetMood: Mood | null; onDone: (note: MyNote) => void; onCancel: () => void}) {
+function Compose({open, question, presetMood, photos, usedPhotos, onDone, onCancel}: {open: boolean; question: string | null; presetMood: Mood | null; photos: boolean; usedPhotos: string[]; onDone: (note: MyNote) => void; onCancel: () => void}) {
   const t = useT()
   const [text, setText] = useState('')
-  const [mood, setMood] = useState<Mood>(presetMood ?? 'calm')
+  // Có ảnh theo tâm trạng thì không chọn sẵn: khách tự chọn, ảnh mới rửa ra. Tính lúc vẽ chứ không
+  // chốt vào state: `photos` có thể bật sau khi ô viết đã mở
+  const [picked, setPicked] = useState<Mood | null>(presetMood)
+  const mood = picked ?? (photos ? null : 'calm')
+  // Dãy ảnh của từng tâm trạng đã chạm, ảnh đang xem đứng đầu — đổi tâm trạng rồi quay lại vẫn thấy ảnh cũ
+  const [rolls, setRolls] = useState<Partial<Record<Mood, string[]>>>(() => (presetMood ? {[presetMood]: diaryPhotoOrder(presetMood, usedPhotos)} : {}))
+  const photo = photos && mood ? diaryPhotoOf(rolls[mood]?.[0]) : null
   const [kind, setKind] = useState<Kind>(presetMood ? 'book' : 'wall')
   const [name, setName] = useState('')
   const [company, setCompany] = useState('')
@@ -1621,17 +1719,28 @@ function Compose({open, question, presetMood, onDone, onCancel}: {open: boolean;
     }
   }, [open, kind, scriptReady, t])
 
+  const pickMood = (m: Mood) => {
+    setPicked(m)
+    if (error === t.diary.moodFirst) setError('')
+    if (!rolls[m]) setRolls({...rolls, [m]: diaryPhotoOrder(m, usedPhotos)})
+  }
+  const nextPhoto = () => {
+    if (mood) setRolls((r) => ({...r, [mood]: [...(r[mood] ?? []).slice(1), ...(r[mood] ?? []).slice(0, 1)]}))
+  }
+
   const body = text.replace(/\s+/g, ' ').trim()
   const ready = body.length >= NOTE_MIN && !busy && (kind === 'book' || Boolean(token))
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!ready || sending.current) return
+    if (!mood) return setError(t.diary.moodFirst)
+    const kept = photo ? {photo: photo.id} : {}
     sending.current = true
     const ts = Date.now()
     if (kind === 'book') {
       trackEvent({name: 'Chill Diary', props: {action: 'keep'}})
-      return onDone({id: `book-${ts}`, text: body, mood, name: '', day: dayOf(ts), ts, kind: 'book'})
+      return onDone({id: `book-${ts}`, text: body, mood, name: '', day: dayOf(ts), ts, kind: 'book', ...kept})
     }
     setBusy(true)
     setError('')
@@ -1649,7 +1758,7 @@ function Compose({open, question, presetMood, onDone, onCancel}: {open: boolean;
         return
       }
       trackEvent({name: 'Chill Diary', props: {action: 'pin'}})
-      onDone({...data.note, kind: 'wall'})
+      onDone({...data.note, kind: 'wall', ...kept})
     } catch {
       setError(t.diary.errors.send)
     } finally {
@@ -1658,13 +1767,9 @@ function Compose({open, question, presetMood, onDone, onCancel}: {open: boolean;
     }
   }
 
-  const paper = PAPER[mood]
-  return (
-    <form onSubmit={send} className="relative w-full rounded-[10px] border-2 border-[#3a2a33] px-3.5 pb-3 pt-3 text-[16px] leading-[22px]" style={{background: paper.bg, color: paper.ink}}>
-      {!scriptReady && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" strategy="afterInteractive" onReady={() => setScriptReady(true)} />}
-      <label className="sr-only" htmlFor="chill-diary-text">
-        {question ?? t.diary.write}
-      </label>
+  const paper = mood ? PAPER[mood] : BLANK_PAPER
+  const writing = (
+    <>
       <textarea
         id="chill-diary-text"
         ref={area}
@@ -1673,31 +1778,54 @@ function Compose({open, question, presetMood, onDone, onCancel}: {open: boolean;
         maxLength={NOTE_MAX}
         rows={3}
         placeholder={question ?? t.diary.placeholder}
-        className="block w-full resize-none bg-transparent text-[15px] leading-snug outline-none placeholder:opacity-50"
+        className={`block w-full grow resize-none bg-transparent text-[15px] leading-snug outline-none placeholder:opacity-50 ${photos ? 'max-sm:min-h-[126px]' : ''}`}
         style={{color: paper.ink}}
       />
       <p className="text-right text-[12px] tabular-nums" style={{color: paper.soft}}>
         {text.length}/{NOTE_MAX}
       </p>
+    </>
+  )
+  return (
+    <form onSubmit={send} className="relative w-full rounded-[10px] border-2 border-[#3a2a33] px-3.5 pb-3 pt-3 text-[16px] leading-[22px]" style={{background: paper.bg, color: paper.ink}}>
+      {!scriptReady && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" strategy="afterInteractive" onReady={() => setScriptReady(true)} />}
+      <label className="sr-only" htmlFor="chill-diary-text">
+        {question ?? t.diary.write}
+      </label>
+      {photos ? (
+        <div className="flex gap-2.5">
+          <div className="flex min-w-0 flex-1 flex-col">{writing}</div>
+          {/* Nhô lên mép trên của thẻ: cả ô viết phải nằm gọn trong 1 trang sổ (máy tính 1280×800
+              trang chỉ cao 426px), nên bấm thẳng vào ảnh để đổi, không thêm hàng nút */}
+          <MoodPolaroid photo={photo} onNext={nextPhoto} className="-mt-[22px] w-[46%] max-w-[120px] shrink-0 self-start rotate-[2deg]" />
+        </div>
+      ) : (
+        writing
+      )}
 
-      {/* Điện thoại: tâm trạng + nơi để mẩu giấy gom thành 2 ô chọn trên 1 hàng, cho cả ô viết
-          (kèm 2 nút gửi) nằm gọn trong 1 trang sổ. Màn rộng vẫn là hàng nút bấm như cũ */}
-      <div className="mt-1 grid grid-cols-[5fr_6fr] gap-1.5 sm:hidden">
+      {/* Điện thoại: tâm trạng + nơi để mẩu giấy gom thành 2 ô chọn xếp dọc (nằm ngang thì chữ
+          bị cắt), cả ô viết kèm 2 nút gửi vẫn gọn trong 1 trang sổ. Màn rộng vẫn là hàng nút bấm như cũ */}
+      <div className="mt-1 grid gap-1.5 sm:hidden">
         <label className="relative block">
           <span className="sr-only">{t.diary.moodAria}</span>
           <select
-            value={mood}
-            onChange={(e) => isMood(e.target.value) && setMood(e.target.value)}
-            className="block w-full appearance-none rounded-full border bg-transparent py-1 pl-2 pr-5 text-[13px] outline-none focus-visible:outline-2 focus-visible:outline-current"
+            value={mood ?? ''}
+            onChange={(e) => isMood(e.target.value) && pickMood(e.target.value)}
+            className="block w-full appearance-none rounded-full border bg-transparent py-1 pl-1.5 pr-3.5 text-[13px] outline-none focus-visible:outline-2 focus-visible:outline-current"
             style={{borderColor: `${paper.soft}88`, color: paper.ink}}
           >
+            {!mood && (
+              <option value="" disabled>
+                {t.diary.moodPick}
+              </option>
+            )}
             {MOODS.map((m) => (
               <option key={m} value={m}>
                 {MOOD_ICON[m]} {t.diary.moods[m]}
               </option>
             ))}
           </select>
-          <span aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px]" style={{color: paper.soft}}>
+          <span aria-hidden className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px]" style={{color: paper.soft}}>
             ▾
           </span>
         </label>
@@ -1716,7 +1844,7 @@ function Compose({open, question, presetMood, onDone, onCancel}: {open: boolean;
             ▾
           </span>
         </label>
-        <p className="col-span-2 text-[12px] leading-tight" style={{color: paper.soft}}>
+        <p className="text-[12px] leading-tight" style={{color: paper.soft}}>
           {kind === 'wall' ? t.diary.toWallDesc : t.diary.toBookDesc}
         </p>
       </div>
@@ -1728,7 +1856,7 @@ function Compose({open, question, presetMood, onDone, onCancel}: {open: boolean;
             type="button"
             role="radio"
             aria-checked={mood === m}
-            onClick={() => setMood(m)}
+            onClick={() => pickMood(m)}
             className="rounded-full border px-2 py-0.5 text-xs transition focus-visible:outline-2 focus-visible:outline-current"
             style={mood === m ? {background: paper.ink, color: paper.bg, borderColor: paper.ink} : {borderColor: `${paper.soft}66`, color: paper.ink}}
           >
