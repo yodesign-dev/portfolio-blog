@@ -18,14 +18,14 @@ import {CHI_EN, CHOT_EN, fortuneEn, locText, tuoiMenhEn} from './en'
 import {useBackClose} from '../back-close'
 import {useTetLang, useTr} from './lang'
 import {cleanName, NAME_MAX} from './link'
-import {drawLocIndex, LOC_ICONS, LOC_TILE, locGiai, LOCS, locSource, tierLabel, type LocTier} from './loc'
+import {drawLocIndex, LOC_ICONS, LOC_TILE, locGiai, LOCS, locSource, QUE_PREFIX, rememberQue, tierLabel, type LocTier} from './loc'
 import {isTopModal, MuopThay, Pixels, tetFont, tetGhostBtn, tetGoldBtn, tetPanel} from './TetFrame'
 import {chotOf, type Chot} from './chot'
 import {soundOff} from './sound'
 import {CHI, fortuneOf, validDate, XUAT_HANH, type Fortune, type Gender, type Profile} from './tuvi'
 
 const PROFILE_KEY = 'chill-tet-tuoi'
-const queKey = (cardKey: string) => `chill-tet-loc:${cardKey}`
+const queKey = (cardKey: string) => QUE_PREFIX + cardKey
 
 type Saved = {i: number; tuvi: boolean}
 export type FortuneEvent = {action: 'phan' | 'gieo' | 'khoe'; tier: LocTier; channel?: string}
@@ -1148,7 +1148,7 @@ export function TetFortune({
   const [audio, setAudio] = useState<AudioContext | null>(null)
   const titleId = useId()
   // Gieo cho người khác (Tết cả nhà chuyền tay một điện thoại): khai tên tuổi riêng, quẻ và ngày sinh của họ
-  // không lưu, không đè lên quẻ của chủ máy. guest.i: quẻ đã lật của người này, để xem tuổi sau vẫn đúng quẻ đó
+  // không lưu, không đè lên quẻ của chủ máy (máy chỉ nhớ số quẻ đã ra để người sau khỏi trùng, xem rememberQue). guest.i: quẻ đã lật của người này, để xem tuổi sau vẫn đúng quẻ đó
   const [guest, setGuest] = useState<{i: number | null; profile: Profile | null} | null>(null)
   const who = guest ? 'guest' : 'me'
   const myFortune = useMemo(() => (profile ? fortuneOf(profile) : null), [profile])
@@ -1174,6 +1174,7 @@ export function TetFortune({
   // Que vừa lật ra số
   const reveal = () => {
     if (!pending) return
+    rememberQue(pending.i)
     if (guest) setGuest({...guest, i: pending.i})
     else store(queKey(cardKey), pending)
   }

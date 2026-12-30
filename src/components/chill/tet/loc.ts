@@ -107,21 +107,14 @@ const TIER_ODDS: [LocTier, number][] = [
   ['binh-an', 65],
 ]
 
-// roll: 0–99 chọn bậc, pick: số bất kỳ ≥ 0 chọn câu trong bậc
-function pickIndex(roll: number, pick: number): number {
-  let acc = 0
-  const tier = TIER_ODDS.find(([, odds]) => roll < (acc += odds))?.[0] ?? 'binh-an'
-  const list = IDX_BY_TIER[tier]
-  return list[pick % list.length]
-}
-
 // Quẻ của chính mình (cửa "Xin quẻ", TetHub): lưu như quẻ thiệp với khoá chill-tet-loc:toi.
 // Khoá của thiệp luôn có dấu | (câu|theme|tên) nên không đụng nhau
 export const SELF_QUE = 'toi'
+export const QUE_PREFIX = 'chill-tet-loc:'
 
 export function readSelfQue(): number | null {
   try {
-    const v: unknown = JSON.parse(window.localStorage.getItem(`chill-tet-loc:${SELF_QUE}`) ?? 'null')
+    const v: unknown = JSON.parse(window.localStorage.getItem(QUE_PREFIX + SELF_QUE) ?? 'null')
     const i = typeof v === 'number' ? v : v && typeof v === 'object' && 'i' in v ? Number(v.i) : NaN
     return Number.isInteger(i) && LOCS[i] ? i : null
   } catch {
@@ -129,9 +122,52 @@ export function readSelfQue(): number | null {
   }
 }
 
-// Mỗi máy tự gieo một lần (TetFortune nhớ kết quả theo thiệp trong localStorage)
+// Quẻ đã ra trên máy này (30/12/2026): cả nhà chuyền nhau một điện thoại thì không ai trùng ai cho tới khi ra hết bộ.
+// Chỉ lưu số thứ tự quẻ, không tên, không ngày sinh. Giữ thêm một bản trong bộ nhớ khi trình duyệt chặn localStorage
+const SEEN_KEY = 'chill-tet-da-ra'
+let seenHere: number[] = []
+
+function readSeen(): Set<number> {
+  const seen = new Set(seenHere)
+  const add = (raw: string | null) => {
+    try {
+      const v: unknown = JSON.parse(raw ?? 'null')
+      for (const x of Array.isArray(v) ? v : [v]) {
+        const i = Number(x && typeof x === 'object' && 'i' in x ? x.i : (x ?? NaN))
+        if (Number.isInteger(i) && LOCS[i]) seen.add(i)
+      }
+    } catch {}
+  }
+  try {
+    const ls = window.localStorage
+    add(ls.getItem(SEEN_KEY))
+    // Quẻ của mình và quẻ trong các thiệp đã mở, kể cả gieo trước khi có danh sách này
+    for (let k = 0; k < ls.length; k++) {
+      const key = ls.key(k)
+      if (key?.startsWith(QUE_PREFIX)) add(ls.getItem(key))
+    }
+  } catch {}
+  return seen
+}
+
+// Gọi lúc que lật ra số (bỏ ngang trước đó thì quẻ coi như chưa ra). Ra hết bộ thì ghi lại từ đầu
+export function rememberQue(i: number) {
+  const seen = readSeen()
+  seenHere = seen.size >= LOCS.length ? [i] : [...seen.add(i)]
+  try {
+    window.localStorage.setItem(SEEN_KEY, JSON.stringify(seenHere))
+  } catch {}
+}
+
+// Mỗi người gieo một lần (TetFortune nhớ kết quả theo thiệp). Chọn bậc theo tỷ lệ trong các bậc còn quẻ, rồi chọn câu
 export function drawLocIndex(): number {
+  const seen = readSeen()
+  const left = (tier: LocTier) => IDX_BY_TIER[tier].filter((i) => !seen.has(i))
+  let pools = TIER_ODDS.map(([tier, odds]) => ({odds, list: left(tier)})).filter((p) => p.list.length)
+  if (!pools.length) pools = TIER_ODDS.map(([tier, odds]) => ({odds, list: IDX_BY_TIER[tier]}))
   const r = new Uint32Array(2)
   crypto.getRandomValues(r)
-  return pickIndex(r[0] % 100, r[1])
+  let roll = r[0] % pools.reduce((sum, p) => sum + p.odds, 0)
+  const pool = pools.find((p) => (roll -= p.odds) < 0) ?? pools[pools.length - 1]
+  return pool.list[r[1] % pool.list.length]
 }
